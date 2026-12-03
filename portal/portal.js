@@ -920,7 +920,7 @@ const CLIENT_FIELDS = [['status', 'Status', 'select', [['booked', 'Booked'], ['l
 function bookingLine(c, payments) {
   if (c.officially_booked_on) return `<b style="color:var(--ink)">Officially booked ${esc(fmtDate(c.officially_booked_on, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))}.</b> "You're booked!" is checked on their timeline with that date.`;
   const dep = [...(payments || [])].filter(p => Number(p.amount) > 0).sort((a, b) => (/deposit/i.test(b.label) ? 1 : 0) - (/deposit/i.test(a.label) ? 1 : 0) || String(a.due_date || '9').localeCompare(String(b.due_date || '9')))[0];
-  const need = [c.agreement_signed_on ? '' : 'their signed agreement', dep && !dep.paid_on ? `the ${dep.label.toLowerCase()} (mark it paid on the Payments tab)` : ''].filter(Boolean);
+  const need = [c.agreement_signed_on ? '' : 'their signed agreement', dep && !dep.paid_on ? `the ${esc(dep.label)} payment (mark it paid on the Payments tab)` : ''].filter(Boolean);
   return `<b style="color:var(--ink)">Not officially booked yet.</b> Waiting on ${need.join(' and ') || 'the deposit'}. "You're booked!" checks itself, with the date, once both are in.`;
 }
 
