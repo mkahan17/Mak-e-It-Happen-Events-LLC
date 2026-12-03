@@ -406,6 +406,7 @@ async function startClient() {
           preview = { all, email: user.email };
         }
       }
+      if (client && client.status === 'lead' && !preview) client = null;
       if (!client) {
         root.innerHTML = `<div class="auth"><div class="card"><div class="eyebrow">Almost there</div><h1>Your portal isn't ready yet</h1><p class="muted" style="margin:0">Mak sets up your portal once your agreement is signed. If you've booked already, make sure you signed up with the same email address that's on your agreement, or text Mak at ${esc(CFG.PHONE)}.</p><button class="btn" id="out2">Sign out</button></div></div>`;
         $('#out2').addEventListener('click', async () => { await DB.signOut(); go(); });
@@ -436,7 +437,20 @@ const ICONS = {
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
 };
-const CLIENT_TABS = [['home', 'Home'], ['timeline', 'Timeline'], ['plan', 'Resources'], ['review', 'Review'], ['pay', 'Payments'], ['files', 'Files']];
+ICONS.vendors = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.3c2.6-.4 4.6 1.2 5 4.2"/></svg>';
+const CLIENT_TABS = [['home', 'Home'], ['timeline', 'Timeline'], ['vendors', 'Vendors'], ['plan', 'Resources'], ['review', 'Review'], ['pay', 'Payments'], ['files', 'Files']];
+// Vendor contract details live in vendors.details (jsonb). Mak and the client both see and edit these.
+const VENDOR_BASE = [['name', 'Vendor', 'text'], ['category', 'Type (photo, DJ, bar…)', 'text'], ['contact', 'Point of contact', 'text'], ['phone', 'Phone', 'tel'], ['email', 'Email', 'email'], ['arrival', 'Arrives / load-in', 'text']];
+const VENDOR_DETAILS = [['role', 'Contact’s role', 'text'], ['dayof', 'Day-of phone (if different)', 'tel'], ['web', 'Website or Instagram', 'text'], ['signed', 'Contract signed on', 'date'], ['total', 'Contract total', 'text'], ['deposit', 'Deposit paid', 'text'], ['balance', 'Balance owed', 'text'], ['due', 'Balance due on', 'date'], ['tip', 'Tip or cash due on the day', 'text'], ['hours', 'Hours of coverage', 'text'], ['out', 'Breakdown / leave by', 'text'], ['meal', 'Vendor meal needed?', 'text'], ['coi', 'Insurance certificate sent to venue?', 'text'], ['file', 'Where the contract is saved', 'text'], ['terms', 'Cancellation, overtime and key terms', 'text'], ['notes', 'Notes', 'text']];
+const vendorStatus = v => { const x = v.details || {}; return x.signed ? 'Contract signed ' + fmtDate(x.signed) : (x.total || x.deposit) ? 'Contract details added' : 'Contract details needed'; };
+function vendorFormHTML(v) {
+  const det = v.details || {};
+  return `<div class="form-grid">${VENDOR_BASE.map(f => inputHTML(f, v[f[0]], 'data-f')).join('')}</div>
+    <div class="eyebrow" style="margin:16px 0 6px">Contract</div>
+    <div class="form-grid">${VENDOR_DETAILS.map(f => inputHTML(f, det[f[0]], 'data-d')).join('')}</div>`;
+}
+const DB_UPDATE_MSG = 'The portal database needs its vendor-contract update first. Run the SQL Claude gave you in Supabase.';
+const needsUpdate = e => /details|added_by|status|column|schema cache|policy|permission|row-level/i.test(errMsg(e));
 let clientTab = (location.hash.replace('#', '') === 'payments' ? 'pay' : location.hash.replace('#', '')) || 'home';
 
 function renderClient(root, c, d, reload, preview) {
@@ -486,6 +500,11 @@ function renderClient(root, c, d, reload, preview) {
         ${groups.length ? groups.map(g => `<div class="section-title">${esc(g.month)}</div><div class="list">${g.rows.join('')}</div>`).join('') : '<div class="section-title">&nbsp;</div><div class="list"><div class="row"><span class="grow muted">Mak is building your timeline.</span></div></div>'}
         ${d.vendors.length ? `<div class="section-title">Your vendor team</div><div class="list">${d.vendors.map(v => `<div class="row"><span class="grow"><b>${esc(v.name)}</b><span class="sub">${[v.category, v.arrival && 'arrives ' + v.arrival, v.contact, v.phone].filter(Boolean).map(esc).join(' · ')}</span></span></div>`).join('')}</div>` : ''}`;
     },
+    vendors: () => `${title('Your vendors', 'Add each vendor’s point of contact and contract details so Mak has everything in one place.')}
+      <div class="section-title">${d.vendors.length ? d.vendors.length + ' vendor' + (d.vendors.length === 1 ? '' : 's') : '&nbsp;'}</div>
+      <div class="list">${d.vendors.map(v => `<button class="row" data-vend="${esc(v.id)}"><span class="grow"><b>${esc(v.name || 'Vendor')}</b><span class="sub">${[v.category, v.contact, v.phone].filter(Boolean).map(esc).join(' · ') || 'Tap to add their contact'}<br>${esc(vendorStatus(v))}</span></span><span class="chev"></span></button>`).join('') || '<div class="row"><span class="grow muted">Add the vendors you’ve booked: photographer, DJ, bar, hair and makeup, caterer and anyone else.</span></div>'}</div>
+      <button class="btn primary block" id="addVend" style="margin-top:12px">Add a vendor</button>
+      <p class="hub-note">Have a signed contract? Upload it on the Files tab so Mak can review it.</p>`,
     review: () => `${title('Review', 'Approve what Mak shares, or ask for changes.')}
       <div class="section-title">${pending.length ? `${pending.length} waiting on you` : 'All caught up'}</div>
       ${d.reviews.length ? `<div class="list">${[...d.reviews].sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="row" data-review="${esc(r.id)}"><span class="grow"><b>${esc(r.title)}</b><span class="sub">${r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'design' ? 'Design' : 'Document'}${r.version > 1 ? ' · version ' + esc(r.version) : ''}</span></span>${statusPill(r.status)}<span class="chev"></span></button>`).join('')}</div>` : `<div class="list"><div class="row"><span class="grow muted">When Mak shares your run of show or other plans, they'll show up here.</span></div></div>`}`,
@@ -535,6 +554,24 @@ function renderClient(root, c, d, reload, preview) {
   root.querySelectorAll('[data-review]').forEach(b => b.addEventListener('click', () => preview ? toast('Preview only: your client approves this from their own login.') : openClientReview(d.reviews.find(r => r.id === b.dataset.review), c, d, reload)));
   root.querySelectorAll('[data-file]').forEach(b => b.addEventListener('click', () => openFile(d.files.find(f => f.id === b.dataset.file))));
   if (clientTab === 'plan') wirePlan(root, c, d, reload, preview);
+  if (clientTab === 'vendors') {
+    const open = v => {
+      const m = modal(`<header><div><div class="eyebrow">${v ? 'Vendor' : 'New vendor'}</div><h2>${esc(v ? v.name : 'Add a vendor')}</h2></div><button class="btn ghost sm" data-close>Close</button></header>${vendorFormHTML(v || { details: {} })}
+        <div class="actions"><button class="btn primary" id="vSave">Save</button>${v && v.added_by === 'client' ? '<button class="btn danger" id="vDel">Remove</button>' : ''}</div>`);
+      m.querySelector('#vSave').addEventListener('click', async e => {
+        if (preview) return toast('Preview only: your client edits this from their own login.');
+        const row = readInputs(m, 'data-f'); row.details = Object.assign({}, v && v.details, readInputs(m, 'data-d'));
+        if (!row.name) return toast('Add the vendor’s name.');
+        e.target.disabled = true;
+        try { if (v) await DB.update('vendors', v.id, row); else await DB.insert('vendors', Object.assign({ client_id: c.id, added_by: 'client' }, row)); closeModal(); toast('Saved. Mak can see it now.'); reload(); }
+        catch (err) { e.target.disabled = false; toast(needsUpdate(err) ? 'Could not save yet. Text Mak at ' + CFG.PHONE + ' and she’ll fix it.' : errMsg(err)); }
+      });
+      const del = m.querySelector('#vDel');
+      if (del) del.addEventListener('click', async () => { try { await DB.remove('vendors', v.id); closeModal(); reload(); } catch (err) { toast(errMsg(err)); } });
+    };
+    root.querySelectorAll('[data-vend]').forEach(b => b.addEventListener('click', () => open(d.vendors.find(v => v.id === b.dataset.vend))));
+    $('#addVend').addEventListener('click', () => open(null));
+  }
   const cf = $('#cfile');
   if (cf) cf.addEventListener('change', async e => {
     for (const file of [...e.target.files]) {
@@ -802,7 +839,7 @@ const BLANK = {
 const inviteStatus = c => !c.invite_requested_at ? 'Not emailed yet'
   : c.invited_at && c.invited_at >= c.invite_requested_at ? 'Welcome email sent ' + fmtDate(c.invited_at)
   : 'Welcome email is on its way (goes out within about 5 minutes)';
-const CLIENT_FIELDS = [['name', 'Client name', 'text'], ['partner', 'Partner or company contact', 'text'], ['email', 'Email (their login)', 'email'], ['phone', 'Phone', 'text'], ['event_type', 'Event type', 'text'], ['package', 'Package', 'select', PACKAGE_NAMES.map(p => [p, p])], ['event_date', 'Event date', 'date'], ['venue', 'Venue', 'text'], ['guests', 'Guests', 'number'], ['total_fee', 'Total fee', 'number'], ['booked_on', 'Booked on', 'date']];
+const CLIENT_FIELDS = [['status', 'Status', 'select', [['booked', 'Booked'], ['lead', 'Lead (not signed yet, can’t open the portal)']]], ['name', 'Client name', 'text'], ['partner', 'Partner or company contact', 'text'], ['email', 'Email (their login)', 'email'], ['phone', 'Phone', 'text'], ['event_type', 'Event type', 'text'], ['package', 'Package', 'select', PACKAGE_NAMES.map(p => [p, p])], ['event_date', 'Event date', 'date'], ['venue', 'Venue', 'text'], ['guests', 'Guests', 'number'], ['total_fee', 'Total fee', 'number'], ['booked_on', 'Booked on', 'date']];
 
 function inputHTML([key, label, type, opts], val, attr = 'data-k') {
   const v = val ?? '';
@@ -864,13 +901,14 @@ async function startAdmin() {
     root.innerHTML = `<div class="wrap wide">
       ${DB.mode === 'demo' ? `<div class="demo-banner" style="margin-top:16px">Sample mode: changes save only in this browser. Connect Supabase to make it real. <button class="link" id="resetDemo">Reset sample data</button></div>` : ''}
       <div class="admin">
-        <aside class="panel"><header><h2>Clients</h2><button class="btn primary sm" id="newc">New client</button></header>
+        <aside class="panel"><header><h2>Clients</h2><span class="actions" style="gap:6px"><button class="btn sm" id="impc">Import</button><button class="btn primary sm" id="newc">New client</button></span></header>
           <input type="text" id="cq" placeholder="Search clients" value="${esc(state.q)}" style="margin-bottom:10px">
-          <div class="clist">${list.map(c => `<button class="crow" data-c="${esc(c.id)}" aria-current="${state.cur && c.id === state.cur.id}"><b>${esc(c.name)}${c.partner ? ' & ' + esc(firstName(c.partner)) : ''}</b><span>${c.event_date ? esc(fmtDate(c.event_date)) + ' · ' : ''}${esc(c.package || '')}</span></button>`).join('') || '<p class="empty">No clients yet. Add your first one.</p>'}</div>
+          <div class="clist">${list.map(c => `<button class="crow" data-c="${esc(c.id)}" aria-current="${state.cur && c.id === state.cur.id}"><b>${esc(c.name)}${c.partner ? ' & ' + esc(firstName(c.partner)) : ''}${c.status === 'lead' ? ' <span class="pill amber">Lead</span>' : ''}</b><span>${c.event_date ? esc(fmtDate(c.event_date)) + ' · ' : ''}${esc(c.package || '')}</span></button>`).join('') || '<p class="empty">No clients yet. Add your first one.</p>'}</div>
         </aside>
         <main id="detail">${state.cur ? detailHTML() : '<section class="panel"><p class="empty">Choose a client, or add a new one when someone books.</p></section>'}</main>
       </div></div>`;
     $('#newc').addEventListener('click', newClient);
+    $('#impc').addEventListener('click', importClient);
     $('#cq').addEventListener('input', e => { state.q = e.target.value; const pos = e.target.selectionStart; draw(); const i = $('#cq'); i.focus(); i.setSelectionRange(pos, pos); });
     root.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', async () => { state.cur = state.clients.find(c => c.id === b.dataset.c); state.tab = 'overview'; await loadData(); draw(); }));
     const rd = $('#resetDemo'); if (rd) rd.addEventListener('click', () => { Demo.resetSample(); state.cur = null; loadClients(); });
@@ -953,7 +991,11 @@ async function startAdmin() {
         <div class="items">${[...d.reviews].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="item" data-r="${esc(r.id)}"><span class="t"><b>${esc(r.title)}</b><span>${r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'design' ? 'Design' : 'Document'} · v${esc(r.version || 1)} · ${d.comments.filter(x => x.review_id === r.id).length} message(s)</span></span>${statusPill(r.status, true)}</button>`).join('') || '<p class="empty">Nothing shared yet.</p>'}</div>`,
       payments: () => crudHTML('payments', [...d.payments].sort(byDate('due_date'))),
       meetings: () => crudHTML('meetings', [...d.meetings].sort(byDate('starts_at'))),
-      vendors: () => crudHTML('vendors', d.vendors),
+      vendors: () => {
+        const vs = d.vendors, cur = vs.find(v => v.id === state.vend) || vs[0];
+        return `<div class="actions" style="margin-bottom:12px;flex-wrap:wrap">${vs.map(v => `<button class="btn sm ${cur && v.id === cur.id ? 'primary' : ''}" data-vt="${esc(v.id)}">${esc(v.name || 'Vendor')}${v.added_by === 'client' ? ' · from client' : ''}</button>`).join('')}<button class="btn sm" id="vAdd">+ Add vendor</button></div>
+          ${cur ? `<div class="vform" id="vForm"><div class="dim" style="font-size:14px;margin-bottom:8px">${esc(vendorStatus(cur))} · your client can see and edit this vendor</div>${vendorFormHTML(cur)}<div class="actions" style="margin-top:12px"><button class="btn sm primary" id="vSave">Save</button><button class="btn sm danger" id="vDel">Delete</button></div></div>` : '<p class="empty">No vendors yet. Add one, or your client can add them from her portal.</p>'}`;
+      },
       files: () => `<div class="actions" style="margin-bottom:12px"><label class="btn primary" style="cursor:pointer">Upload files<input type="file" id="afile" multiple hidden></label><span class="dim" style="font-size:13px">Photos, contracts, PDFs. Your client sees everything here.</span></div>
         <ul class="mini">${[...d.files].sort(byDate('created_at')).reverse().map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${f.tag === 'inspiration' ? 'Inspiration photo · ' : ''}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || '<p class="empty">No files yet.</p>'}</ul>
         <h3 style="margin:22px 0 8px">Their saved links</h3>
@@ -971,7 +1013,25 @@ async function startAdmin() {
   function wireDetail() {
     const c = state.cur, d = state.data, tb = $('#tabBody');
     root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; draw(); }));
-    const table = { timeline: 'milestones', payments: 'payments', meetings: 'meetings', vendors: 'vendors' }[state.tab];
+    const table = { timeline: 'milestones', payments: 'payments', meetings: 'meetings' }[state.tab];
+    if (state.tab === 'vendors') {
+      tb.querySelectorAll('[data-vt]').forEach(b => b.addEventListener('click', () => { state.vend = b.dataset.vt; draw(); }));
+      $('#vAdd').addEventListener('click', async () => { try { const v = await DB.insert('vendors', Object.assign({ client_id: c.id }, BLANK.vendors())); state.vend = v.id; await loadData(); draw(); } catch (e) { toast(errMsg(e)); } });
+      const f = $('#vForm');
+      if (f) {
+        const cur = d.vendors.find(v => v.id === state.vend) || d.vendors[0];
+        $('#vSave').addEventListener('click', async () => {
+          const row = readInputs(f, 'data-f');
+          if ('details' in cur) row.details = Object.assign({}, cur.details, readInputs(f, 'data-d'));
+          try { await DB.update('vendors', cur.id, row); toast('details' in cur ? 'Saved' : 'Saved the contact. ' + DB_UPDATE_MSG); await loadData(); draw(); } catch (e) { toast(errMsg(e)); }
+        });
+        const del = $('#vDel');
+        del.addEventListener('click', async () => {
+          if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Tap again'; setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = 'Delete'; } }, 3000); return; }
+          try { await DB.remove('vendors', cur.id); state.vend = ''; await loadData(); draw(); } catch (e) { toast(errMsg(e)); }
+        });
+      }
+    }
     if (table) {
       tb.querySelectorAll('[data-row]').forEach(row => {
         row.querySelector('[data-save]').addEventListener('click', async () => { try { await DB.update(table, row.dataset.row, readInputs(row, 'data-f')); toast('Saved'); await loadData(); draw(); } catch (e) { toast(errMsg(e)); } });
@@ -984,7 +1044,7 @@ async function startAdmin() {
       tb.querySelector('[data-add]').addEventListener('click', async () => { try { await DB.insert(table, Object.assign({ client_id: c.id }, BLANK[table]())); await loadData(); draw(); } catch (e) { toast(errMsg(e)); } });
     }
     if (state.tab === 'overview') {
-      $('#saveC').addEventListener('click', async () => { const patch = readInputs($('#cform')); if (!patch.name || !patch.email) return toast('Name and email are required.'); patch.email = patch.email.toLowerCase(); try { await DB.update('clients', c.id, patch); await DB.saveNotes(c.id, $('#pnotes').value.trim()); toast('Saved'); await loadClients(c.id); } catch (e) { toast(errMsg(e)); } });
+      $('#saveC').addEventListener('click', async () => { const patch = readInputs($('#cform')); if (!patch.name || !patch.email) return toast('Name and email are required.'); patch.email = patch.email.toLowerCase(); if (!('status' in c)) delete patch.status; try { await DB.update('clients', c.id, patch); await DB.saveNotes(c.id, $('#pnotes').value.trim()); toast('Saved'); await loadClients(c.id); } catch (e) { toast(errMsg(e)); } });
       $('#invite').addEventListener('click', () => copyText($('#inviteText').textContent, 'Invite copied. Paste it into a text or email.'));
       $('#sendInvite').addEventListener('click', () => welcomeEditor(c));
       const del = $('#delC');
@@ -1101,8 +1161,48 @@ async function startAdmin() {
       } catch (err) { e.target.disabled = false; toast(errMsg(err)); }
     });
   }
+  // Import: Claude preps a client file (research, vendors, quote) as JSON; Mak pastes it here to create the whole portal at once.
+  function importClient() {
+    const m = modal(`<header><div><div class="eyebrow">From Claude</div><h2>Import a client</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+      <p class="muted" style="margin:0">Paste the client file Claude prepared (the “Copy for portal” button on their profile). It creates the client, timeline, payment schedule, vendors and your private notes. Nothing is emailed to the client.</p>
+      <label class="f">Client file<textarea id="impTxt" style="min-height:180px;font-family:ui-monospace,monospace;font-size:13px" placeholder='{"client": {...}, "vendors": [...]}'></textarea></label>
+      <div class="actions"><button class="btn primary" id="impGo">Import client</button></div>`);
+    m.querySelector('#impGo').addEventListener('click', async e => {
+      let f; try { f = JSON.parse(m.querySelector('#impTxt').value); } catch (err) { return toast('That isn’t a complete client file. Copy it again and paste the whole thing.'); }
+      const src = f && f.client;
+      if (!src || !src.name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(src.email || '')) return toast('The client file needs a name and email.');
+      const email = src.email.toLowerCase();
+      if (state.clients.some(x => String(x.email || '').toLowerCase() === email)) return toast('A client with ' + email + ' is already in your portal.');
+      const keys = CLIENT_FIELDS.map(x => x[0]), row = {};
+      keys.forEach(k => { if (src[k] !== undefined && src[k] !== '') row[k] = src[k]; });
+      row.email = email; row.booked_on = row.booked_on || todayISO(); if (row.status === 'booked') delete row.status;
+      e.target.disabled = true; e.target.textContent = 'Importing…';
+      let c;
+      try {
+        c = await DB.insert('clients', row);
+        const plan = buildPlan(c.id, c.package, c.event_date, c.booked_on, c.total_fee);
+        if (f.balance_due) plan.milestones.forEach(x => { if (/final payment due/i.test(x.title)) { x.due_date = f.balance_due; x.detail = 'Your remaining balance is due ' + fmtDate(f.balance_due, { month: 'long', day: 'numeric', year: 'numeric' }) + '.'; } });
+        (f.milestones || []).forEach((x, i) => plan.milestones.push({ id: uid(), client_id: c.id, title: x.title, detail: x.detail || '', owner: x.owner === 'client' ? 'client' : 'mak', due_date: x.due_date, done: !!x.done, sort: 50 + i }));
+        await DB.insertMany('milestones', plan.milestones);
+        const pays = Array.isArray(f.payments) && f.payments.length ? f.payments.map(p => ({ id: uid(), client_id: c.id, label: p.label, amount: Number(p.amount) || 0, due_date: p.due_date || null, paid_on: null, method: '' })) : plan.payments;
+        await DB.insertMany('payments', pays);
+        if (f.notes) await DB.saveNotes(c.id, String(f.notes));
+        const vb = VENDOR_BASE.map(x => x[0]);
+        for (const v of (f.vendors || [])) {
+          const vr = { client_id: c.id }; vb.forEach(k => { vr[k] = v[k] || ''; });
+          vr.details = v.details || {};
+          try { await DB.insert('vendors', vr); } catch (err) { delete vr.details; await DB.insert('vendors', vr); toast(DB_UPDATE_MSG); }
+        }
+        closeModal(); state.tab = 'overview'; await loadClients(c.id); toast('Imported ' + c.name + '. Nothing was sent to them.');
+      } catch (err) {
+        e.target.disabled = false; e.target.textContent = 'Import client';
+        if (c) { toast('Partly imported: ' + errMsg(err) + '. Check the client before importing again.'); await loadClients(c.id); }
+        else toast(needsUpdate(err) ? DB_UPDATE_MSG : errMsg(err));
+      }
+    });
+  }
   function newClient() {
-    const blank = { name: '', partner: '', email: '', phone: '', event_type: '', package: 'Day-of coordination: events', event_date: '', venue: '', guests: '', total_fee: '', booked_on: todayISO(), notes: '' };
+    const blank = { status: 'booked', name: '', partner: '', email: '', phone: '', event_type: '', package: 'Day-of coordination: events', event_date: '', venue: '', guests: '', total_fee: '', booked_on: todayISO(), notes: '' };
     const m = modal(`<header><div><div class="eyebrow">Just booked</div><h2>New client portal</h2></div><button class="btn ghost sm" data-close>Close</button></header>
       <p class="muted" style="margin:0">Their timeline and payment schedule fill in from the package, the event date and the total fee. You can edit everything after.</p>
       <div class="form-grid" id="ncf">${CLIENT_FIELDS.map(f => inputHTML(f, blank[f[0]])).join('')}</div>
@@ -1114,7 +1214,7 @@ async function startAdmin() {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email || '')) return toast('Add their email. It becomes their login.');
       e.target.disabled = true;
       try {
-        v.email = v.email.toLowerCase(); v.booked_on = v.booked_on || todayISO();
+        v.email = v.email.toLowerCase(); v.booked_on = v.booked_on || todayISO(); if (v.status === 'booked') delete v.status;
         const writeWelcome = m.querySelector('#ncInvite').checked;
         const c = await DB.insert('clients', v);
         const plan = buildPlan(c.id, c.package, c.event_date, c.booked_on, c.total_fee);

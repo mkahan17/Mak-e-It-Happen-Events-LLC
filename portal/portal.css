@@ -53,7 +53,7 @@ h1, h2, h3 { font-family: var(--display); margin: 0; letter-spacing: -0.02em; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .link { background: none; border: 0; color: var(--tint); cursor: pointer; padding: 6px 0; font-weight: 600; font-size: 16px; }
 label.f { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: var(--muted); min-width: 0; }
-input[type=text], input[type=email], input[type=password], input[type=date], input[type=datetime-local], input[type=number], input[type=url], select, textarea {
+input[type=text], input[type=email], input[type=tel], input[type=password], input[type=date], input[type=datetime-local], input[type=number], input[type=url], select, textarea {
   width: 100%; min-width: 0; background: var(--card); border: 1px solid var(--sep); border-radius: 12px; padding: 12px 14px; min-height: 50px; font-size: 17px; font-weight: 400; color: var(--ink); -webkit-appearance: none; appearance: none;
 }
 select { background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px; }
@@ -125,7 +125,7 @@ button.row:active, a.row:active { background: var(--fill); }
 
 /* bottom tab bar */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: rgba(249, 249, 249, 0.92); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 0.5px solid var(--sep); padding: 6px max(8px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; }
-.tabbar .in { display: grid; grid-template-columns: repeat(6, 1fr); width: min(600px, 100%); }
+.tabbar .in { display: grid; grid-template-columns: repeat(7, 1fr); width: min(640px, 100%); }
 .tabbar button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; color: var(--dim); font-size: 11px; font-weight: 600; cursor: pointer; position: relative; min-height: 50px; }
 .tabbar button svg { width: 26px; height: 26px; }
 @media (max-width: 360px) { .tabbar button { font-size: 10px; } .tabbar button svg { width: 23px; height: 23px; } }
@@ -175,6 +175,8 @@ button.row:active, a.row:active { background: var(--fill); }
 .erows { display: flex; flex-direction: column; gap: 12px; }
 .erow { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--fill); grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); align-items: end; }
 .erow .actions { justify-content: flex-end; }
+.vform { padding: 16px; border-radius: 14px; background: var(--fill); }
+.vform .actions { justify-content: flex-end; }
 label.c { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 500; cursor: pointer; color: var(--ink); min-height: 48px; }
 label.c input { width: 22px; height: 22px; accent-color: var(--brand); }
 .ros-edit { display: flex; flex-direction: column; gap: 8px; }
