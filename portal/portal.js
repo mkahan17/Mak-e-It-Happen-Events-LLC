@@ -138,7 +138,7 @@ function buildPlan(clientId, pkg, eventDate, bookedOn, totalFee) {
     const d = addDays(eventDate, w);
     return w < 0 && d < booked ? booked : d;
   };
-  const milestones = steps.map(([w, title, owner, detail], i) => ({ id: uid(), client_id: clientId, title, detail, owner, due_date: at(w), done: i === 0, sort: i }));
+  const milestones = steps.map(([w, title, owner, detail], i) => ({ id: uid(), client_id: clientId, title, detail, owner, due_date: at(w), done: false, sort: i }));
   const fee = Number(totalFee) || 0, deposit = Math.round(fee / 2 * 100) / 100;
   const balanceDue = eventDate ? (addDays(eventDate, -14) < booked ? booked : addDays(eventDate, -14)) : booked;
   const payments = fee ? [
@@ -351,8 +351,14 @@ function authScreen(root, { title, sub, admin, onIn }) {
   }
   draw();
 }
+// "You're booked!" is checked by the portal database once the signed agreement and the deposit are both in.
+const isBookStep = m => /^you.re booked/i.test(String(m.title || '').trim());
+const bookPending = m => isBookStep(m) && !m.done;
+const BOOK_WAIT = 'Happens once your agreement is signed and your deposit is paid. The date fills in that day.';
+const fileKind = f => f.tag === 'agreement' ? 'Signed agreement · ' : f.tag === 'receipt' ? 'Receipt · ' : '';
 function stepState(m) {
   if (m.done) return 'done';
+  if (bookPending(m)) return 'open';
   const d = daysUntil(m.due_date);
   return d < 0 ? 'late' : 'open';
 }
@@ -361,6 +367,7 @@ function paymentAlerts(payments) {
   return payments.filter(p => !p.paid_on && Number(p.amount) > 0).map(p => ({ p, d: p.due_date ? daysUntil(p.due_date) : null })).filter(x => x.d === null || x.d <= 14).sort((a, b) => (a.d === null ? -1e9 : a.d) - (b.d === null ? -1e9 : b.d));
 }
 const payDueText = dd => dd === null ? 'Due now' : dd < 0 ? 'Past due' : dd === 0 ? 'Due today' : `Due in ${dd} day${dd === 1 ? '' : 's'}`;
+const receiptFor = (p, files) => p.receipt_no ? (files || []).find(f => f.tag === 'receipt' && String(f.name || '').includes(p.receipt_no)) || null : null;
 const payNowBtn = p => `<button class="btn sm primary paynow" data-paynow="${esc(p.id)}">Pay now</button>`;
 // A to-do that's about paying (deposit, balance, payment) gets a Pay now button for the matching unpaid payment.
 function paymentForStep(m, payments) {
@@ -531,7 +538,7 @@ function renderClient(root, c, d, reload, preview) {
         ${vendorTodo ? `<button class="row with-icon" data-go="vendors"><span class="ico amber">${ICONS.vendors}</span><span class="grow"><b>Add your vendors' contacts and contracts</b><span class="sub">${vendorTodo.done} of ${vendorTodo.total} vendors done · tap a vendor to add their contact and upload their contract</span></span><span class="chev"></span></button>` : ''}
       </div>` : ''}
       <div class="section-title">Coming up next</div>
-      ${upcoming.length ? `<div class="list">${upcoming.map(m => `<div class="row" data-go="timeline" role="link" tabindex="0" style="cursor:pointer">${chip(m.due_date)}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${m.owner === 'client' ? '<span class="pill">Your to-do</span> ' : ''}${esc(m.detail || (m.owner === 'client' ? 'Something I need from you.' : "Mak's handling this."))}</span>${stepPay(m)}${isReviewStep(m) && days !== null && days <= 0 ? reviewBtn() : ''}</span><span class="chev"></span></div>`).join('')}</div>` : '<div class="list"><div class="row"><span class="grow muted">Everything is checked off. Enjoy!</span></div></div>'}
+      ${upcoming.length ? `<div class="list">${upcoming.map(m => `<div class="row" data-go="timeline" role="link" tabindex="0" style="cursor:pointer">${bookPending(m) ? '' : chip(m.due_date)}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${m.owner === 'client' ? '<span class="pill">Your to-do</span> ' : ''}${esc(bookPending(m) ? BOOK_WAIT : m.detail || (m.owner === 'client' ? 'Something I need from you.' : "Mak's handling this."))}</span>${stepPay(m)}${isReviewStep(m) && days !== null && days <= 0 ? reviewBtn() : ''}</span><span class="chev"></span></div>`).join('')}</div>` : '<div class="list"><div class="row"><span class="grow muted">Everything is checked off. Enjoy!</span></div></div>'}
       ${meetings.length ? `<div class="section-title">Meetings</div><div class="list">${meetings.map(m => `<div class="row">${m.starts_at ? chip(String(m.starts_at).slice(0, 10)) : ''}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${esc(fmtDateTime(m.starts_at))}${m.location ? ' · ' + esc(m.location) : ''}${m.notes ? '<br>' + esc(m.notes) : ''}</span></span></div>`).join('')}</div>` : ''}
       <div class="section-title">Need Mak?</div>
       <div class="list">
@@ -547,7 +554,7 @@ function renderClient(root, c, d, reload, preview) {
         if (month !== last) { groups.push({ month, rows: [] }); last = month; }
         const st = stepState(m), isEvent = c.event_date && m.due_date === c.event_date && /day!/i.test(m.title);
         const cls = st === 'done' ? 'done' : isEvent ? 'event' : st === 'late' ? 'late' : i === nowIdx ? 'now' : '';
-        groups[groups.length - 1].rows.push(`<div class="row"><span class="check ${cls}"></span><span class="grow"><b style="${st === 'done' ? 'color:var(--muted);font-weight:500' : ''}">${esc(m.title)}</b><span class="sub">${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}${m.owner === 'client' && !m.done ? ' · <span class="pill">Your to-do</span>' : ''}${st === 'late' ? ' · <span class="pill red">Past due</span>' : ''}${m.detail ? '<br>' + esc(m.detail) : ''}</span>${stepPay(m)}${isReviewStep(m) && !m.done && days !== null && days <= 0 ? reviewBtn() : ''}</span></div>`);
+        groups[groups.length - 1].rows.push(`<div class="row"><span class="check ${cls}"></span><span class="grow"><b style="${st === 'done' ? 'color:var(--muted);font-weight:500' : ''}">${esc(m.title)}</b><span class="sub">${bookPending(m) ? esc(BOOK_WAIT) : `${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}${m.owner === 'client' && !m.done ? ' · <span class="pill">Your to-do</span>' : ''}${st === 'late' ? ' · <span class="pill red">Past due</span>' : ''}${m.detail ? '<br>' + esc(m.detail) : ''}`}</span>${stepPay(m)}${isReviewStep(m) && !m.done && days !== null && days <= 0 ? reviewBtn() : ''}</span></div>`);
       });
       return `${title('Timeline', 'Everything from booking to your big day.')}
         ${groups.length ? groups.map(g => `<div class="section-title">${esc(g.month)}</div><div class="list">${g.rows.join('')}</div>`).join('') : '<div class="section-title">&nbsp;</div><div class="list"><div class="row"><span class="grow muted">Mak is building your timeline.</span></div></div>'}
@@ -564,7 +571,7 @@ function renderClient(root, c, d, reload, preview) {
     pay: () => `${title('Payments')}
       ${d.payments.length ? `<div class="section-title">Your balance</div><div class="pay-card"><div class="big">${money(total - paid)}</div><div class="of">left of ${money(total)} total · ${money(paid)} paid</div><div class="bar"><i style="width:${total ? Math.min(100, paid / total * 100) : 0}%"></i></div></div>
         <div class="section-title">Schedule</div>
-        <div class="list">${[...d.payments].sort(byDate('due_date')).map(p => { const dd = p.due_date ? daysUntil(p.due_date) : null; return `<div class="row"><span class="grow"><b>${esc(p.label)}</b><span class="sub">${p.paid_on ? 'Paid ' + esc(fmtDate(p.paid_on)) : p.due_date ? 'Due ' + esc(fmtDate(p.due_date, { weekday: 'short', month: 'short', day: 'numeric' })) : ''}</span></span><span class="end"><b style="color:var(--ink)">${money(p.amount)}</b><br>${p.paid_on ? '<span class="pill ok">Paid</span>' : dd !== null && dd < 0 ? '<span class="pill red">Past due</span>' : dd === null || dd <= 14 ? '<span class="pill amber">' + (dd === null ? 'Due now' : 'Due soon') + '</span>' : '<span class="pill dim">Upcoming</span>'}${p.paid_on || !(Number(p.amount) > 0) ? '' : '<br>' + payNowBtn(p)}</span></div>`; }).join('')}</div>
+        <div class="list">${[...d.payments].sort(byDate('due_date')).map(p => { const dd = p.due_date ? daysUntil(p.due_date) : null; return `<div class="row"><span class="grow"><b>${esc(p.label)}</b><span class="sub">${p.paid_on ? 'Paid ' + esc(fmtDate(p.paid_on)) + (p.method ? ' · ' + esc(p.method) : '') + (receiptFor(p, d.files) ? `<br><button class="btn sm" data-receipt="${esc(receiptFor(p, d.files).id)}" style="margin-top:6px">View receipt ${esc(p.receipt_no)}</button>` : '') : p.due_date ? 'Due ' + esc(fmtDate(p.due_date, { weekday: 'short', month: 'short', day: 'numeric' })) : ''}</span></span><span class="end"><b style="color:var(--ink)">${money(p.amount)}</b><br>${p.paid_on ? '<span class="pill ok">Paid</span>' : dd !== null && dd < 0 ? '<span class="pill red">Past due</span>' : dd === null || dd <= 14 ? '<span class="pill amber">' + (dd === null ? 'Due now' : 'Due soon') + '</span>' : '<span class="pill dim">Upcoming</span>'}${p.paid_on || !(Number(p.amount) > 0) ? '' : '<br>' + payNowBtn(p)}</span></div>`; }).join('')}</div>
         ${howToPayHTML()}` : '<div class="section-title">&nbsp;</div><div class="list"><div class="row"><span class="grow muted">Your payment schedule will show here.</span></div></div>'}`,
     plan: () => {
       const items = (d.hub || []).filter(i => i.active !== false && (i.audience === 'all' || i.audience === audienceOf(c))).sort((a, b) => (a.sort || 0) - (b.sort || 0));
@@ -591,7 +598,7 @@ function renderClient(root, c, d, reload, preview) {
       <div class="section-title">&nbsp;</div>
       <label class="btn primary block" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="22" height="22"')} Upload a photo or file<input type="file" id="cfile" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"></label>
       <div class="section-title">${d.files.some(f => f.tag !== 'inspiration') ? 'Shared files' : ''}</div>
-      ${d.files.some(f => f.tag !== 'inspiration') ? `<div class="list">${d.files.filter(f => f.tag !== 'inspiration').sort(byDate('created_at')).reverse().map(f => `<button class="row" data-file="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><span class="sub">${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}From ${f.uploaded_by === 'client' ? 'you' : 'Mak'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="chev"></span></button>`).join('')}</div>` : ''}`,
+      ${d.files.some(f => f.tag !== 'inspiration') ? `<div class="list">${d.files.filter(f => f.tag !== 'inspiration').sort(byDate('created_at')).reverse().map(f => `<button class="row" data-file="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><span class="sub">${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}From ${f.uploaded_by === 'client' ? 'you' : 'Mak'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="chev"></span></button>`).join('')}</div>` : ''}`,
   };
 
   root.innerHTML = `<div class="wrap app">${banner}${screens[clientTab]()}</div>
@@ -604,6 +611,7 @@ function renderClient(root, c, d, reload, preview) {
     b.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('a,[data-paynow]')) show(b.dataset.go); });
   });
   root.querySelectorAll('[data-paynow]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openPayNow(d.payments.find(p => p.id === b.dataset.paynow), c); }));
+  root.querySelectorAll('[data-receipt]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openFile(d.files.find(f => f.id === b.dataset.receipt)); }));
   const pv = $('#pvPick'); if (pv) pv.addEventListener('change', () => { sessionStorage.setItem('mak-preview-client', pv.value); reload(); });
   root.querySelectorAll('[data-review]').forEach(b => b.addEventListener('click', () => preview ? toast('Preview only: your client approves this from their own login.') : openClientReview(d.reviews.find(r => r.id === b.dataset.review), c, d, reload)));
   root.querySelectorAll('[data-file]').forEach(b => b.addEventListener('click', () => openFile(d.files.find(f => f.id === b.dataset.file))));
@@ -907,7 +915,14 @@ const BLANK = {
 const inviteStatus = c => !c.invite_requested_at ? 'Not emailed yet'
   : c.invited_at && c.invited_at >= c.invite_requested_at ? 'Welcome email sent ' + fmtDate(c.invited_at)
   : 'Welcome email is on its way (goes out within about 5 minutes)';
-const CLIENT_FIELDS = [['status', 'Status', 'select', [['booked', 'Booked'], ['lead', 'Lead (not signed yet, can’t open the portal)']]], ['name', 'Client name', 'text'], ['partner', 'Partner or company contact', 'text'], ['email', 'Email (their login)', 'email'], ['phone', 'Phone', 'text'], ['event_type', 'Event type', 'text'], ['package', 'Package', 'select', PACKAGE_NAMES.map(p => [p, p])], ['event_date', 'Event date', 'date'], ['venue', 'Venue', 'text'], ['guests', 'Guests', 'number'], ['total_fee', 'Total fee', 'number'], ['booked_on', 'Booked on', 'date']];
+const CLIENT_FIELDS = [['status', 'Status', 'select', [['booked', 'Booked'], ['lead', 'Lead (not signed yet, can’t open the portal)']]], ['name', 'Client name', 'text'], ['partner', 'Partner or company contact', 'text'], ['email', 'Email (their login)', 'email'], ['phone', 'Phone', 'text'], ['event_type', 'Event type', 'text'], ['package', 'Package', 'select', PACKAGE_NAMES.map(p => [p, p])], ['event_date', 'Event date', 'date'], ['venue', 'Venue', 'text'], ['guests', 'Guests', 'number'], ['total_fee', 'Total fee', 'number'], ['agreement_signed_on', 'Agreement signed on (DocuSign fills this in)', 'date'], ['booked_on', 'Timeline start (becomes the booking date)', 'date']];
+// Official booking = signed agreement + paid deposit. The database sets officially_booked_on and checks "You're booked!".
+function bookingLine(c, payments) {
+  if (c.officially_booked_on) return `<b style="color:var(--ink)">Officially booked ${esc(fmtDate(c.officially_booked_on, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))}.</b> "You're booked!" is checked on their timeline with that date.`;
+  const dep = [...(payments || [])].filter(p => Number(p.amount) > 0).sort((a, b) => (/deposit/i.test(b.label) ? 1 : 0) - (/deposit/i.test(a.label) ? 1 : 0) || String(a.due_date || '9').localeCompare(String(b.due_date || '9')))[0];
+  const need = [c.agreement_signed_on ? '' : 'their signed agreement', dep && !dep.paid_on ? `the ${dep.label.toLowerCase()} (mark it paid on the Payments tab)` : ''].filter(Boolean);
+  return `<b style="color:var(--ink)">Not officially booked yet.</b> Waiting on ${need.join(' and ') || 'the deposit'}. "You're booked!" checks itself, with the date, once both are in.`;
+}
 
 function inputHTML([key, label, type, opts], val, attr = 'data-k') {
   const v = val ?? '';
@@ -1052,7 +1067,8 @@ async function startAdmin() {
       overview: () => `<div class="form-grid" id="cform">${CLIENT_FIELDS.map(f => inputHTML(f, c[f[0]])).join('')}</div>
         <label class="f" style="margin-top:12px">Private notes (only you ever see these)<textarea id="pnotes" placeholder="Family dynamics, must-haves, anything to remember">${esc(d.notes || '')}</textarea></label>
         <div class="actions" style="margin-top:14px"><button class="btn primary" id="saveC">Save details</button><button class="btn" id="sendInvite">${c.invite_requested_at ? 'Email the welcome again' : 'Email their welcome + portal link'}</button><button class="btn" id="invite">Copy invite to text</button><button class="btn danger" id="delC">Delete client</button></div>
-        <p class="dim" style="margin:10px 0 0;font-size:13px">Portal welcome email: ${esc(inviteStatus(c))}</p>
+        <p class="dim" style="margin:10px 0 0;font-size:13px">${bookingLine(c, d.payments)}</p>
+        <p class="dim" style="margin:6px 0 0;font-size:13px">Portal welcome email: ${esc(inviteStatus(c))}</p>
         <div class="copybox" style="margin-top:14px" id="inviteText">Hi ${esc(firstName(c.name))}! Your MAK(e) It Happen client portal is ready. This is where you'll see your timeline, review your run of show, and keep track of payments.\n\nCreate your account here with ${esc(c.email)}:\n${esc(portalURL)}?signup</div>`,
       timeline: () => crudHTML('milestones', [...d.milestones].sort(byDate('due_date'))) + `<div class="actions" style="margin-top:12px"><button class="btn" id="rebuild">Rebuild from package template</button></div>`,
       reviews: () => `<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="newR">Share something for review</button></div>
@@ -1065,7 +1081,7 @@ async function startAdmin() {
           ${cur ? `<div class="vform" id="vForm"><div class="dim" style="font-size:14px;margin-bottom:8px">${esc(vendorStatus(cur, vendorFiles(cur, d.files).length))} · your client can see and edit this vendor</div>${vendorFormHTML(cur, vendorFilesHTML(cur, d.files, 'mak'))}<div class="actions" style="margin-top:12px"><button class="btn sm primary" id="vSave">Save</button><button class="btn sm danger" id="vDel">Delete</button></div></div>` : '<p class="empty">No vendors yet. Add one, or your client can add them from her portal.</p>'}`;
       },
       files: () => `<div class="actions" style="margin-bottom:12px"><label class="btn primary" style="cursor:pointer">Upload files<input type="file" id="afile" multiple hidden></label><span class="dim" style="font-size:13px">Photos, contracts, PDFs. Your client sees everything here.</span></div>
-        <ul class="mini">${[...d.files].sort(byDate('created_at')).reverse().map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${f.tag === 'inspiration' ? 'Inspiration photo · ' : ''}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || '<p class="empty">No files yet.</p>'}</ul>
+        <ul class="mini">${[...d.files].sort(byDate('created_at')).reverse().map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${f.tag === 'inspiration' ? 'Inspiration photo · ' : ''}${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || '<p class="empty">No files yet.</p>'}</ul>
         <h3 style="margin:22px 0 8px">Their saved links</h3>
         <ul class="mini">${(d.links || []).map(l => `<li><b style="overflow-wrap:anywhere">${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)}</a>` : esc(l.title)}</b><span>${esc(l.note || '')}${l.note ? ' · ' : ''}${esc(fmtDate(l.created_at, { month: 'short', day: 'numeric' }))}</span></li>`).join('') || '<p class="empty">They haven\'t saved any links yet. They add them on the Resources tab.</p>'}</ul>`,
     };
