@@ -272,7 +272,10 @@ const Live = (() => {
     async insert(table, row) { return must(await sb.from(table).insert(row).select().single()); },
     async insertMany(table, rows) { return rows.length ? must(await sb.from(table).insert(rows).select()) : []; },
     async update(table, id, patch) { return must(await sb.from(table).update(patch).eq('id', id).select().single()); },
-    async remove(table, id) { must(await sb.from(table).delete().eq('id', id)); },
+    async remove(table, id) {
+      const gone = must(await sb.from(table).delete().eq('id', id).select('id'));
+      if (!gone || !gone.length) throw new Error('The database blocked this delete, so it would come back. Run the portal database update Claude gave you, then delete again.');
+    },
     async respond(reviewId, decision, note) { must(await sb.rpc('respond_review', { p_review: reviewId, p_decision: decision, p_note: note || '' })); },
     async upload(clientId, file, by, tag) {
       if (file.size > MAX_FILE) throw new Error(file.name + ' is over 20 MB.');
@@ -1187,6 +1190,8 @@ async function startAdmin() {
         const pays = Array.isArray(f.payments) && f.payments.length ? f.payments.map(p => ({ id: uid(), client_id: c.id, label: p.label, amount: Number(p.amount) || 0, due_date: p.due_date || null, paid_on: null, method: '' })) : plan.payments;
         await DB.insertMany('payments', pays);
         if (f.notes) await DB.saveNotes(c.id, String(f.notes));
+        const mt = (f.meetings || []).filter(x => x && x.title).map(x => ({ client_id: c.id, title: x.title, starts_at: x.starts_at || null, location: x.location || '', notes: x.notes || '' }));
+        if (mt.length) await DB.insertMany('meetings', mt);
         const vb = VENDOR_BASE.map(x => x[0]);
         for (const v of (f.vendors || [])) {
           const vr = { client_id: c.id }; vb.forEach(k => { vr[k] = v[k] || ''; });
