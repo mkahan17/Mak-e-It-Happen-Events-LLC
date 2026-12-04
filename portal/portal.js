@@ -55,6 +55,28 @@ const brandHTML = sub => `<a class="brand" href="${esc(CFG.SITE_URL || '../')}">
 /* ---------- package plans (timeline + payment schedule) ---------- */
 // Each step: [when, title, owner, detail]. when = days from the event (negative = before), or 'b+N' = N days after booking.
 const COMMON_END = [[0, 'Event day!', 'mak', 'Enjoy every moment. I run the day.'], [1, 'Share your experience', 'client', 'If you loved it, a quick review means the world.']];
+// The run-up to a wedding: what the couple handles, with dates worked out from the wedding date (Texas rules).
+const dayName = (ev, n) => fmtDate(addDays(ev, n), { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' });
+const WEDDING_STEPS = [
+  [-45, 'Get your marriage license', 'client', ev => `Any Texas county clerk can issue it, and it works anywhere in Texas. You both go in person with your photo IDs (many counties let you fill out the application online first). It’s good for 90 days and there’s a 72-hour wait, so get it ${ev ? `between ${dayName(ev, -89)} and ${dayName(ev, -4)}` : 'within 90 days of your wedding and at least 72 hours before'}. Taking the Twogether in Texas premarital course skips the wait and lowers the fee. Texas law doesn’t require witnesses, but ask your officiant whether your license has lines for them, and have two adults (18+) ready to sign just in case. Bring the license to your rehearsal and hand it to Mak.`],
+  [-21, 'Plan your vendor balances and tips', 'client', 'On your Team tab, add what you still owe each vendor and when it’s due. Put tips and any cash payments in labeled envelopes and hand them to Mak at the rehearsal. She hands them out on the day, so you don’t have to think about it.'],
+  [-10, 'Make sure everyone’s outfits are ready', 'client', 'Suits and tuxes picked up, dresses altered and steamed, shoes broken in. Your Team tab shows who’s fitted and who isn’t.'],
+  [-7, 'Pack your wedding-day bag', 'client', 'Marriage license, both rings, vows, photo IDs, tip envelopes, anything for your getting-ready suite and phone chargers. Mak collects the license, rings and envelopes at the rehearsal and keeps them safe.'],
+  [-4, 'Confirm rehearsal plans with your wedding party', 'client', 'Send everyone the rehearsal time and place (and dinner plans, if you’re having one). Everyone walking in the ceremony should be there.'],
+  [-2, 'Get your decor packed and labeled', 'client', 'Box it up by area (ceremony, tables, welcome table, cake table) with a list of what goes where, ready for setup.'],
+  [21, 'Make sure your officiant returned your license', 'client', 'Your officiant has 30 days after the wedding to return your signed license to the county clerk that issued it. Once it’s recorded, order certified copies from that county clerk. You’ll need one to change your name.'],
+];
+const WEDDING_TITLES = WEDDING_STEPS.map(x => x[1]).concat('Tell Mak about your special moments');
+// Mak's own wedding-week checklist. It goes only on Mak's calendar (admin "Add to my calendar"), never on the couple's timeline.
+const MAK_WEEK = [
+  [-45, 'Check: do they have their marriage license plan?', 'Remind them of their license window. Ask whether their officiant wants witnesses, and who returns the license.'],
+  [-10, 'Check: marriage license in hand', 'Confirm they picked it up and the date it was issued (good for 90 days, 72-hour wait). Line up two witnesses (18+) just in case.'],
+  [-7, 'Wedding week kickoff', 'Send the final timeline to every vendor and the venue, confirm arrival times, print the run of show, the family photo list and the wedding party list with phone numbers from their portal.'],
+  [-3, 'Pack your coordinator kit', 'Emergency kit, steamer, sewing kit, stain stick, safety pins, tape, scissors, zip ties, lighter, chargers, printed timelines, and the couple’s drink orders and snacks from their portal (check allergies).'],
+  [-1, 'Rehearsal: collect the essentials', 'Marriage license, both rings, vows, the officiant’s notes and vendor tip envelopes. Confirm who’s holding the rings.'],
+  [0, 'Wedding day: bring it all', 'Rings, license, vows, tip envelopes, timelines, coordinator kit and their coffee orders.'],
+  [1, 'Make sure the license goes back', 'Confirm the officiant has the signed license and will return it to the county clerk within 30 days.'],
+];
 const PLANS = {
   'Day-of coordination: events': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
@@ -83,7 +105,8 @@ const PLANS = {
     [-7, 'I take over coordination', 'mak', 'From here, send vendor questions my way.'],
     [-7, 'Run of show ready for your review', 'mak', 'Approve it here or request changes.'],
     [-3, 'Vendor confirmations', 'mak', 'I confirm arrival times with every vendor.'],
-    [-1, 'Rehearsal (if booked)', 'mak', ''],
+    [-1, 'Rehearsal (if booked)', 'mak', 'Bring your marriage license, both rings, your vows and the tip envelopes, and hand them to Mak.'],
+    ...WEDDING_STEPS,
     [0, 'Wedding day!', 'mak', 'Be fully present. I run the day.'], [1, 'Share your experience', 'client', 'If you loved it, a quick review means the world.']],
   'Month-of coordination': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
@@ -99,6 +122,7 @@ const PLANS = {
     [-14, 'Final payment due', 'client', 'Your remaining balance is due 14 days before your event.'],
     [-10, 'Run of show ready for your review', 'mak', 'Approve it here or request changes.'],
     [-1, 'Rehearsal (if booked)', 'mak', ''],
+    ...WEDDING_STEPS,
     ...COMMON_END],
   'Full planning & design': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
@@ -116,6 +140,7 @@ const PLANS = {
     [-14, 'Final payment due', 'client', 'Your remaining balance is due 14 days before your event.'],
     [-10, 'Run of show ready for your review', 'mak', 'Approve it here or request changes.'],
     [-1, 'Rehearsal (if booked)', 'mak', ''],
+    ...WEDDING_STEPS,
     ...COMMON_END],
   'Corporate & company events': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
@@ -148,7 +173,7 @@ const VIP_STEP = ['b+10', 'Add your VIPs', 'client', 'On your Team tab: the gues
 function buildPlan(clientId, pkg, eventDate, bookedOn, totalFee, eventType) {
   let steps = PLANS[pkg] || PLANS['Day-of coordination: events'];
   // Month-of and full planning can be weddings or other events: a non-wedding gets VIPs instead of the wedding party.
-  if (!/wedding/i.test(pkg || '') && eventType && !/wedding/i.test(eventType)) steps = steps.filter(x => x[1] !== 'Tell Mak about your special moments').map(x => x[1] === 'Add your family & wedding party' ? VIP_STEP : x);
+  if (!/wedding/i.test(pkg || '') && eventType && !/wedding/i.test(eventType)) steps = steps.filter(x => !WEDDING_TITLES.includes(x[1])).map(x => x[1] === 'Add your family & wedding party' ? VIP_STEP : x);
   const booked = bookedOn || todayISO();
   const at = w => {
     if (typeof w === 'string') return addDays(booked, Number(w.slice(2)) || 0);
@@ -156,7 +181,7 @@ function buildPlan(clientId, pkg, eventDate, bookedOn, totalFee, eventType) {
     const d = addDays(eventDate, w);
     return w < 0 && d < booked ? booked : d;
   };
-  const milestones = steps.map(([w, title, owner, detail], i) => ({ id: uid(), client_id: clientId, title, detail, owner, due_date: at(w), done: false, sort: i }));
+  const milestones = steps.map(([w, title, owner, detail], i) => ({ id: uid(), client_id: clientId, title, detail: typeof detail === 'function' ? detail(eventDate) : detail, owner, due_date: at(w), done: false, sort: i }));
   const fee = Number(totalFee) || 0, deposit = Math.round(fee / 2 * 100) / 100;
   const balanceDue = eventDate ? (addDays(eventDate, -14) < booked ? booked : addDays(eventDate, -14)) : booked;
   const payments = fee ? [
@@ -403,7 +428,7 @@ const receiptFor = (p, files) => p.receipt_no ? (files || []).find(f => f.tag ==
 const payNowBtn = p => `<button class="btn sm primary paynow" data-paynow="${esc(p.id)}">Pay now</button>`;
 // A to-do that's about paying (deposit, balance, payment) gets a Pay now button for the matching unpaid payment.
 function paymentForStep(m, payments) {
-  if (m.done || !/deposit|payment|balance|\bpay\b/i.test(m.title || '')) return null;
+  if (m.done || /vendor/i.test(m.title || '') || !/deposit|payment|balance|\bpay\b/i.test(m.title || '')) return null;
   const open = payments.filter(p => !p.paid_on && Number(p.amount) > 0).sort(byDate('due_date'));
   if (/deposit/i.test(m.title)) return open.find(p => /deposit/i.test(p.label)) || null;
   if (/final|balance/i.test(m.title)) return open.find(p => /final|balance/i.test(p.label)) || null;
@@ -823,6 +848,61 @@ function wireAbout(root, c, state, { admin, preview, onSaved }) {
   root.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => openPerson({ c, grp: b.dataset.add, side: b.dataset.side, admin, preview, onSaved })));
 }
 
+/* ---------- Add to calendar: every to-do, payment, meeting and the big day, with reminders (.ics) ---------- */
+const icsEsc = t => String(t ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+const icsFold = line => { const out = []; let l = line; while (l.length > 74) { out.push(l.slice(0, 74)); l = ' ' + l.slice(74); } out.push(l); return out.join('\r\n'); };
+const icsDay = iso => String(iso).slice(0, 10).replace(/-/g, '');
+const icsUtc = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+// alarms: minutes before the start. All-day items start at midnight, so 900 = 9 AM the day before and -540 = 9 AM that day.
+function buildICS(name, events) {
+  const now = icsUtc(new Date());
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MAK(e) It Happen Moments//Client Portal//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(name)];
+  events.forEach(e => {
+    lines.push('BEGIN:VEVENT', 'UID:' + e.uid + '@makeithappenmoments.com', 'DTSTAMP:' + now);
+    if (e.at) lines.push('DTSTART:' + icsUtc(e.at), 'DTEND:' + icsUtc(new Date(new Date(e.at).getTime() + (e.mins || 60) * 6e4)));
+    else lines.push('DTSTART;VALUE=DATE:' + icsDay(e.date), 'DTEND;VALUE=DATE:' + icsDay(addDays(String(e.date).slice(0, 10), 1)));
+    lines.push('SUMMARY:' + icsEsc(e.title));
+    if (e.desc) lines.push('DESCRIPTION:' + icsEsc(e.desc));
+    if (e.location) lines.push('LOCATION:' + icsEsc(e.location));
+    if (e.url) lines.push('URL:' + e.url);
+    (e.alarms || (e.at ? [60] : [900, -540])).forEach(m => lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(e.title), 'TRIGGER:' + (m < 0 ? 'PT' + (-m) + 'M' : '-PT' + m + 'M'), 'END:VALARM'));
+    lines.push('END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+  return lines.map(icsFold).join('\r\n') + '\r\n';
+}
+function downloadICS(filename, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+const portalHome = () => new URL('./', location.href).href.replace(/admin\.html$/, '');
+const fileSafe = t => String(t || '').replace(/[^A-Za-z0-9 _.-]+/g, ' ').replace(/\s+/g, ' ').trim();
+// Vendor balances the couple entered on their Team tab (balance + due date).
+const vendorDues = vendors => (vendors || []).map(v => ({ v, due: (v.details || {}).due, bal: (v.details || {}).balance })).filter(x => x.due && /^\d{4}-\d{2}-\d{2}/.test(x.due));
+function clientCalendar(c, d) {
+  const home = portalHome(), today = todayISO(), ev = [];
+  d.milestones.filter(m => !m.done && m.due_date && m.due_date >= today && !bookPending(m)).forEach(m => ev.push({ uid: 'm-' + m.id, date: m.due_date,
+    title: (m.owner === 'client' ? '' : 'Mak: ') + m.title, desc: (m.detail || '') + '\n\nYour portal: ' + home, url: home, alarms: /day!$/i.test(m.title) ? [7 * 1440 + 900, 900] : undefined }));
+  d.payments.filter(p => !p.paid_on && Number(p.amount) > 0 && p.due_date && p.due_date >= today).forEach(p => ev.push({ uid: 'p-' + p.id, date: p.due_date,
+    title: `Payment due to Mak: ${p.label} (${money(p.amount)})`, desc: 'Tap Pay now in your portal: ' + home + '#pay', url: home + '#pay', alarms: [3 * 1440 + 900, -540] }));
+  vendorDues(d.vendors).filter(x => x.due >= today).forEach(x => ev.push({ uid: 'vb-' + x.v.id, date: x.due, title: `Pay ${x.v.name || 'vendor'}’s balance${x.bal ? ' (' + x.bal + ')' : ''}`, alarms: [3 * 1440 + 900, -540] }));
+  d.meetings.filter(m => m.starts_at && new Date(m.starts_at) >= new Date(Date.now() - DAY)).forEach(m => ev.push({ uid: 'mt-' + m.id, at: m.starts_at, mins: 45, title: m.title + ' (MAK(e) It Happen)', location: m.location || '', desc: m.notes || '' }));
+  return ev;
+}
+function makCalendar(c, d) {
+  const who = [firstName(c.name), firstName(c.partner)].filter(Boolean).join(' & ') || c.name, today = todayISO(), ev = [], admin = new URL('admin.html', portalHome()).href;
+  d.milestones.filter(m => !m.done && m.due_date && m.due_date >= today && !bookPending(m)).forEach(m => ev.push({ uid: 'mk-m-' + m.id, date: m.due_date,
+    title: `${who}: ${m.owner === 'client' ? 'due: ' : ''}${m.title}`, desc: (m.owner === 'client' ? 'Their to-do. Check their portal, and nudge them if it isn’t done.\n\n' : '') + (m.detail || '') + '\n\nAdmin: ' + admin, url: admin }));
+  d.payments.filter(p => !p.paid_on && Number(p.amount) > 0 && p.due_date && p.due_date >= today).forEach(p => ev.push({ uid: 'mk-p-' + p.id, date: p.due_date, title: `${who}: ${p.label} due (${money(p.amount)})`, desc: 'Mark it paid on the Payments tab once it comes in.', alarms: [900, -540] }));
+  if (c.event_date && isWedding(c)) MAK_WEEK.forEach(([w, t, x], i) => { const dt = addDays(c.event_date, w); if (dt >= today) ev.push({ uid: 'mk-w' + i + '-' + c.id, date: dt, title: `${who}: ${t}`, desc: x + (c.venue ? '\n\nVenue: ' + c.venue : '') }); });
+  d.meetings.filter(m => m.starts_at && new Date(m.starts_at) >= new Date(Date.now() - DAY)).forEach(m => ev.push({ uid: 'mk-mt-' + m.id, at: m.starts_at, mins: 45, title: `${who}: ${m.title}`, location: m.location || '', desc: m.notes || '' }));
+  return ev;
+}
+const calHelp = 'On iPhone, tap Download, then open it from Safari’s downloads and tap Add All. On a computer, open the file to add it to your calendar app. Dates change? Tap it again: it updates what’s already there.';
+// Client to-dos past their due date (payments have their own alerts).
+const overdueSteps = (ms, payments) => ms.filter(m => !m.done && m.owner === 'client' && m.due_date && !bookPending(m) && daysUntil(m.due_date) < 0 && !paymentForStep(m, payments));
+
 /* =====================================================================
    CLIENT VIEW
    ===================================================================== */
@@ -923,11 +1003,15 @@ function renderClient(root, c, d, reload, preview) {
   const days = c.event_date ? daysUntil(c.event_date) : null;
   const names = [firstName(c.name), firstName(c.partner)].filter(Boolean).join(' & ');
   const ms = [...d.milestones].sort(byDate('due_date'));
-  const upcoming = ms.filter(m => !m.done).slice(0, 3);
+  const weekOf = c.event_date && daysUntil(c.event_date) >= 0 && daysUntil(c.event_date) <= 10;
+  // Wedding (or event) week: show every step left until the big day, not just the next three.
+  const upcoming = ms.filter(m => !m.done).filter((m, i) => i < 3 || (weekOf && m.due_date <= c.event_date));
   const pending = d.reviews.filter(r => r.status === 'pending');
   const payAlerts = paymentAlerts(d.payments);
   const vDone = d.vendors.filter(v => vendorHasContact(v) && vendorHasContract(v, vendorFiles(v, d.files).length)).length;
   const vendorTodo = d.vendors.length && vDone < d.vendors.length ? { done: vDone, total: d.vendors.length } : null;
+  const late = overdueSteps(ms, d.payments).filter(m => !(vendorTodo && /vendors' contacts/i.test(m.title)));
+  const vDue = vendorDues(d.vendors).map(x => Object.assign(x, { dd: daysUntil(x.due) })).filter(x => x.dd >= 0 && x.dd <= 14);
   const stepPay = m => { const p = paymentForStep(m, d.payments); return p ? `<span style="display:block;margin-top:8px">${payNowBtn(p)}</span>` : ''; };
   const total = d.payments.reduce((s, p) => s + (Number(p.amount) || 0), 0), paid = d.payments.filter(p => p.paid_on).reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const nowIdx = ms.findIndex(m => !m.done);
@@ -942,7 +1026,9 @@ function renderClient(root, c, d, reload, preview) {
     home: () => `<div class="hello"><button class="avatar lg" data-go="about" aria-label="${d.about && d.about.photo ? 'About you' : 'Add your photo'}">${d.about && d.about.photo ? `<img alt="" src="${esc(d.about.photo)}">` : `<span>${esc(initials(c))}</span>`}${d.about && d.about.photo ? '' : `<span class="cam">${ICONS.upload.replace('<svg', '<svg width="14" height="14"')}</span>`}</button>
         <div class="large-title"><h1>Hi ${esc(names || 'there')}!</h1><p>${[c.event_date ? esc(fmtDate(c.event_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) : '', esc(c.venue || '')].filter(Boolean).join(' · ')}</p></div></div>
       ${days !== null ? `<div class="count-card"><div><b>${days > 0 ? days : days === 0 ? '🎉' : '✓'}</b><br><span>${days > 1 ? 'days to go' : days === 1 ? 'day to go' : days === 0 ? 'Today is the day!' : 'Thank you for celebrating with me!'}</span></div><div class="when">${esc(c.package || c.event_type || '')}${c.guests ? `<br>${esc(c.guests)} guests` : ''}</div></div>` : ''}
-      ${payAlerts.length || pending.length || vendorTodo ? `<div class="section-title">Needs your attention</div><div class="list">
+      ${payAlerts.length || pending.length || vendorTodo || late.length || vDue.length ? `<div class="section-title">Needs your attention</div><div class="list">
+        ${late.map(m => `<button class="row with-icon" ${goAttrs(stepGo(m))}><span class="ico red">${ICONS.timeline}</span><span class="grow"><b>${esc(m.title)}</b><span class="sub"><span class="pill red">Past due</span> Was due ${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}</span></span><span class="chev"></span></button>`).join('')}
+        ${vDue.map(x => `<button class="row with-icon" data-go="vendors" data-seg="vendors"><span class="ico amber">${ICONS.pay}</span><span class="grow"><b>Pay ${esc(x.v.name || 'your vendor')}’s balance${x.bal ? ' · ' + esc(x.bal) : ''}</b><span class="sub">${payDueText(x.dd)} · paid straight to them</span></span><span class="chev"></span></button>`).join('')}
         ${payAlerts.map(({ p, d: dd }) => `<div class="row with-icon" data-go="pay" role="link" tabindex="0" style="cursor:pointer"><span class="ico ${dd !== null && dd < 0 ? 'red' : 'amber'}">${ICONS.pay}</span><span class="grow"><b>${esc(p.label)} · ${money(p.amount)}</b><span class="sub">${payDueText(dd)}</span></span>${payNowBtn(p)}</div>`).join('')}
         ${pending.length ? `<button class="row with-icon" data-go="review"><span class="ico">${ICONS.review}</span><span class="grow"><b>${pending.length} thing${pending.length === 1 ? '' : 's'} to review</b><span class="sub">Tap to look and approve</span></span><span class="chev"></span></button>` : ''}
         ${vendorTodo ? `<button class="row with-icon" data-go="vendors" data-seg="vendors"><span class="ico amber">${ICONS.vendors}</span><span class="grow"><b>Add your vendors' contacts and contracts</b><span class="sub">${vendorTodo.done} of ${vendorTodo.total} vendors done · tap a vendor to add their contact and upload their contract</span></span><span class="chev"></span></button>` : ''}
@@ -950,8 +1036,9 @@ function renderClient(root, c, d, reload, preview) {
       ${know.left ? `<div class="section-title">Let Mak get to know you · ${know.rows.length - know.left} of ${know.rows.length} done</div>
         <div class="list">${know.rows.map(r => `<button class="row with-icon" ${goAttrs([r.go, r.seg, r.anchor])}><span class="check ${r.done ? 'done' : ''}"></span><span class="grow"><b style="${r.done ? 'color:var(--muted);font-weight:500' : ''}">${esc(r.title)}</b><span class="sub">${esc(r.sub)}</span></span><span class="chev"></span></button>`).join('')}</div>
         <p class="hub-note">Your coffee order, favorite flowers, your people: the little things, so I can take care of you on the big day.</p>` : ''}
-      <div class="section-title">Coming up next</div>
+      <div class="section-title">${weekOf ? (isWedding(c) ? 'Your wedding week' : 'Your event week') : 'Coming up next'}</div>
       ${upcoming.length ? `<div class="list">${upcoming.map(m => `<div class="row" ${goAttrs(stepGo(m))} role="link" tabindex="0" style="cursor:pointer">${bookPending(m) ? '' : chip(m.due_date)}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${m.owner === 'client' ? '<span class="pill">Your to-do</span> ' : ''}${esc(bookPending(m) ? BOOK_WAIT : m.detail || (m.owner === 'client' ? 'Something I need from you.' : "Mak's handling this."))}</span>${stepPay(m)}${isReviewStep(m) && days !== null && days <= 0 ? reviewBtn() : ''}</span><span class="chev"></span></div>`).join('')}</div>` : '<div class="list"><div class="row"><span class="grow muted">Everything is checked off. Enjoy!</span></div></div>'}
+      <div class="list" style="margin-top:10px"><button class="row with-icon" data-cal><span class="ico blue">${ICONS.call}</span><span class="grow"><b>Add everything to my calendar</b><span class="sub">To-dos, payments, meetings and your big day, with reminders</span></span><span class="chev"></span></button></div>
       ${meetings.length ? `<div class="section-title">Meetings</div><div class="list">${meetings.map(m => `<div class="row">${m.starts_at ? chip(String(m.starts_at).slice(0, 10)) : ''}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${esc(fmtDateTime(m.starts_at))}${m.location ? ' · ' + esc(m.location) : ''}${m.notes ? '<br>' + esc(m.notes) : ''}</span></span></div>`).join('')}</div>` : ''}
       <div class="section-title">Need Mak?</div>
       <div class="list">
@@ -970,6 +1057,8 @@ function renderClient(root, c, d, reload, preview) {
         groups[groups.length - 1].rows.push(`<div class="row"><span class="check ${cls}"></span><span class="grow"><b style="${st === 'done' ? 'color:var(--muted);font-weight:500' : ''}">${esc(m.title)}</b><span class="sub">${bookPending(m) ? esc(BOOK_WAIT) : `${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}${m.owner === 'client' && !m.done ? ' · <span class="pill">Your to-do</span>' : ''}${st === 'late' ? ' · <span class="pill red">Past due</span>' : ''}${m.detail ? '<br>' + esc(m.detail) : ''}`}</span>${stepPay(m)}${isReviewStep(m) && !m.done && days !== null && days <= 0 ? reviewBtn() : ''}</span></div>`);
       });
       return `${title('Timeline', 'Everything from booking to your big day.')}
+        <button class="btn primary block" data-cal style="margin-top:14px">${ICONS.call.replace('<svg', '<svg width="22" height="22"')} Add everything to my calendar</button>
+        <p class="hub-note">${esc(calHelp)}</p>
         ${groups.length ? groups.map(g => `<div class="section-title">${esc(g.month)}</div><div class="list">${g.rows.join('')}</div>`).join('') : '<div class="section-title">&nbsp;</div><div class="list"><div class="row"><span class="grow muted">Mak is building your timeline.</span></div></div>'}
         ${d.vendors.length ? `<div class="section-title">Your vendor team</div><div class="list">${d.vendors.map(v => `<div class="row"><span class="grow"><b>${esc(v.name)}</b><span class="sub">${[v.category, v.arrival && 'arrives ' + v.arrival, v.contact, v.phone].filter(Boolean).map(esc).join(' · ')}</span></span></div>`).join('')}</div>` : ''}`;
     },
@@ -1038,6 +1127,12 @@ function renderClient(root, c, d, reload, preview) {
     b.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('a,[data-paynow]')) show(b.dataset.go, b.dataset.seg, b.dataset.anchor); });
   });
   root.querySelectorAll('[data-seg-tab]').forEach(b => b.addEventListener('click', () => show('vendors', b.dataset.segTab)));
+  root.querySelectorAll('[data-cal]').forEach(b => b.addEventListener('click', () => {
+    const ev = clientCalendar(c, d);
+    if (!ev.length) return toast('Nothing coming up to add yet.');
+    downloadICS(fileSafe(`${names || 'My'} ${isWedding(c) ? 'wedding' : 'event'} calendar`) + '.ics', buildICS(`${names || 'My'} · MAK(e) It Happen`, ev));
+    toast(`${ev.length} dates ready for your calendar`);
+  }));
   // After a save, refresh only these sections and stay where they were on the page.
   const softReload = async () => {
     const y = window.scrollY;
@@ -1410,7 +1505,8 @@ async function startAdmin() {
     state.data = { milestones, reviews, comments: comments.filter(cm => reviews.some(r => r.id === cm.review_id)), payments, meetings, vendors, files, notes, links, people, about };
   }
   function clientFlags(c) {
-    return c.id === (state.cur && state.cur.id) && state.data ? [state.data.reviews.some(r => r.status === 'changes') && '<span class="pill red">Changes requested</span>', paymentAlerts(state.data.payments).some(x => x.d < 0) && '<span class="pill red">Payment past due</span>'].filter(Boolean).join(' ') : '';
+    const late = c.id === (state.cur && state.cur.id) && state.data ? overdueSteps(state.data.milestones, state.data.payments).length : 0;
+    return c.id === (state.cur && state.cur.id) && state.data ? [state.data.reviews.some(r => r.status === 'changes') && '<span class="pill red">Changes requested</span>', paymentAlerts(state.data.payments).some(x => x.d < 0) && '<span class="pill red">Payment past due</span>', late && `<span class="pill red">${late} to-do${late === 1 ? '' : 's'} past due</span>`].filter(Boolean).join(' ') : '';
   }
   function draw() {
     if (state.view === 'hub') return drawHub();
@@ -1506,7 +1602,9 @@ async function startAdmin() {
         <p class="dim" style="margin:10px 0 0;font-size:13px">${bookingLine(c, d.payments)}</p>
         <p class="dim" style="margin:6px 0 0;font-size:13px">Portal welcome email: ${esc(inviteStatus(c))}</p>
         <div class="copybox" style="margin-top:14px" id="inviteText">Hi ${esc(firstName(c.name))}! Your MAK(e) It Happen client portal is ready. This is where you'll see your timeline, review your run of show, and keep track of payments.\n\nCreate your account here with ${esc(c.email)}:\n${esc(portalURL)}?signup</div>`,
-      timeline: () => crudHTML('milestones', [...d.milestones].sort(byDate('due_date'))) + `<div class="actions" style="margin-top:12px"><button class="btn" id="rebuild">Rebuild from package template</button></div>`,
+      timeline: () => `<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="makCal">${ICONS.call.replace('<svg', '<svg width="20" height="20"')} Add to my calendar</button><button class="btn" id="addMissing">Add new template steps</button></div>
+        <p class="dim" style="margin:0 0 14px;font-size:13px">Add to my calendar: their to-dos (so you can check they’re done), payments due to you, meetings and your own wedding-week checklist (license, rings, coordinator kit), each with a reminder. Add new template steps: adds any steps from the package template they don’t have yet, without touching the rest.</p>`
+        + crudHTML('milestones', [...d.milestones].sort(byDate('due_date'))) + `<div class="actions" style="margin-top:12px"><button class="btn" id="rebuild">Rebuild from package template</button></div>`,
       reviews: () => `<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="newR">Share something for review</button></div>
         <div class="items">${[...d.reviews].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="item" data-r="${esc(r.id)}"><span class="t"><b>${esc(r.title)}</b><span>${r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'design' ? 'Design' : 'Document'} · v${esc(r.version || 1)} · ${d.comments.filter(x => x.review_id === r.id).length} message(s)</span></span>${statusPill(r.status, true)}</button>`).join('') || '<p class="empty">Nothing shared yet.</p>'}</div>`,
       // Everything they've shared about themselves, their family and their wedding party. Mak can fill in or fix anything.
@@ -1585,6 +1683,19 @@ async function startAdmin() {
       });
     }
     if (state.tab === 'timeline') {
+      $('#makCal').addEventListener('click', () => {
+        const ev = makCalendar(c, d);
+        if (!ev.length) return toast('Nothing coming up for this client.');
+        downloadICS(fileSafe(`${c.name}${c.partner ? ' and ' + c.partner : ''} reminders`) + '.ics', buildICS(`MAK · ${c.name}`, ev));
+        toast(`${ev.length} reminders ready for your calendar`);
+      });
+      $('#addMissing').addEventListener('click', async () => {
+        const have = new Set(d.milestones.map(m => String(m.title || '').trim().toLowerCase()));
+        const plan = buildPlan(c.id, c.package, c.event_date, c.booked_on, 0, c.event_type).milestones.filter(m => !have.has(m.title.trim().toLowerCase()));
+        if (!plan.length) return toast('They already have every template step.');
+        plan.forEach(m => { if (m.due_date < todayISO()) m.due_date = addDays(todayISO(), 3); });
+        try { await DB.insertMany('milestones', plan); toast(`Added ${plan.length} step${plan.length === 1 ? '' : 's'}: ${plan.map(m => m.title).join(', ')}`); await loadData(); draw(); } catch (e) { toast(errMsg(e)); }
+      });
       const rb = $('#rebuild');
       rb.addEventListener('click', async () => {
         if (!rb.dataset.armed) { rb.dataset.armed = '1'; rb.textContent = 'Tap again: replaces this timeline'; setTimeout(() => { if (rb.isConnected) { delete rb.dataset.armed; rb.textContent = 'Rebuild from package template'; } }, 4000); return; }
