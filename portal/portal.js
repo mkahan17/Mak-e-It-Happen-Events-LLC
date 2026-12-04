@@ -963,7 +963,7 @@ function openCalendarSheet(c, ev, names) {
   const m = modal(`<header><div><div class="eyebrow">${ev.length} dates · with reminders</div><h2>Add everything to your calendar</h2></div><button class="btn ghost sm" data-close>Close</button></header>
     <p class="muted" style="margin:0">Pick the calendar you use. Dates change? Come back and tap it again: your calendar updates the ones you already added.</p>
     ${order.map((k, i) => { const o = opts[k]; return `<div class="cal-opt${i ? '' : ' first'}"><div class="cal-opt-h"><b>${o.title}</b><span>${o.who}${i === 0 && dev !== 'other' ? ' · <em>best for this device</em>' : ''}</span></div>
-      <button class="btn ${i ? '' : 'primary'} block" data-ics>📅 ${o.btn}</button><p class="cal-how">${esc(o.how)}</p></div>`; }).join('')}
+      <button class="btn ${i ? '' : 'primary'} block" data-ics>${ICONS.cal.replace('<svg', '<svg width="20" height="20"')} ${o.btn}</button><p class="cal-how">${esc(o.how)}</p></div>`; }).join('')}
     <div class="section-title" style="margin:6px 4px 0">Or add one date at a time</div>
     <div class="list">${ev.map(e => `<div class="row"><span class="grow"><b>${esc(e.title)}</b><span class="sub">${esc(when(e))}</span></span><span class="cal-one"><a class="btn sm" href="${esc(googleLink(e))}" target="_blank" rel="noopener">Google</a><a class="btn sm" href="${esc(outlookLink(e))}" target="_blank" rel="noopener">Outlook</a></span></div>`).join('')}</div>`);
   m.querySelectorAll('[data-ics]').forEach(b => b.addEventListener('click', () => { downloadICS(file, ics); toast(`${ev.length} dates ready for your calendar`); }));
@@ -1032,8 +1032,10 @@ const ICONS = {
 };
 ICONS.vendors = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.3c2.6-.4 4.6 1.2 5 4.2"/></svg>';
 const CLIENT_TABS = [['home', 'Home'], ['timeline', 'Timeline'], ['vendors', 'Team'], ['plan', 'Resources'], ['review', 'Review'], ['pay', 'Payments'], ['files', 'Files'], ['cal', 'Calendar']];
-// The Calendar tab uses the calendar emoji as its icon.
-ICONS.cal = '<span class="tab-emoji" aria-hidden="true">📅</span>';
+// Calendar tab: a line calendar icon, gray like the rest and teal when selected.
+ICONS.cal = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path stroke-width="2.6" d="M7.5 13.5h.01M12 13.5h.01M16.5 13.5h.01M7.5 17.2h.01M12 17.2h.01"/></svg>';
+// Timeline is the run of show (the day, hour by hour), so it gets a clock and doesn't look like Calendar.
+ICONS.timeline = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>';
 // Vendor contract details live in vendors.details (jsonb). Mak and the client both see and edit these.
 const VENDOR_BASE = [['name', 'Vendor', 'text'], ['category', 'Type (photo, DJ, bar…)', 'text'], ['contact', 'Point of contact', 'text'], ['phone', 'Phone', 'tel'], ['email', 'Email', 'email'], ['arrival', 'Arrives / load-in', 'text']];
 const VENDOR_DETAILS = [['role', 'Contact’s role', 'text'], ['dayof', 'Day-of phone (if different)', 'tel'], ['web', 'Website or Instagram', 'text'], ['signed', 'Contract signed on', 'date'], ['total', 'Contract total', 'text'], ['deposit', 'Deposit paid', 'text'], ['balance', 'Balance owed', 'text'], ['due', 'Balance due on', 'date'], ['tip', 'Tip or cash due on the day', 'text'], ['hours', 'Hours of coverage', 'text'], ['out', 'Breakdown / leave by', 'text'], ['meal', 'Vendor meal needed?', 'text'], ['coi', 'Insurance certificate sent to venue?', 'text'], ['file', 'Where the contract is saved', 'text'], ['terms', 'Cancellation, overtime and key terms', 'text'], ['notes', 'Notes', 'text']];
@@ -1153,7 +1155,7 @@ function renderClient(root, c, d, reload, preview) {
       };
       const dayList = byDay.get(calDay) || [], monthList = items.filter(i => i.date.slice(0, 7) === calMonth);
       return `${title('Calendar', 'Every to-do, payment, meeting and your big day, all in one place.')}
-        <button class="btn primary block" data-cal style="margin-top:14px"><span aria-hidden="true" style="font-size:20px">📅</span> Add everything to my calendar</button>
+        <button class="btn primary block" data-cal style="margin-top:14px">${ICONS.cal.replace('<svg', '<svg width="22" height="22"')} Add everything to my calendar</button>
         <p class="hub-note">Works with iPhone, Android, Mac and Windows: Apple Calendar, Google Calendar and Outlook. Every to-do, payment, meeting and your big day, with reminders.</p>
         <div class="cal-card">
           <div class="cal-head"><button class="cal-nav" data-calm="-1" aria-label="Previous month">‹</button><b>${esc(monthName)}</b><button class="cal-nav" data-calm="1" aria-label="Next month">›</button></div>

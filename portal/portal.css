@@ -294,10 +294,8 @@ label.c input { width: 22px; height: 22px; accent-color: var(--brand); }
 /* ---------- Calendar tab (Dec 2026): month view of every to-do, payment, meeting and the big day ---------- */
 .tabbar .in { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 .tabbar { padding-left: max(2px, env(safe-area-inset-left, 0px)); padding-right: max(2px, env(safe-area-inset-right, 0px)); }
-.tabbar button > span:not(.badge):not(.tab-emoji) { white-space: nowrap; line-height: 14px; }
-.tab-emoji { font-size: 22px; line-height: 26px; height: 26px; width: 26px; display: grid; place-items: center; overflow: visible; opacity: 0.85; }
-@media (max-width: 430px) { .tabbar button { font-size: 10px; letter-spacing: -0.03em; } .tabbar button svg { width: 24px; height: 24px; } .tab-emoji { font-size: 20px; width: 24px; height: 24px; line-height: 24px; } }
-.tabbar button[aria-selected="true"] .tab-emoji { opacity: 1; transform: scale(1.08); }
+.tabbar button > span:not(.badge) { white-space: nowrap; line-height: 14px; }
+@media (max-width: 430px) { .tabbar button { font-size: 10px; letter-spacing: -0.03em; } .tabbar button svg { width: 24px; height: 24px; } }
 .cal-card { background: var(--card); border-radius: var(--radius); padding: 12px 10px 14px; margin-top: 18px; }
 .cal-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 8px; }
 .cal-head b { font-family: var(--display); font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
