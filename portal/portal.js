@@ -453,7 +453,7 @@ function openPayNow(p, c) {
   if (venmo) opts.push(`<div class="payopt"><div class="payopt-h"><b>Pay with Venmo</b><span class="dim">@${esc(venmo)}</span></div>
     <p class="muted" style="margin:0 0 10px">Opens Venmo with ${esc(money(amt))} and the note already filled in.</p>
     <a class="btn primary block" href="${esc(venmoUrl)}" target="_blank" rel="noopener">Pay ${esc(money(amt))} on Venmo</a></div>`);
-  if (CFG.CHECK_PAYABLE) opts.push(`<div class="payopt"><div class="payopt-h"><b>Pay by check</b></div><p class="muted" style="margin:0">Make it payable to <b>${esc(CFG.CHECK_PAYABLE)}</b> for ${esc(money(amt))}.</p></div>`);
+  if (CFG.CHECK_PAYABLE) opts.push(`<div class="payopt"><div class="payopt-h"><b>Pay by check</b></div><p class="muted" style="margin:0">Make it payable to <b>${esc(CFG.CHECK_PAYABLE)}</b> for ${esc(money(amt))}.${CFG.PHONE ? ` Text Mak at <a href="sms:${esc(String(CFG.PHONE).replace(/\D/g, ''))}">${esc(CFG.PHONE)}</a> to arrange getting it to her.` : ''}</p></div>`);
   const phone = String(CFG.PHONE || '').replace(/\D/g, '');
   const m = modal(`<header><div><div class="eyebrow">Pay now</div><h2>${esc(money(amt))}</h2><div class="dim" style="font-size:15px">${esc(p.label)}${p.due_date ? ' · due ' + esc(fmtDate(p.due_date, { month: 'short', day: 'numeric', year: 'numeric' })) : ''}</div></div><button class="btn ghost sm" data-close>Close</button></header>
     ${opts.length ? opts.join('') : `<div class="payopt"><p style="margin:0 0 10px">Mak is finishing setting up Zelle and Venmo for online payments. Until then, she'll send you payment details directly.</p><a class="btn primary block" href="sms:${esc(phone)}">Text Mak at ${esc(CFG.PHONE)}</a></div>`}

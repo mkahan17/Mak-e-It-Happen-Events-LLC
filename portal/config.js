@@ -9,10 +9,10 @@ window.PORTAL_CONFIG = {
   EMAIL: 'hello@makeithappenmoments.com',
 
   // How clients pay you. Leave a value blank to hide that option.
-  // Blank until the LLC's business bank account and Venmo are set up (after the EIN arrives).
+  // Zelle stays blank (hidden) until it's enrolled on the LLC's business bank account.
   ZELLE: '',
-  VENMO: '',
-  CHECK_PAYABLE: '',
+  VENMO: 'makeithappenmoments',              // Venmo business profile (Mak(e) It Happen Moments LLC), not Mak's personal Venmo
+  CHECK_PAYABLE: 'Make It Happen Moments LLC', // LLC's legal name, matching the business bank account
 
   // "Book a call" button. Swap in your Google booking page link when it's ready.
   BOOK_CALL_URL: 'https://calendar.google.com/calendar/appointments/schedules/AcZssZ3nmdGiS3_OdkQ5Wr7W_3gdbD8kR8ORMGcqXQGPZPwvhzD59j_BwQnw7PRMaL_du3wX9Ova3kJn',
