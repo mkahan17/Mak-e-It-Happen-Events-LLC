@@ -1126,7 +1126,21 @@ function renderClient(root, c, d, reload, preview) {
         const cls = st === 'done' ? 'done' : isEvent ? 'event' : st === 'late' ? 'late' : i === nowIdx ? 'now' : '';
         groups[groups.length - 1].rows.push(`<div class="row"><span class="check ${cls}"></span><span class="grow"><b style="${st === 'done' ? 'color:var(--muted);font-weight:500' : ''}">${esc(m.title)}</b><span class="sub">${bookPending(m) ? esc(BOOK_WAIT) : `${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}${m.owner === 'client' && !m.done ? ' · <span class="pill">Your to-do</span>' : ''}${st === 'late' ? ' · <span class="pill red">Past due</span>' : ''}${m.detail ? '<br>' + esc(m.detail) : ''}`}</span>${stepPay(m)}${isReviewStep(m) && !m.done && days !== null && days <= 0 ? reviewBtn() : ''}</span></div>`);
       });
-      return `${title('Timeline', 'Everything from booking to your big day.')}
+      // The run of show (day-of timeline, hour by hour) leads the Timeline tab; the planning steps follow.
+      const wed = isWedding(c), dayWord = wed ? 'wedding day' : 'event day';
+      const ros = [...d.reviews].filter(r => r.kind === 'run-of-show').sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];
+      const rosRows = ros && Array.isArray((ros.body || {}).rows) ? ros.body.rows.filter(x => x.time || x.title) : [];
+      const rosHTML = ros ? `<div class="list ros-list">
+          <div class="row ros-head"><span class="grow"><b>${esc(ros.title)}</b><span class="sub">${c.event_date ? esc(fmtDate(c.event_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + ' · ' : ''}${statusPill(ros.status)}${ros.version > 1 ? ` <span class="pill dim">Version ${esc(ros.version)}</span>` : ''}</span></span></div>
+          ${rosRows.map(x => `<div class="row ros-row"><span class="ros-time">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span></div>`).join('') || `<div class="row"><span class="grow muted">Mak is filling in the times.</span></div>`}
+        </div>
+        <button class="btn ${ros.status === 'pending' ? 'primary' : ''} block" data-review="${esc(ros.id)}" style="margin-top:10px">${ros.status === 'pending' ? 'Review and approve your timeline' : ros.status === 'changes' ? 'See your requested changes' : 'Open your timeline and comments'}</button>`
+        : `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.timeline}</span><span class="grow"><b>Your ${dayWord} timeline goes here</b><span class="sub">This is your run of show: every moment of your ${dayWord}, hour by hour, from ${wed ? 'hair and makeup to your send-off' : 'setup to the last guest out'}. Mak builds it with you and shares it here for you to review and approve.</span></span></div></div>`;
+      return `${title('Timeline', `Your ${dayWord}, hour by hour, and every step to get there.`)}
+        <div class="section-title">Your ${dayWord} timeline</div>
+        ${rosHTML}
+        <div class="section-title" style="margin-top:30px">Planning steps · booking to your big day</div>
+        <p class="hub-note" style="margin:0 16px 4px">Want these on a calendar? They’re all on your 📅 Calendar tab too.</p>
         ${groups.length ? groups.map(g => `<div class="section-title">${esc(g.month)}</div><div class="list">${g.rows.join('')}</div>`).join('') : '<div class="section-title">&nbsp;</div><div class="list"><div class="row"><span class="grow muted">Mak is building your timeline.</span></div></div>'}
         ${d.vendors.length ? `<div class="section-title">Your vendor team</div><div class="list">${d.vendors.map(v => `<div class="row"><span class="grow"><b>${esc(v.name)}</b><span class="sub">${[v.category, v.arrival && 'arrives ' + v.arrival, v.contact, v.phone].filter(Boolean).map(esc).join(' · ')}</span></span></div>`).join('')}</div>` : ''}`;
     },

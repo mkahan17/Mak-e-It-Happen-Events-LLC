@@ -333,3 +333,7 @@ label.c input { width: 22px; height: 22px; accent-color: var(--brand); }
 .cal-opt-h em { font-style: normal; color: var(--tint); font-weight: 600; }
 .cal-how { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
 .cal-one { display: flex; gap: 6px; flex: none; }
+/* Timeline tab: the run of show (day-of timeline) at the top */
+.ros-list .ros-head { background: var(--brand-soft); }
+.ros-list .ros-row { align-items: flex-start; }
+.ros-time { flex: none; width: 84px; font-weight: 700; color: var(--tint); font-variant-numeric: tabular-nums; padding-top: 1px; }
