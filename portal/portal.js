@@ -59,7 +59,9 @@ const PLANS = {
   'Day-of coordination: events': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
-    ['b+14', "Add your vendors' contacts and contracts", 'client', 'On your Vendors tab, tap each vendor to add their point of contact (name, phone, email) and upload their signed contract.'],
+    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions each (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
+    ['b+10', 'Add your VIPs', 'client', 'On your Team tab: the guest of honor and key people, with names, phone numbers and photos.'],
+    ['b+14', "Add your vendors' contacts and contracts", 'client', 'On your Team tab, tap each vendor to add their point of contact (name, phone, email) and upload their signed contract.'],
     [-30, 'Send your vendor list and event details', 'client', 'Vendor names, contacts and arrival times, plus anything I should know.'],
     [-21, 'Planning call with Mak', 'mak', "We'll walk through your day together."],
     [-14, 'Final guest count and timeline approval due', 'client', 'Due 14 days before your event.'],
@@ -70,7 +72,10 @@ const PLANS = {
   'Day-of coordination: weddings': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
-    ['b+14', "Add your vendors' contacts and contracts", 'client', 'On your Vendors tab, tap each vendor to add their point of contact (name, phone, email) and upload their signed contract.'],
+    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions each (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
+    ['b+10', 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
+    ['b+21', 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
+    ['b+14', "Add your vendors' contacts and contracts", 'client', 'On your Team tab, tap each vendor to add their point of contact (name, phone, email) and upload their signed contract.'],
     [-30, 'Send your vendor list and wedding details', 'client', 'Vendor contacts, arrival times, family notes and must-have moments.'],
     [-21, 'Planning call with Mak', 'mak', "We'll walk through your wedding day together."],
     [-14, 'Final guest count and timeline approval due', 'client', 'Due 14 days before your wedding.'],
@@ -83,8 +88,11 @@ const PLANS = {
   'Month-of coordination': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
+    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions each (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
+    ['b+10', 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
+    ['b+21', 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
     [-42, 'Kickoff meeting', 'mak', 'I step in 4 to 6 weeks out.'],
-    [-35, 'Send your vendor contracts and contacts', 'client', 'On your Vendors tab, tap each vendor to add their point of contact and upload their signed contract, so I can confirm every detail.'],
+    [-35, 'Send your vendor contracts and contacts', 'client', 'On your Team tab, tap each vendor to add their point of contact and upload their signed contract, so I can confirm every detail.'],
     [-28, 'Vendor confirmations begin', 'mak', ''],
     [-21, 'Venue walkthrough', 'mak', ''],
     [-14, 'Final guest count and timeline approval due', 'client', 'Due 14 days before your event.'],
@@ -95,6 +103,9 @@ const PLANS = {
   'Full planning & design': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
+    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions each (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
+    ['b+10', 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
+    ['b+21', 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
     ['b+7', 'Vision and budget meeting', 'mak', 'We dream big and set the budget.'],
     ['b+21', 'Design concept for your review', 'mak', 'Colors, mood and the overall look.'],
     [-120, 'Book key vendors', 'mak', 'Venue, catering, photo and music first.'],
@@ -109,6 +120,8 @@ const PLANS = {
   'Corporate & company events': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
+    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions each (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
+    ['b+10', 'Add your VIPs', 'client', 'On your Team tab: the guest of honor and key people, with names, phone numbers and photos.'],
     [-30, 'Branding and guest experience plan for your review', 'mak', ''],
     [-21, 'Logistics call', 'mak', ''],
     [-14, 'Final headcount and timeline approval due', 'client', 'Due 14 days before your event.'],
@@ -119,6 +132,8 @@ const PLANS = {
   'Pop-up & one-off production': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
+    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions each (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
+    ['b+10', 'Add your VIPs', 'client', 'On your Team tab: the guest of honor and key people, with names, phone numbers and photos.'],
     [-30, 'Concept approval', 'client', ''],
     [-21, 'Production plan for your review', 'mak', ''],
     [-14, 'Final payment due', 'client', 'Your remaining balance is due 14 days before your event.'],
@@ -128,9 +143,12 @@ const PLANS = {
   'Hourly consulting': [['b+0', "You're booked!", 'mak', ''], ...COMMON_END.slice(0, 1)],
 };
 const PACKAGE_NAMES = Object.keys(PLANS).concat('Other');
+const VIP_STEP = ['b+10', 'Add your VIPs', 'client', 'On your Team tab: the guest of honor and key people, with names, phone numbers and photos.'];
 
-function buildPlan(clientId, pkg, eventDate, bookedOn, totalFee) {
-  const steps = PLANS[pkg] || PLANS['Day-of coordination: events'];
+function buildPlan(clientId, pkg, eventDate, bookedOn, totalFee, eventType) {
+  let steps = PLANS[pkg] || PLANS['Day-of coordination: events'];
+  // Month-of and full planning can be weddings or other events: a non-wedding gets VIPs instead of the wedding party.
+  if (!/wedding/i.test(pkg || '') && eventType && !/wedding/i.test(eventType)) steps = steps.filter(x => x[1] !== 'Tell Mak about your special moments').map(x => x[1] === 'Add your family & wedding party' ? VIP_STEP : x);
   const booked = bookedOn || todayISO();
   const at = w => {
     if (typeof w === 'string') return addDays(booked, Number(w.slice(2)) || 0);
@@ -149,7 +167,7 @@ function buildPlan(clientId, pkg, eventDate, bookedOn, totalFee) {
 }
 
 /* ---------- data stores ---------- */
-const TABLES = ['clients', 'milestones', 'reviews', 'comments', 'payments', 'meetings', 'vendors', 'files', 'admin_notes', 'hub_items', 'client_links', 'designs'];
+const TABLES = ['clients', 'milestones', 'reviews', 'comments', 'payments', 'meetings', 'vendors', 'files', 'admin_notes', 'hub_items', 'client_links', 'designs', 'client_people', 'client_about'];
 // Planning Hub starter list for sample mode (the live list comes from the hub_items table).
 const HUB_SAMPLE = [
   ['tool', 'wedding', 'Website & RSVPs', 'Zola wedding website', 'https://www.zola.com/wedding-planning/website', 'Free website with RSVPs, your story, travel info and registry in one place.'],
@@ -194,6 +212,14 @@ const Demo = (() => {
       files: [], admin_notes: [],
       hub_items: HUB_SAMPLE.map(x => Object.assign({ id: uid() }, x)),
       client_links: [{ id: uid(), client_id: id, title: 'Our Pinterest board', url: 'https://www.pinterest.com/ideas/wedding/', note: 'Garden ceremony, soft greenery', added_by: 'client', created_at: new Date().toISOString() }],
+      client_people: [
+        ['parents', 'p1', 'Mom', 'Linda Thompson', '817-555-0111'], ['parents', 'p1', 'Dad', 'Mark Thompson', '817-555-0112'], ['parents', 'p2', 'Mom', 'Denise Carter', '817-555-0113'],
+        ['grandparents', 'p1', 'Grandma', 'June Thompson', '', { attending: 'Yes', seat: true, escort: 'Her grandson Tyler' }],
+        ['party', 'p1', 'Maid of honor', 'Abby Thompson', '817-555-0121', { hair: 'Yes', walks: 'Ryan Lee' }], ['party', 'p1', 'Bridesmaid', 'Megan Ortiz', '817-555-0122', { hair: 'Yes' }],
+        ['party', 'p2', 'Best man', 'Ryan Lee', '817-555-0131', { attire: 'Renting · fitted', rings: true }], ['party', 'p2', 'Groomsman', 'Chris Patel', '817-555-0132', { attire: 'Renting · not fitted yet' }],
+        ['little', null, 'Flower girl', 'Lily Carter', '817-555-0141', { parent: 'Jess Carter' }],
+      ].map(([grp, side, role, name, phone, details], i) => ({ id: uid(), client_id: id, grp, side, role, name, phone, details: details || {}, sort: i, added_by: 'client', created_at: new Date().toISOString() })),
+      client_about: [{ client_id: id, photo: null, photo_thumb: null, answers: { p1: { drink: 'Iced vanilla latte, oat milk', snack: 'Sour gummy worms', flower: 'Peonies' }, p2: { drink: 'Dr Pepper' }, dayof: { name: 'Aunt Lisa', relation: 'Sarah’s aunt', phone: '817-555-0150' } }, updated_at: new Date().toISOString() }],
     };
     write();
   }
@@ -230,12 +256,14 @@ const Demo = (() => {
       if (note) db.comments.push({ id: uid(), review_id: reviewId, author: 'client', body: note, created_at: new Date().toISOString() });
       write();
     },
-    async upload(clientId, file, by, tag) {
+    async upload(clientId, file, by, tag, extra) {
       if (file.size > 2 * 1048576) throw new Error('Sample mode only stores files under 2 MB. Real portal files can be up to 20 MB.');
       const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
-      return this.insert('files', { client_id: clientId, name: file.name, size: file.size, type: file.type, path: '', data_url: data, uploaded_by: by, tag: tag || null });
+      return this.insert('files', Object.assign({ client_id: clientId, name: file.name, size: file.size, type: file.type, path: '', data_url: data, uploaded_by: by, tag: tag || null }, extra || {}));
     },
     async getNotes(clientId) { load(); const r = db.admin_notes.find(x => x.client_id === clientId); return r ? r.notes || '' : ''; },
+    async getAbout(clientId) { load(); return ok(db.client_about.find(x => x.client_id === clientId) || null); },
+    async saveAbout(row) { load(); let r = db.client_about.find(x => x.client_id === row.client_id); if (r) Object.assign(r, row); else db.client_about.push(r = Object.assign({}, row)); write(); return ok(r); },
     async saveNotes(clientId, notes) { load(); const r = db.admin_notes.find(x => x.client_id === clientId); if (r) r.notes = notes; else db.admin_notes.push({ client_id: clientId, notes }); write(); },
     async fileUrl(f) { return f.data_url; },
     async removeFile(f) { return this.remove('files', f.id); },
@@ -279,13 +307,17 @@ const Live = (() => {
       if (!gone || !gone.length) throw new Error('The database blocked this delete, so it would come back. Run the portal database update Claude gave you, then delete again.');
     },
     async respond(reviewId, decision, note) { must(await sb.rpc('respond_review', { p_review: reviewId, p_decision: decision, p_note: note || '' })); },
-    async upload(clientId, file, by, tag) {
+    async upload(clientId, file, by, tag, extra) {
       if (file.size > MAX_FILE) throw new Error(file.name + ' is over 20 MB.');
       const path = clientId + '/' + uid() + '-' + file.name.replace(/[^\w.\- ]+/g, '_');
       must(await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type || 'application/octet-stream' }));
-      return this.insert('files', Object.assign({ client_id: clientId, name: file.name, size: file.size, type: file.type, path, uploaded_by: by }, tag ? { tag } : {}));
+      const row = Object.assign({ client_id: clientId, name: file.name, size: file.size, type: file.type, path, uploaded_by: by }, tag ? { tag } : {});
+      if (extra) { try { return await this.insert('files', Object.assign({}, row, extra)); } catch (e) { if (!/thumb|column|schema cache/i.test(errMsg(e))) throw e; } }
+      return this.insert('files', row);
     },
     async getNotes(clientId) { const r = must(await sb.from('admin_notes').select('notes').eq('client_id', clientId).maybeSingle()); return r ? r.notes || '' : ''; },
+    async getAbout(clientId) { return must(await sb.from('client_about').select('*').eq('client_id', clientId).maybeSingle()); },
+    async saveAbout(row) { return must(await sb.from('client_about').upsert(row).select().single()); },
     async saveNotes(clientId, notes) { must(await sb.from('admin_notes').upsert({ client_id: clientId, notes, updated_at: new Date().toISOString() })); },
     async fileUrl(f) { return must(await sb.storage.from(BUCKET).createSignedUrl(f.path, 3600)).signedUrl; },
     async pathUrl(path) { return must(await sb.storage.from(BUCKET).createSignedUrl(path, 3600)).signedUrl; },
@@ -355,7 +387,7 @@ function authScreen(root, { title, sub, admin, onIn }) {
 const isBookStep = m => /^you.re booked/i.test(String(m.title || '').trim());
 const bookPending = m => isBookStep(m) && !m.done;
 const BOOK_WAIT = 'Happens once your agreement is signed and your deposit is paid. The date fills in that day.';
-const fileKind = f => f.tag === 'agreement' ? 'Signed agreement · ' : f.tag === 'receipt' ? 'Receipt · ' : '';
+const fileKind = f => f.tag === 'agreement' ? 'Signed agreement · ' : f.tag === 'receipt' ? 'Receipt · ' : f.tag === 'venue' ? 'Venue photo · ' : '';
 function stepState(m) {
   if (m.done) return 'done';
   if (bookPending(m)) return 'open';
@@ -426,6 +458,372 @@ async function openFile(f) {
 }
 
 /* =====================================================================
+   GETTING TO KNOW YOU + FAMILY & WEDDING PARTY (shared by the client view and Mak's admin)
+   client_about: one row per client (couple photo + answers). client_people: one row per person.
+   The database copies everything saved here to Mak's Client Book (portal_activity) and
+   checks off the matching to-dos.
+   ===================================================================== */
+const isWedding = c => /wedding/i.test(((c && c.package) || '') + ' ' + ((c && c.event_type) || ''));
+const coupleNames = c => [firstName(c.name) || 'You', firstName(c.partner)].filter(Boolean);
+const sideName = (c, s) => s === 'p2' ? (firstName(c.partner) || 'Partner') : s === 'both' ? 'Both sides' : (firstName(c.name) || 'You');
+const initials = c => coupleNames(c).map(n => n[0]).join(c.partner ? '&' : '').toUpperCase();
+const KNOW_Q = c => [
+  ['drink', 'Your go-to drink order', 'Exactly how you take it: iced vanilla latte with oat milk, Diet Coke, a Celsius…'],
+  ['snack', 'Favorite snack, salty or sweet?', 'Chips and queso, sour gummy worms, popcorn…'],
+  ['flower', 'Favorite flower', 'Peonies! (And one you can’t stand, if there is one)'],
+  ['song', 'Your getting-ready hype song', 'The song that gets you going'],
+  ['morning', `One little thing that would make your ${isWedding(c) ? 'wedding' : 'event'} morning feel perfect`, 'A mimosa, a quiet minute, breakfast tacos…'],
+];
+const ALLERGY_Q = ['allergies', 'Any food allergies, or anything you can’t eat or drink?', 'None, or tell me so the snacks I bring are safe'];
+const STORY_Q = [['met', 'How did you two meet?', ''], ['proposal', 'The proposal story', '']];
+const MOMENTS_Q = c => isWedding(c) ? [
+  ['memorial', 'Anyone you’d like to remember or honor?', 'A memorial chair, a photo table, a charm on the bouquet…'],
+  ['dances', 'Special dances', 'Father-daughter, mother-son, an anniversary dance…'],
+  ['traditions', 'Traditions or customs', 'Unity candle, sand ceremony, cultural or religious traditions…'],
+  ['heirlooms', 'Heirlooms or “something borrowed”', 'Grandma’s ring, Mom’s veil…'],
+  ['surprises', 'Surprises or private moments', 'A first look with Dad, letters, a gift exchange… (If it’s a surprise for your partner, text Mak instead!)'],
+  ['other', 'Anything else that would make the day feel like you', ''],
+] : [
+  ['honor', 'Who are we celebrating?', 'The guest of honor, and anything special about them'],
+  ['surprises', 'Surprises or special moments', 'A toast, a slideshow, a surprise guest…'],
+  ['other', 'Anything else that would make the day feel like you', ''],
+];
+const PEOPLE_GROUPS = {
+  parents: { title: 'Parents', add: 'Add a parent', roles: ['Mom', 'Dad', 'Stepmom', 'Stepdad', 'Guardian'], sided: true,
+    details: [['notes', 'Anything Mak should know', 'text']] },
+  grandparents: { title: 'Grandparents', add: 'Add a grandparent', roles: ['Grandma', 'Grandpa', 'Step-grandparent', 'Great-grandparent'], sided: true,
+    details: [['attending', 'Coming to the wedding?', 'select', ['', 'Yes', 'Not sure yet', 'Can’t make it']], ['seat', 'Save them a seat up front', 'check'], ['escort', 'Being escorted down the aisle? By whom?', 'text'], ['help', 'Need help walking, a wheelchair or a ramp?', 'text'], ['notes', 'Anything else', 'text']] },
+  vip: { title: 'Other VIPs', add: 'Add a VIP', note: 'Godparents, someone giving a toast, a special guest…', roles: ['Guest of honor', 'Godparent', 'Giving a toast', 'Special guest'], sided: false,
+    details: [['notes', 'Anything Mak should know', 'text']] },
+  party: { title: 'Wedding party', add: 'Add someone', roles: ['Maid of honor', 'Matron of honor', 'Bridesmaid', 'Junior bridesmaid', 'Best man', 'Groomsman', 'Junior groomsman', 'Bridesman', 'Groomswoman'], sided: true,
+    details: [['walks', 'Walking down the aisle with', 'text'], ['hair', 'Getting hair & makeup done with you?', 'select', ['', 'Yes', 'No', 'Not sure yet']], ['attire', 'Suit or tux', 'select', ['', 'Renting · not fitted yet', 'Renting · fitted', 'Renting · picked up', 'Wearing their own', 'Not wearing a suit']], ['rings', 'Holding the rings', 'check'], ['notes', 'Anything to know (pregnant, bringing a baby, needs to sit…)', 'text']] },
+  little: { title: 'Flower girls & ring bearers', add: 'Add a flower girl or ring bearer', roles: ['Flower girl', 'Ring bearer'], sided: false, phone: 'Parent’s phone',
+    details: [['parent', 'Parent’s name', 'text'], ['walks', 'Walking with', 'text'], ['notes', 'Anything to know', 'text']] },
+  ceremony: { title: 'Officiant, ushers & readers', add: 'Add an officiant, usher or reader', roles: ['Officiant', 'Usher', 'Reader', 'Musician'], sided: false,
+    details: [['notes', 'Anything to know', 'text']] },
+};
+// Colors & vision: a palette they tap together, their Pinterest board and inspiration photos.
+const COLOR_PRESETS = [['Sage green', '#9CAF88'], ['Eucalyptus', '#5F7F6B'], ['Emerald', '#1F6F50'], ['Dusty blue', '#8AA1B4'], ['Slate blue', '#5B7290'], ['Navy', '#1F2A44'], ['Blush', '#F2C4C0'], ['Dusty rose', '#C98B8B'], ['Mauve', '#B08493'], ['Burgundy', '#6D1A2B'], ['Terracotta', '#C46A4A'], ['Rust', '#A44A2A'], ['Mustard', '#D4A017'], ['Champagne', '#E9D8B4'], ['Gold', '#C9A227'], ['Ivory', '#FFFFF0'], ['White', '#FFFFFF'], ['Black', '#1C1C1E'], ['Lavender', '#C8B6E2'], ['Robin’s egg', '#96D4CF']];
+const hexOk = h => /^#[0-9a-f]{6}$/i.test(String(h || ''));
+const palette = a => ((a.vision || {}).colors || []).filter(x => x && hexOk(x.hex));
+const inspoFiles = (files, tag = 'inspiration') => (files || []).filter(f => f.tag === tag).sort(byDate('created_at')).reverse();
+// A small copy of each inspiration photo travels to the Client Book with the upload.
+function makeThumb(file, max = 320) {
+  return new Promise(ok => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)); const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); ok(cv.toDataURL('image/jpeg', 0.72)); };
+    img.onerror = () => { URL.revokeObjectURL(url); ok(null); };
+    img.src = url;
+  });
+}
+async function uploadInspiration(clientId, file, by, tag = 'inspiration') {
+  const thumb = /^image\//.test(file.type || '') ? await makeThumb(file) : null;
+  return DB.upload(clientId, file, by, tag, thumb ? { thumb } : null);
+}
+const ROLE_RANK = ['Maid of honor', 'Matron of honor', 'Best man', 'Bridesmaid', 'Groomsman', 'Bridesman', 'Groomswoman', 'Junior bridesmaid', 'Junior groomsman', 'Mom', 'Dad', 'Stepmom', 'Stepdad', 'Officiant'];
+const roleRank = p => { const i = ROLE_RANK.indexOf(p.role); return i < 0 ? 99 : i; };
+const sideRank = p => ({ p1: 0, p2: 1, both: 2 })[p.side || 'p1'] ?? 3;
+const byPerson = (a, b) => sideRank(a) - sideRank(b) || roleRank(a) - roleRank(b) || (a.sort || 0) - (b.sort || 0) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
+const ans = about => (about && about.answers) || {};
+const filled = v => !!String(v ?? '').trim();
+const knowCount = (c, a, k) => KNOW_Q(c).filter(q => filled((a[k] || {})[q[0]])).length;
+function personLabel(c, p) {
+  const g = PEOPLE_GROUPS[p.grp] || PEOPLE_GROUPS.vip;
+  if ((p.grp === 'parents' || p.grp === 'grandparents') && p.role && p.side !== 'both') return sideName(c, p.side || 'p1') + '’s ' + p.role.toLowerCase();
+  return p.role || g.title.replace(/s$/, '');
+}
+// "6 bridesmaids", "6 groomsmen": from the roles they picked, else bride side / groom side.
+function partyWord(c, side, list) {
+  const n = list.length, roles = list.map(p => p.role || '').join(' ');
+  const groom = /groom|best man/i.test(roles), bride = /maid|matron|bride/i.test(roles);
+  const w = groom && !bride ? 'groomsm' : bride && !groom ? 'bridesmaid' : side === 'p2' ? 'groomsm' : 'bridesmaid';
+  return w === 'groomsm' ? (n === 1 ? 'groomsman' : 'groomsmen') : (n === 1 ? 'bridesmaid' : 'bridesmaids');
+}
+function personFacts(p) {
+  const x = p.details || {};
+  return [p.phone, x.attending && 'Coming: ' + x.attending, x.seat && 'Seat up front', x.escort && 'Escort: ' + x.escort, x.help, x.walks && 'Walks with ' + x.walks,
+    x.hair === 'Yes' && 'Hair & makeup', x.attire, x.rings && 'Holding the rings', x.parent && 'Parent: ' + x.parent].filter(Boolean);
+}
+function avatarHTML(src, text, cls = '', attrs = '') {
+  return `<span class="avatar ${cls}" ${attrs}>${src ? `<img alt="" src="${esc(src)}">` : `<span>${esc(text || '')}</span>`}</span>`;
+}
+function aboutStatus(c, about, people, files) {
+  const a = ans(about), ns = coupleNames(c), done = a.done || {};
+  const know = ns.map((n, i) => ({ n, k: i ? 'p2' : 'p1', count: knowCount(c, a, i ? 'p2' : 'p1') }));
+  const wedding = isWedding(c);
+  const party = people.filter(p => p.grp === 'party'), fam = people.filter(p => ['parents', 'grandparents', 'vip'].includes(p.grp));
+  const rows = [
+    { key: 'photo', go: 'about', title: `Add your photo`, sub: about && about.photo ? 'Looking good!' : 'An engagement photo is perfect', done: !!(about && about.photo) },
+    { key: 'know', go: 'about', title: `Answer 5 fun questions${ns.length > 1 ? ' each' : ''}`, sub: know.map(x => `${x.n} ${x.count} of 5`).join(' · '), done: know.every(x => x.count >= 5) },
+    wedding ? { key: 'people', go: 'vendors', seg: 'family', title: 'Add your family & wedding party', sub: [fam.length && `${fam.length} family & VIPs`, ...['p1', 'p2'].map(s => { const l = party.filter(p => (p.side || 'p1') === s); return l.length ? l.length + ' ' + partyWord(c, s, l) : ''; })].filter(Boolean).join(' · ') || 'Parents, grandparents, bridesmaids and groomsmen', done: !!done.people }
+      : { key: 'people', go: 'vendors', seg: 'vip', title: 'Add your VIPs', sub: fam.length ? `${fam.length} added` : 'The guest of honor and key people', done: !!done.people },
+    { key: 'vision', go: 'about', anchor: 'vision', title: 'Your colors, vision & venue', sub: (() => { const pl = palette(a), n = inspoFiles(files).length, vn = inspoFiles(files, 'venue').length, pin = filled((a.vision || {}).pinterest), vc = filled((a.venue || {}).name); return [pl.length && pl.map(x => x.name).join(', '), n && `${n} inspiration photo${n === 1 ? '' : 's'}`, pin && 'Pinterest board ✓', vc && 'Venue contact ✓', vn && `${vn} venue photo${vn === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || 'Your colors, Pinterest board, inspiration photos and your venue contact'; })(), done: palette(a).length > 0 || filled((a.vision || {}).describe) },
+    { key: 'moments', go: 'about', anchor: 'moments', title: wedding ? 'Special moments & your day-of point person' : 'Special moments & your point person', sub: filled((a.dayof || {}).name) ? 'Point person: ' + a.dayof.name : 'Grandparents, traditions, who Mak calls on the day', done: !!done.moments },
+  ];
+  return { rows, left: rows.filter(r => !r.done).length };
+}
+// Photos are cropped to a circle on the phone and saved small: 600px for the portal, 200px for the Client Book.
+function cropPhoto(file) {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); toast('That file is not a photo this phone can open. Try a JPG or a screenshot.'); resolve(null); };
+    img.onload = () => {
+      const F = 280, base = Math.max(F / img.naturalWidth, F / img.naturalHeight);
+      let z = 1, ox = 0, oy = 0;
+      const m = modal(`<header><div><div class="eyebrow">Your photo</div><h2>Move and zoom</h2></div><button class="btn ghost sm" data-close>Cancel</button></header>
+        <div class="crop" id="crop"><img id="cropImg" alt="" src="${esc(url)}"></div>
+        <label class="f" style="align-items:stretch">Zoom<input type="range" class="zoom" id="cropZ" min="1" max="3" step="0.01" value="1"></label>
+        <p class="dim" style="margin:0;text-align:center;font-size:15px">Drag the photo to center it in the circle.</p>
+        <div class="actions"><button class="btn primary block" id="cropOk">Use this photo</button></div>`);
+      const box = m.querySelector('#crop'), im = m.querySelector('#cropImg');
+      const geo = () => {
+        const fs = box.clientWidth || F, s = base * z * (fs / F), dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+        ox = Math.max(-(dw - fs) / 2, Math.min((dw - fs) / 2, ox)); oy = Math.max(-(dh - fs) / 2, Math.min((dh - fs) / 2, oy));
+        return { fs, dw, dh, left: (fs - dw) / 2 + ox, top: (fs - dh) / 2 + oy };
+      };
+      const draw = () => { const g = geo(); Object.assign(im.style, { width: g.dw + 'px', height: g.dh + 'px', left: g.left + 'px', top: g.top + 'px' }); };
+      draw();
+      let drag = null;
+      box.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, ox, oy }; box.setPointerCapture(e.pointerId); });
+      box.addEventListener('pointermove', e => { if (!drag) return; ox = drag.ox + e.clientX - drag.x; oy = drag.oy + e.clientY - drag.y; draw(); });
+      box.addEventListener('pointerup', () => { drag = null; });
+      box.addEventListener('pointercancel', () => { drag = null; });
+      m.querySelector('#cropZ').addEventListener('input', e => { z = Number(e.target.value) || 1; draw(); });
+      m.closest('.modal-bg').addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target.classList.contains('modal-bg')) { URL.revokeObjectURL(url); resolve(null); } });
+      m.querySelector('#cropOk').addEventListener('click', () => {
+        const g = geo(), out = (S, q) => { const cv = document.createElement('canvas'); cv.width = cv.height = S; const k = S / g.fs; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, S, S); cx.drawImage(img, g.left * k, g.top * k, g.dw * k, g.dh * k); return cv.toDataURL('image/jpeg', q); };
+        const res = { photo: out(600, 0.84), thumb: out(200, 0.8) };
+        URL.revokeObjectURL(url); closeModal(); resolve(res);
+      });
+    };
+    img.src = url;
+  });
+}
+const ABOUT_DB_MSG = 'This part of the portal needs its database update first. Text Mak at ' + (CFG.PHONE || '') + ' and she’ll fix it.';
+const aboutErr = (e, admin) => /client_about|client_people|schema cache|relation|does not exist|policy|permission|row-level/i.test(errMsg(e)) ? (admin ? 'Run the portal database update Claude gave you in Supabase first.' : ABOUT_DB_MSG) : errMsg(e);
+function qInput(path, [k, label, ph], val, area) {
+  return `<label class="f">${esc(label)}${area ? `<textarea data-ans="${path}.${k}" rows="2" placeholder="${esc(ph)}">${esc(val || '')}</textarea>` : `<input type="text" data-ans="${path}.${k}" value="${esc(val || '')}" placeholder="${esc(ph)}">`}</label>`;
+}
+// The "About you" page: photo, 5 fun questions each, story, special moments, day-of point person, private note.
+function visionHTML(c, a, files, admin) {
+  const v = a.vision || {}, pl = palette(a), on = new Set(pl.map(x => x.hex.toLowerCase()));
+  const extra = pl.filter(x => !COLOR_PRESETS.some(p => p[1].toLowerCase() === x.hex.toLowerCase()));
+  const sw = (name, hex) => `<button type="button" class="swatch" data-sw="${esc(hex)}" data-swn="${esc(name)}" aria-pressed="${on.has(hex.toLowerCase())}"><i style="background:${esc(hex)}"></i>${esc(name)}</button>`;
+  const ins = inspoFiles(files);
+  return `<div class="section-title" id="vision">${admin ? 'Their' : 'Your'} colors & vision</div>
+    <div class="qcard">
+      <div class="palette">${pl.length ? pl.map(x => `<span class="pal" title="${esc(x.name)}"><i style="background:${esc(x.hex)}"></i><small>${esc(x.name)}</small></span>`).join('') : `<span class="dim" style="font-size:15px">${admin ? 'No colors picked yet.' : 'Tap your colors below and they’ll show here as your palette.'}</span>`}</div>
+      <span class="f-label">Tap ${admin ? 'their' : 'your'} colors</span>
+      <div class="swatches">${COLOR_PRESETS.map(([n, h]) => sw(n, h)).join('')}${extra.map(x => sw(x.name, x.hex)).join('')}<label class="swatch add"><i>+</i>Custom color<input type="color" data-addcolor value="#4FC9C0"></label></div>
+      <input type="hidden" data-ans="vision.colors" data-json value="${esc(JSON.stringify(pl))}">
+      ${qInput('vision', ['describe', 'Describe your colors (optional)', 'Sage green and ivory with gold accents'], v.describe)}
+      <label class="f">${admin ? 'Their' : 'Your'} Pinterest board<input type="url" inputmode="url" data-ans="vision.pinterest" value="${esc(v.pinterest || '')}" placeholder="Paste your board link (pinterest.com/…)"></label>
+      ${filled(v.pinterest) ? `<a class="btn sm" href="${esc(/^https?:\/\//i.test(v.pinterest) ? v.pinterest : 'https://' + v.pinterest)}" target="_blank" rel="noopener" style="align-self:flex-start">${ICONS.link.replace('<svg', '<svg width="18" height="18"')} Open ${admin ? 'their' : 'your'} board</a>` : `<span class="dim" style="font-size:14px;margin-top:-8px">In the Pinterest app: open your board, tap Share, then Copy link, and paste it here.</span>`}
+      <span class="f-label">Inspiration photos${ins.length ? ' · ' + ins.length : ''}</span>
+      ${ins.length ? `<div class="idea-grid">${ins.map(f => `<button class="idea" data-vfile="${esc(f.id)}" aria-label="${esc(f.name)}">${f.thumb ? `<img alt="" src="${esc(f.thumb)}">` : `<img alt="" data-vsrc="${esc(f.id)}">`}</button>`).join('')}</div>` : ''}
+      <label class="btn block" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="22" height="22"')} Add inspiration photos<input type="file" data-vision-up multiple hidden accept="image/*"></label>
+      <span class="dim" style="font-size:14px">Dresses, florals, tablescapes, cakes: anything you love. ${admin ? 'They also show on their Resources tab.' : 'They also show on your Resources tab.'}</span>
+    </div>
+    <div class="section-title" id="venue">${admin ? 'Their' : 'Your'} venue contact</div>
+    <div class="qcard"><p class="dim" style="margin:0;font-size:15px">${admin ? 'Their coordinator or manager at the venue.' : 'Who’s your coordinator or event manager at the venue? I’ll reach out before the big day to plan setup, timing and the walkthrough.'}</p>
+      ${qInput('venue', ['name', 'Name', 'Jessica Smith'], (a.venue || {}).name)}${qInput('venue', ['role', 'Their title', 'Event coordinator'], (a.venue || {}).role)}
+      <label class="f">Phone<input type="tel" data-ans="venue.phone" value="${esc((a.venue || {}).phone || '')}" placeholder="817-555-0100"></label>
+      <label class="f">Email<input type="email" inputmode="email" data-ans="venue.email" value="${esc((a.venue || {}).email || '')}" placeholder="events@thevenue.com"></label>
+      ${qInput('venue', ['dayof', 'Different person on the day? Name and phone', 'Venue manager on duty: Chris, 817-555-0199'], (a.venue || {}).dayof)}
+    </div>
+    <div class="section-title">Venue photos${inspoFiles(files, 'venue').length ? ' · ' + inspoFiles(files, 'venue').length : ''}</div>
+    <div class="qcard">
+      <span class="dim" style="font-size:15px">${admin ? 'Photos they took at the venue.' : 'Took pictures at your venue? Add them here: the ceremony spot, the reception room, the getting-ready suites, even the parking lot. They help me plan the layout and the flow of your day.'}</span>
+      ${inspoFiles(files, 'venue').length ? `<div class="idea-grid">${inspoFiles(files, 'venue').map(f => `<button class="idea" data-vfile="${esc(f.id)}" aria-label="${esc(f.name)}">${f.thumb ? `<img alt="" src="${esc(f.thumb)}">` : `<img alt="" data-vsrc="${esc(f.id)}">`}</button>`).join('')}</div>` : ''}
+      <label class="btn block" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="22" height="22"')} Add venue photos<input type="file" data-venue-up multiple hidden accept="image/*"></label>
+    </div>`;
+}
+function aboutPageHTML(c, about, admin, files) {
+  const a = ans(about), ns = coupleNames(c), wedding = isWedding(c), done = a.done || {};
+  const card = (n, k) => { const x = a[k] || {}, cnt = knowCount(c, a, k);
+    return `<div class="section-title">${esc(n)} <span class="pill ${cnt >= 5 ? 'ok' : 'dim'}" style="text-transform:none;margin-left:6px">${cnt} of 5</span></div>
+      <div class="qcard">${KNOW_Q(c).map(q => qInput(k, q, x[q[0]])).join('')}${qInput(k, ALLERGY_Q, x.allergies)}</div>`; };
+  return `${admin ? '' : `<button class="link back" data-go="home">‹ Home</button>`}
+    <div class="large-title"><h1>${admin ? 'Getting to know them' : ns.length > 1 ? 'About you two' : 'About you'}</h1><p>${admin ? 'Everything they’ve shared. You can fill in or fix anything here too.' : 'The little things, so I can take care of you on the big day.'}</p></div>
+    <div class="photo-card">
+      <label class="avatar xl" style="cursor:pointer" aria-label="${about && about.photo ? 'Change photo' : 'Add a photo'}">${about && about.photo ? `<img alt="" src="${esc(about.photo)}">` : `<span>${esc(initials(c))}</span>`}<span class="cam">${ICONS.upload.replace('<svg', '<svg width="15" height="15"')}</span><input type="file" accept="image/*" data-aphoto hidden></label>
+      <b style="font-size:18px">${about && about.photo ? (admin ? 'Their photo' : 'Your photo') : admin ? 'No photo yet' : 'Add a photo of you two'}</b>
+      <span class="dim" style="font-size:15px">${about && about.photo ? 'Tap the photo to change it.' : 'An engagement photo is perfect. It shows on your portal and helps me spot you on the day.'}</span>
+      ${about && about.photo ? `<button class="btn sm ghost" data-aphoto-del>Remove photo</button>` : ''}
+    </div>
+    ${ns.map((n, i) => card(n, i ? 'p2' : 'p1')).join('')}
+    ${visionHTML(c, a, files, admin)}
+    ${wedding && ns.length > 1 ? `<div class="section-title">Your story <span class="dim" style="text-transform:none">(optional)</span></div>
+      <div class="qcard">${STORY_Q.map(q => qInput('story', q, (a.story || {})[q[0]], true)).join('')}
+        <label class="c"><input type="checkbox" data-ans="story.share_ok" ${(a.story || {}).share_ok ? 'checked' : ''}>OK for Mak to share our story and wedding photos on her Instagram</label></div>` : ''}
+    <div class="section-title" id="moments">Special moments</div>
+    <div class="qcard">${MOMENTS_Q(c).map(q => qInput('moments', q, (a.moments || {})[q[0]], true)).join('')}</div>
+    <div class="section-title">Day-of point person</div>
+    <div class="qcard"><p class="dim" style="margin:0;font-size:15px">Who should Mak call with family questions on the day, so ${admin ? 'the couple never has to' : 'you never have to'}?</p>
+      ${qInput('dayof', ['name', 'Name', 'Aunt Lisa'], (a.dayof || {}).name)}${qInput('dayof', ['relation', 'How they’re related', 'Kylie’s aunt'], (a.dayof || {}).relation)}
+      <label class="f">Phone<input type="tel" data-ans="dayof.phone" value="${esc((a.dayof || {}).phone || '')}" placeholder="817-555-0100"></label></div>
+    <div class="section-title">Anything Mak should know?</div>
+    <div class="qcard"><textarea data-ans="private" rows="3" placeholder="Divorced parents who shouldn’t stand together in photos, someone who needs space, a sensitive topic…">${esc(a.private || '')}</textarea>
+      <span class="dim" style="font-size:14px">Only ${admin ? 'they' : 'you'} and Mak see this.</span></div>
+    <div class="actions" style="margin-top:16px">${done.moments ? `<span class="pill ok">✓ Special moments done</span><span class="dim" style="font-size:15px">${admin ? '' : 'You can still change anything.'}</span>` : `<button class="btn primary block" data-done="moments">✓ I’m done with special moments</button>`}</div>
+    <p class="saved-note" id="savedNote" role="status">${admin ? 'Changes save as you go.' : 'Everything saves as you go. Mak sees it right away.'}</p>`;
+}
+// Family & VIPs / Wedding party / VIPs, inside the Team tab (client) and the About & family tab (admin).
+function peopleHTML(c, people, about, seg, admin, noDone) {
+  const a = ans(about), done = a.done || {};
+  const row = p => `<button class="row" data-person="${esc(p.id)}">${avatarHTML(p.photo, (p.name || '?')[0], 'sm')}<span class="grow"><b>${esc(p.name)}</b><span class="sub">${esc(personLabel(c, p))}${personFacts(p).length ? ' · ' + personFacts(p).map(esc).join(' · ') : ''}</span></span><span class="chev"></span></button>`;
+  const block = (title, list, add, note) => `<div class="section-title">${esc(title)}${list.length ? ` · ${list.length}` : ''}</div>
+    <div class="list">${list.sort(byPerson).map(row).join('')}<button class="row add-row" data-add="${esc(add.grp)}" data-side="${esc(add.side || '')}"><span class="plus">+</span><span class="grow"><b style="color:var(--tint)">${esc(add.label)}</b>${note ? `<span class="sub">${esc(note)}</span>` : ''}</span></button></div>`;
+  const of = (grp, side) => people.filter(p => p.grp === grp && (!side || (p.side || 'p1') === side));
+  const doneBtn = noDone ? '' : done.people ? `<p class="hub-note"><span class="pill ok">✓ Marked done</span> ${admin ? '' : 'You can still add people anytime.'}</p>` : `<div class="actions" style="margin-top:16px"><button class="btn block" data-done="people">✓ That’s everyone for now</button></div>`;
+  if (seg === 'party') {
+    const s1 = of('party', 'p1'), s2 = of('party', 'p2'), lit = of('little');
+    return `<div class="stats"><div class="stat"><b>${s1.length}</b><span>${partyWord(c, 'p1', s1)}</span></div><div class="stat"><b>${s2.length}</b><span>${partyWord(c, 'p2', s2)}</span></div>${lit.length ? `<div class="stat"><b>${lit.length}</b><span>little one${lit.length === 1 ? '' : 's'}</span></div>` : ''}</div>
+      ${block(sideName(c, 'p1') + '’s side', s1, { grp: 'party', side: 'p1', label: 'Add to ' + sideName(c, 'p1') + '’s side' })}
+      ${c.partner ? block(sideName(c, 'p2') + '’s side', s2, { grp: 'party', side: 'p2', label: 'Add to ' + sideName(c, 'p2') + '’s side' }) : ''}
+      ${block('Flower girls & ring bearers', lit, { grp: 'little', label: PEOPLE_GROUPS.little.add })}
+      ${block('Officiant, ushers & readers', of('ceremony'), { grp: 'ceremony', label: PEOPLE_GROUPS.ceremony.add })}
+      <div class="section-title">Getting-ready spots</div>
+      <div class="qcard">${coupleNames(c).map((n, i) => qInput('ready', [i ? 'p2' : 'p1', `Where is ${n} getting ready?`, 'Bridal suite, a hotel room, home…'], (a.ready || {})[i ? 'p2' : 'p1'])).join('')}</div>
+      ${doneBtn}`;
+  }
+  if (seg === 'vip') return `${block('Your VIPs', of('vip'), { grp: 'vip', label: 'Add a VIP' }, 'The guest of honor, family or key people, so I know who’s who.')}${doneBtn}`;
+  return `${block('Parents', of('parents'), { grp: 'parents', label: PEOPLE_GROUPS.parents.add })}
+    ${block('Grandparents', of('grandparents'), { grp: 'grandparents', label: PEOPLE_GROUPS.grandparents.add })}
+    ${block('Other VIPs', of('vip'), { grp: 'vip', label: PEOPLE_GROUPS.vip.add }, PEOPLE_GROUPS.vip.note)}
+    ${doneBtn}`;
+}
+function openPerson({ c, p, grp, side, admin, preview, onSaved }) {
+  const g = PEOPLE_GROUPS[(p && p.grp) || grp] || PEOPLE_GROUPS.vip, gk = (p && p.grp) || grp;
+  const det = (p && p.details) || {}, role = (p && p.role) || '';
+  const custom = role && !g.roles.includes(role);
+  let photo = p ? { photo: p.photo, thumb: p.photo_thumb } : { photo: null, thumb: null };
+  const sideSel = g.sided && c.partner ? `<label class="f">Whose side<select data-pf="side">${[['p1', sideName(c, 'p1') + '’s'], ['p2', sideName(c, 'p2') + '’s'], ['both', 'Both']].map(([v, l]) => `<option value="${v}" ${((p && p.side) || side || 'p1') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : '';
+  const detail = ([k, label, type, opts]) => type === 'check' ? `<label class="c"><input type="checkbox" data-pd="${k}" ${det[k] ? 'checked' : ''}>${esc(label)}</label>`
+    : type === 'select' ? `<label class="f">${esc(label)}<select data-pd="${k}">${opts.map(o => `<option value="${esc(o)}" ${String(det[k] || '') === o ? 'selected' : ''}>${esc(o || 'Choose…')}</option>`).join('')}</select></label>`
+    : `<label class="f">${esc(label)}<input type="text" data-pd="${k}" value="${esc(det[k] || '')}"></label>`;
+  const m = modal(`<header><div><div class="eyebrow">${esc(g.title)}</div><h2>${esc(p ? p.name : g.add)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+    <div class="photo-card" style="padding:14px"><label class="avatar lg" style="cursor:pointer" id="pPhoto">${photo.photo ? `<img alt="" src="${esc(photo.photo)}">` : '<span>+</span>'}<span class="cam">${ICONS.upload.replace('<svg', '<svg width="14" height="14"')}</span><input type="file" accept="image/*" hidden id="pFile"></label><span class="dim" style="font-size:14px">${photo.photo ? 'Tap to change their photo' : 'Add their photo (optional). It helps Mak find them on the day.'}</span></div>
+    <div class="form-grid">
+      <label class="f">Name<input type="text" data-pf="name" value="${esc((p && p.name) || '')}" placeholder="First and last name" autocomplete="off"></label>
+      ${sideSel}
+      <label class="f">Role<select data-pf="role">${['', ...g.roles, 'Other'].map(o => `<option value="${esc(o)}" ${(custom ? 'Other' : role) === o ? 'selected' : ''}>${esc(o || 'Choose…')}</option>`).join('')}</select></label>
+      <label class="f" id="roleOther" ${custom ? '' : 'hidden'}>Their role<input type="text" data-pf="role_other" value="${esc(custom ? role : '')}" placeholder="Aunt, godmother, emcee…"></label>
+      <label class="f">${esc(g.phone || 'Phone')}<input type="tel" data-pf="phone" value="${esc((p && p.phone) || '')}" placeholder="817-555-0100"></label>
+      <label class="f">How do you say their name? <span class="dim" style="font-weight:400">(for the DJ)</span><input type="text" data-pf="pronounce" value="${esc((p && p.pronounce) || '')}" placeholder="kai-LEE"></label>
+    </div>
+    <div class="form-grid">${g.details.map(detail).join('')}</div>
+    <div class="actions"><button class="btn primary" id="pSave">Save</button>${p ? '<button class="btn danger" id="pDel">Remove</button>' : ''}</div>`);
+  const q = s => m.querySelector(s);
+  q('[data-pf="role"]').addEventListener('change', e => { q('#roleOther').hidden = e.target.value !== 'Other'; });
+  // The crop screen is its own sheet: set this one aside while it's open, then bring it back.
+  m.addEventListener('change', async e => {
+    if (e.target.id !== 'pFile') return;
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const keep = m.closest('.modal-bg'); keep.remove();
+    const got = await cropPhoto(f);
+    document.body.appendChild(keep); document.body.style.overflow = 'hidden';
+    if (got) { photo = got; q('#pPhoto').innerHTML = `<img alt="" src="${esc(got.photo)}"><span class="cam">${ICONS.upload.replace('<svg', '<svg width="14" height="14"')}</span><input type="file" accept="image/*" hidden id="pFile">`; }
+  });
+  q('#pSave').addEventListener('click', async e => {
+    if (preview) return toast('Preview only: your client adds people from their own login.');
+    const v = {}; m.querySelectorAll('[data-pf]').forEach(i => { v[i.dataset.pf] = i.value.trim(); });
+    if (!v.name) { toast('Add their name first.'); return; }
+    const details = Object.assign({}, det); m.querySelectorAll('[data-pd]').forEach(i => { details[i.dataset.pd] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
+    Object.keys(details).forEach(k => { if (details[k] === '' || details[k] === false) delete details[k]; });
+    const row = { grp: gk, side: g.sided ? (v.side || side || 'p1') : null, role: v.role === 'Other' ? v.role_other : v.role, name: v.name, phone: v.phone, pronounce: v.pronounce, details, photo: photo.photo || null, photo_thumb: photo.thumb || null, updated_at: new Date().toISOString() };
+    e.target.disabled = true;
+    try {
+      if (p) await DB.update('client_people', p.id, row); else await DB.insert('client_people', Object.assign({ client_id: c.id, added_by: admin ? 'mak' : 'client' }, row));
+      closeModal(); toast(admin ? 'Saved' : 'Saved. Mak can see it now.'); onSaved();
+    } catch (err) { e.target.disabled = false; toast(aboutErr(err, admin)); }
+  });
+  const del = q('#pDel');
+  if (del) del.addEventListener('click', async () => {
+    if (preview) return toast('Preview only.');
+    if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Tap again to remove'; setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = 'Remove'; } }, 3000); return; }
+    try { await DB.remove('client_people', p.id); closeModal(); onSaved(); } catch (err) { toast(aboutErr(err, admin)); }
+  });
+}
+// Wires the About page and the people lists. state = { about } is shared so autosaves keep the latest answers.
+function wireAbout(root, c, state, { admin, preview, onSaved }) {
+  const by = admin ? 'mak' : 'client';
+  let t = 0, pending = false;
+  const note = msg => { const n = root.querySelector('#savedNote'); if (n) n.textContent = msg; };
+  const collect = () => {
+    const a = JSON.parse(JSON.stringify(ans(state.about)));
+    root.querySelectorAll('[data-ans]').forEach(i => {
+      const path = i.dataset.ans.split('.');
+      let v = i.type === 'checkbox' ? i.checked : i.value.trim();
+      if ('json' in i.dataset) { try { v = JSON.parse(i.value || '[]'); } catch (e) { v = []; } }
+      if (i.dataset.ans === 'vision.pinterest' && v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+      if (path.length === 1) a[path[0]] = v; else { a[path[0]] = a[path[0]] || {}; a[path[0]][path[1]] = v; }
+    });
+    return a;
+  };
+  const knowDone = (a, hasPhoto) => hasPhoto && coupleNames(c).every((n, i) => knowCount(c, a, i ? 'p2' : 'p1') >= 5);
+  async function save(patch, quiet) {
+    if (preview) { toast('Preview only: your client fills this in from their own login.'); return false; }
+    const row = Object.assign({ client_id: c.id, answers: ans(state.about), updated_at: new Date().toISOString(), updated_by: by }, state.about ? { photo: state.about.photo, photo_thumb: state.about.photo_thumb } : {}, patch);
+    row.answers = Object.assign({}, row.answers); row.answers.done = Object.assign({}, row.answers.done);
+    if (knowDone(row.answers, !!row.photo)) row.answers.done.know = true;
+    try { state.about = await DB.saveAbout(row); if (!quiet) note(admin ? 'Saved' : 'Saved ✓ Mak can see it now.'); return true; }
+    catch (e) { toast(aboutErr(e, admin)); note(''); return false; }
+  }
+  const flush = () => { clearTimeout(t); if (!pending) return; pending = false; save({ answers: collect() }); };
+  root.querySelectorAll('[data-ans]').forEach(i => {
+    i.addEventListener('input', () => { if (preview) return; pending = true; note('Saving…'); clearTimeout(t); t = setTimeout(flush, 1200); });
+    i.addEventListener('change', () => { if (preview) return toast('Preview only: your client fills this in from their own login.'); pending = true; flush(); });
+  });
+  state.flush = flush;
+  // Palette: tap a color to add or remove it; Custom color opens the phone's color picker.
+  const palIn = root.querySelector('[data-ans="vision.colors"]');
+  const setPalette = async list => { palIn.value = JSON.stringify(list.slice(0, 8)); pending = false; clearTimeout(t); if (await save({ answers: collect() })) onSaved(); };
+  root.querySelectorAll('[data-sw]').forEach(b => b.addEventListener('click', () => {
+    if (preview) return toast('Preview only: your client picks colors from their own login.');
+    let list = []; try { list = JSON.parse(palIn.value || '[]'); } catch (e) {}
+    const hex = b.dataset.sw.toLowerCase();
+    list = list.some(x => x.hex.toLowerCase() === hex) ? list.filter(x => x.hex.toLowerCase() !== hex) : list.concat({ name: b.dataset.swn, hex: b.dataset.sw });
+    if (list.length > 8) return toast('Pick up to 8 colors.');
+    setPalette(list);
+  }));
+  const addColor = root.querySelector('[data-addcolor]');
+  if (addColor) addColor.addEventListener('change', () => {
+    if (preview) return toast('Preview only.');
+    let list = []; try { list = JSON.parse(palIn.value || '[]'); } catch (e) {}
+    if (!list.some(x => x.hex.toLowerCase() === addColor.value.toLowerCase())) list.push({ name: 'Custom ' + addColor.value.toUpperCase(), hex: addColor.value });
+    setPalette(list);
+  });
+  root.querySelectorAll('img[data-vsrc]').forEach(async img => { const f = (state.files || []).find(x => x.id === img.dataset.vsrc); try { if (f) img.src = await DB.fileUrl(f); } catch (e) {} });
+  root.querySelectorAll('[data-vfile]').forEach(b => b.addEventListener('click', () => openFile((state.files || []).find(f => f.id === b.dataset.vfile))));
+  root.querySelectorAll('[data-vision-up], [data-venue-up]').forEach(inp => inp.addEventListener('change', async e => {
+    const list = [...e.target.files], tag = 'venueUp' in inp.dataset ? 'venue' : 'inspiration'; e.target.value = '';
+    if (preview) return toast('Preview only: your client adds photos from their own login.');
+    if (!list.length) return;
+    flush();
+    for (const f of list) { toast('Uploading ' + f.name + '…'); try { await uploadInspiration(c.id, f, by, tag); } catch (err) { toast(errMsg(err)); } }
+    toast(admin ? 'Added' : tag === 'venue' ? 'Venue photos added. Mak can see them now.' : 'Added to your inspiration. Mak can see them now.'); onSaved();
+  }));
+  root.querySelectorAll('[data-aphoto]').forEach(inp => inp.addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (preview) return toast('Preview only: your client adds their photo from their own login.');
+    const got = await cropPhoto(f); if (!got) return;
+    if (await save({ answers: collect(), photo: got.photo, photo_thumb: got.thumb }, true)) { toast(admin ? 'Photo saved' : 'Love it! Mak can see it now.'); onSaved(); }
+  }));
+  const pd = root.querySelector('[data-aphoto-del]');
+  if (pd) pd.addEventListener('click', async () => {
+    if (!pd.dataset.armed) { pd.dataset.armed = '1'; pd.textContent = 'Tap again to remove'; setTimeout(() => { if (pd.isConnected) { delete pd.dataset.armed; pd.textContent = 'Remove photo'; } }, 3000); return; }
+    if (await save({ answers: collect(), photo: null, photo_thumb: null }, true)) onSaved();
+  });
+  root.querySelectorAll('[data-done]').forEach(b => b.addEventListener('click', async () => {
+    const a = collect(); a.done = Object.assign({}, a.done, { [b.dataset.done]: true });
+    if (await save({ answers: a }, true)) { toast(admin ? 'Marked done' : 'Thank you! That’s checked off.'); onSaved(); }
+  }));
+  root.querySelectorAll('[data-person]').forEach(b => b.addEventListener('click', () => openPerson({ c, p: state.people.find(x => x.id === b.dataset.person), admin, preview, onSaved })));
+  root.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => openPerson({ c, grp: b.dataset.add, side: b.dataset.side, admin, preview, onSaved })));
+}
+
+/* =====================================================================
    CLIENT VIEW
    ===================================================================== */
 async function startClient() {
@@ -460,7 +858,9 @@ async function startClient() {
       const [milestones, reviews, comments, payments, meetings, vendors, files] = await Promise.all(['milestones', 'reviews', 'comments', 'payments', 'meetings', 'vendors', 'files'].map(t => DB.list(t, client.id)));
       // The Planning Hub is extra: if its tables aren't set up yet, the rest of the portal still opens.
       const [hub, links] = await Promise.all([DB.list('hub_items').catch(() => []), DB.list('client_links', client.id).catch(() => [])]);
-      renderClient(root, client, { milestones, reviews, comments, payments, meetings, vendors, files, hub, links }, go, preview);
+      // Getting to know you + family: if the tables aren't set up yet, the rest of the portal still opens.
+      const [people, about] = await Promise.all([DB.list('client_people', client.id).catch(() => []), DB.getAbout(client.id).catch(() => null)]);
+      renderClient(root, client, { milestones, reviews, comments, payments, meetings, vendors, files, hub, links, people, about }, go, preview);
     } catch (e) { root.innerHTML = `<div class="wrap"><p class="empty" style="padding:40px 0">Could not open your portal: ${esc(errMsg(e))}</p></div>`; }
   }
   go();
@@ -483,7 +883,7 @@ const ICONS = {
   star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
 };
 ICONS.vendors = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.3c2.6-.4 4.6 1.2 5 4.2"/></svg>';
-const CLIENT_TABS = [['home', 'Home'], ['timeline', 'Timeline'], ['vendors', 'Vendors'], ['plan', 'Resources'], ['review', 'Review'], ['pay', 'Payments'], ['files', 'Files']];
+const CLIENT_TABS = [['home', 'Home'], ['timeline', 'Timeline'], ['vendors', 'Team'], ['plan', 'Resources'], ['review', 'Review'], ['pay', 'Payments'], ['files', 'Files']];
 // Vendor contract details live in vendors.details (jsonb). Mak and the client both see and edit these.
 const VENDOR_BASE = [['name', 'Vendor', 'text'], ['category', 'Type (photo, DJ, bar…)', 'text'], ['contact', 'Point of contact', 'text'], ['phone', 'Phone', 'tel'], ['email', 'Email', 'email'], ['arrival', 'Arrives / load-in', 'text']];
 const VENDOR_DETAILS = [['role', 'Contact’s role', 'text'], ['dayof', 'Day-of phone (if different)', 'tel'], ['web', 'Website or Instagram', 'text'], ['signed', 'Contract signed on', 'date'], ['total', 'Contract total', 'text'], ['deposit', 'Deposit paid', 'text'], ['balance', 'Balance owed', 'text'], ['due', 'Balance due on', 'date'], ['tip', 'Tip or cash due on the day', 'text'], ['hours', 'Hours of coverage', 'text'], ['out', 'Breakdown / leave by', 'text'], ['meal', 'Vendor meal needed?', 'text'], ['coi', 'Insurance certificate sent to venue?', 'text'], ['file', 'Where the contract is saved', 'text'], ['terms', 'Cancellation, overtime and key terms', 'text'], ['notes', 'Notes', 'text']];
@@ -508,9 +908,18 @@ function vendorFormHTML(v, mid = '') {
 const DB_UPDATE_MSG = 'The portal database needs its vendor-contract update first. Run the SQL Claude gave you in Supabase.';
 const needsUpdate = e => /details|added_by|status|column|schema cache|policy|permission|row-level/i.test(errMsg(e));
 let clientTab = (location.hash.replace('#', '') === 'payments' ? 'pay' : location.hash.replace('#', '')) || 'home';
+// The Team tab has sections: Vendors, Family & VIPs and Wedding party (weddings) or VIPs (other events).
+let teamSeg = 'vendors';
+if (['family', 'party', 'vip'].includes(clientTab)) { teamSeg = clientTab; clientTab = 'vendors'; }
 
 function renderClient(root, c, d, reload, preview) {
-  if (!CLIENT_TABS.some(t => t[0] === clientTab)) clientTab = 'home';
+  if (!CLIENT_TABS.some(t => t[0] === clientTab) && clientTab !== 'about') clientTab = 'home';
+  d.people = d.people || [];
+  const know = aboutStatus(c, d.about, d.people, d.files);
+  // To-dos about getting to know you, family and vendors open the page where they get done.
+  const stepGo = m => /get to know you/i.test(m.title) ? ['about'] : /special moments/i.test(m.title) ? ['about', '', 'moments']
+    : /family|wedding party|\bVIPs\b/i.test(m.title) ? ['vendors', isWedding(c) ? 'family' : 'vip'] : /vendors' contacts|vendor contracts/i.test(m.title) ? ['vendors', 'vendors'] : ['timeline'];
+  const goAttrs = g => `data-go="${g[0]}"${g[1] ? ` data-seg="${g[1]}"` : ''}${g[2] ? ` data-anchor="${g[2]}"` : ''}`;
   const days = c.event_date ? daysUntil(c.event_date) : null;
   const names = [firstName(c.name), firstName(c.partner)].filter(Boolean).join(' & ');
   const ms = [...d.milestones].sort(byDate('due_date'));
@@ -530,15 +939,19 @@ function renderClient(root, c, d, reload, preview) {
       <select id="pvPick" style="min-height:38px;padding:6px 34px 6px 10px;width:auto;font-size:15px">${preview.all.map(x => `<option value="${esc(x.id)}" ${x.id === c.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : '');
 
   const screens = {
-    home: () => `${title(`Hi ${esc(names || 'there')}!`, [c.event_date ? esc(fmtDate(c.event_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) : '', esc(c.venue || '')].filter(Boolean).join(' · '))}
+    home: () => `<div class="hello"><button class="avatar lg" data-go="about" aria-label="${d.about && d.about.photo ? 'About you' : 'Add your photo'}">${d.about && d.about.photo ? `<img alt="" src="${esc(d.about.photo)}">` : `<span>${esc(initials(c))}</span>`}${d.about && d.about.photo ? '' : `<span class="cam">${ICONS.upload.replace('<svg', '<svg width="14" height="14"')}</span>`}</button>
+        <div class="large-title"><h1>Hi ${esc(names || 'there')}!</h1><p>${[c.event_date ? esc(fmtDate(c.event_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) : '', esc(c.venue || '')].filter(Boolean).join(' · ')}</p></div></div>
       ${days !== null ? `<div class="count-card"><div><b>${days > 0 ? days : days === 0 ? '🎉' : '✓'}</b><br><span>${days > 1 ? 'days to go' : days === 1 ? 'day to go' : days === 0 ? 'Today is the day!' : 'Thank you for celebrating with me!'}</span></div><div class="when">${esc(c.package || c.event_type || '')}${c.guests ? `<br>${esc(c.guests)} guests` : ''}</div></div>` : ''}
       ${payAlerts.length || pending.length || vendorTodo ? `<div class="section-title">Needs your attention</div><div class="list">
         ${payAlerts.map(({ p, d: dd }) => `<div class="row with-icon" data-go="pay" role="link" tabindex="0" style="cursor:pointer"><span class="ico ${dd !== null && dd < 0 ? 'red' : 'amber'}">${ICONS.pay}</span><span class="grow"><b>${esc(p.label)} · ${money(p.amount)}</b><span class="sub">${payDueText(dd)}</span></span>${payNowBtn(p)}</div>`).join('')}
         ${pending.length ? `<button class="row with-icon" data-go="review"><span class="ico">${ICONS.review}</span><span class="grow"><b>${pending.length} thing${pending.length === 1 ? '' : 's'} to review</b><span class="sub">Tap to look and approve</span></span><span class="chev"></span></button>` : ''}
-        ${vendorTodo ? `<button class="row with-icon" data-go="vendors"><span class="ico amber">${ICONS.vendors}</span><span class="grow"><b>Add your vendors' contacts and contracts</b><span class="sub">${vendorTodo.done} of ${vendorTodo.total} vendors done · tap a vendor to add their contact and upload their contract</span></span><span class="chev"></span></button>` : ''}
+        ${vendorTodo ? `<button class="row with-icon" data-go="vendors" data-seg="vendors"><span class="ico amber">${ICONS.vendors}</span><span class="grow"><b>Add your vendors' contacts and contracts</b><span class="sub">${vendorTodo.done} of ${vendorTodo.total} vendors done · tap a vendor to add their contact and upload their contract</span></span><span class="chev"></span></button>` : ''}
       </div>` : ''}
+      ${know.left ? `<div class="section-title">Let Mak get to know you · ${know.rows.length - know.left} of ${know.rows.length} done</div>
+        <div class="list">${know.rows.map(r => `<button class="row with-icon" ${goAttrs([r.go, r.seg, r.anchor])}><span class="check ${r.done ? 'done' : ''}"></span><span class="grow"><b style="${r.done ? 'color:var(--muted);font-weight:500' : ''}">${esc(r.title)}</b><span class="sub">${esc(r.sub)}</span></span><span class="chev"></span></button>`).join('')}</div>
+        <p class="hub-note">Your coffee order, favorite flowers, your people: the little things, so I can take care of you on the big day.</p>` : ''}
       <div class="section-title">Coming up next</div>
-      ${upcoming.length ? `<div class="list">${upcoming.map(m => `<div class="row" data-go="timeline" role="link" tabindex="0" style="cursor:pointer">${bookPending(m) ? '' : chip(m.due_date)}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${m.owner === 'client' ? '<span class="pill">Your to-do</span> ' : ''}${esc(bookPending(m) ? BOOK_WAIT : m.detail || (m.owner === 'client' ? 'Something I need from you.' : "Mak's handling this."))}</span>${stepPay(m)}${isReviewStep(m) && days !== null && days <= 0 ? reviewBtn() : ''}</span><span class="chev"></span></div>`).join('')}</div>` : '<div class="list"><div class="row"><span class="grow muted">Everything is checked off. Enjoy!</span></div></div>'}
+      ${upcoming.length ? `<div class="list">${upcoming.map(m => `<div class="row" ${goAttrs(stepGo(m))} role="link" tabindex="0" style="cursor:pointer">${bookPending(m) ? '' : chip(m.due_date)}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${m.owner === 'client' ? '<span class="pill">Your to-do</span> ' : ''}${esc(bookPending(m) ? BOOK_WAIT : m.detail || (m.owner === 'client' ? 'Something I need from you.' : "Mak's handling this."))}</span>${stepPay(m)}${isReviewStep(m) && days !== null && days <= 0 ? reviewBtn() : ''}</span><span class="chev"></span></div>`).join('')}</div>` : '<div class="list"><div class="row"><span class="grow muted">Everything is checked off. Enjoy!</span></div></div>'}
       ${meetings.length ? `<div class="section-title">Meetings</div><div class="list">${meetings.map(m => `<div class="row">${m.starts_at ? chip(String(m.starts_at).slice(0, 10)) : ''}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${esc(fmtDateTime(m.starts_at))}${m.location ? ' · ' + esc(m.location) : ''}${m.notes ? '<br>' + esc(m.notes) : ''}</span></span></div>`).join('')}</div>` : ''}
       <div class="section-title">Need Mak?</div>
       <div class="list">
@@ -560,11 +973,18 @@ function renderClient(root, c, d, reload, preview) {
         ${groups.length ? groups.map(g => `<div class="section-title">${esc(g.month)}</div><div class="list">${g.rows.join('')}</div>`).join('') : '<div class="section-title">&nbsp;</div><div class="list"><div class="row"><span class="grow muted">Mak is building your timeline.</span></div></div>'}
         ${d.vendors.length ? `<div class="section-title">Your vendor team</div><div class="list">${d.vendors.map(v => `<div class="row"><span class="grow"><b>${esc(v.name)}</b><span class="sub">${[v.category, v.arrival && 'arrives ' + v.arrival, v.contact, v.phone].filter(Boolean).map(esc).join(' · ')}</span></span></div>`).join('')}</div>` : ''}`;
     },
-    vendors: () => `${title('Your vendors', 'Add each vendor’s point of contact and contract details so Mak has everything in one place.')}
+    vendors: () => {
+      const segs = isWedding(c) ? [['vendors', 'Vendors'], ['family', 'Family & VIPs'], ['party', 'Wedding party']] : [['vendors', 'Vendors'], ['vip', 'VIPs']];
+      if (!segs.some(x => x[0] === teamSeg)) teamSeg = 'vendors';
+      return `${title('Your team', isWedding(c) ? 'Your vendors, family and wedding party, all in one place.' : 'Your vendors and VIPs, all in one place.')}
+      <div class="seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" data-seg-tab="${k}" aria-selected="${teamSeg === k}">${l}</button>`).join('')}</div>
+      ${teamSeg !== 'vendors' ? peopleHTML(c, d.people, d.about, teamSeg, false) : `
       <div class="section-title">${d.vendors.length ? d.vendors.length + ' vendor' + (d.vendors.length === 1 ? '' : 's') : '&nbsp;'}</div>
       <div class="list">${d.vendors.map(v => `<button class="row" data-vend="${esc(v.id)}"><span class="grow"><b>${esc(v.name || 'Vendor')}</b><span class="sub">${[v.category, v.contact, v.phone].filter(Boolean).map(esc).join(' · ') || 'Tap to add their contact'}<br>${vendorHasContact(v) && vendorHasContract(v, vendorFiles(v, d.files).length) ? '<span class="pill ok">Done</span> ' : '<span class="pill amber">To do</span> '}${esc(vendorStatus(v, vendorFiles(v, d.files).length))}</span></span><span class="chev"></span></button>`).join('') || '<div class="row"><span class="grow muted">Add the vendors you’ve booked: photographer, DJ, bar, hair and makeup, caterer and anyone else.</span></div>'}</div>
       <button class="btn primary block" id="addVend" style="margin-top:12px">Add a vendor</button>
-      <p class="hub-note">Tap each vendor to add their point of contact (name, phone and email) and upload their signed contract. Mak sees everything you add.</p>`,
+      <p class="hub-note">Tap each vendor to add their point of contact (name, phone and email) and upload their signed contract. Mak sees everything you add.</p>`}`;
+    },
+    about: () => aboutPageHTML(c, d.about, false, d.files),
     review: () => `${title('Review', 'Approve what Mak shares, or ask for changes.')}
       <div class="section-title">${pending.length ? `${pending.length} waiting on you` : 'All caught up'}</div>
       ${d.reviews.length ? `<div class="list">${[...d.reviews].sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="row" data-review="${esc(r.id)}"><span class="grow"><b>${esc(r.title)}</b><span class="sub">${r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'design' ? 'Design' : 'Document'}${r.version > 1 ? ' · version ' + esc(r.version) : ''}</span></span>${statusPill(r.status)}<span class="chev"></span></button>`).join('')}</div>` : `<div class="list"><div class="row"><span class="grow muted">When Mak shares your run of show or other plans, they'll show up here.</span></div></div>`}`,
@@ -604,19 +1024,34 @@ function renderClient(root, c, d, reload, preview) {
   root.innerHTML = `<div class="wrap app">${banner}${screens[clientTab]()}</div>
     <nav class="tabbar" aria-label="Portal sections"><div class="in" role="tablist">${CLIENT_TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${clientTab === k}">${ICONS[k]}<span>${l}</span>${k === 'review' && pending.length ? `<span class="badge">${pending.length}</span>` : ''}</button>`).join('')}</div></nav>`;
 
-  const show = k => { clientTab = k; try { history.replaceState(null, '', '#' + k); } catch (e) {} renderClient(root, c, d, reload, preview); window.scrollTo(0, 0); };
+  const show = (k, seg, anchor) => {
+    if (d.flush) d.flush();
+    if (seg) teamSeg = seg;
+    clientTab = k; try { history.replaceState(null, '', '#' + (k === 'vendors' && teamSeg !== 'vendors' ? teamSeg : k)); } catch (e) {}
+    renderClient(root, c, d, reload, preview);
+    const el = anchor && document.getElementById(anchor);
+    if (el) el.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+  };
   root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
   root.querySelectorAll('[data-go]').forEach(b => {
-    b.addEventListener('click', e => { if (e.target.closest('a,[data-paynow]')) return; show(b.dataset.go); });
-    b.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('a,[data-paynow]')) show(b.dataset.go); });
+    b.addEventListener('click', e => { if (e.target.closest('a,[data-paynow]')) return; show(b.dataset.go, b.dataset.seg, b.dataset.anchor); });
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('a,[data-paynow]')) show(b.dataset.go, b.dataset.seg, b.dataset.anchor); });
   });
+  root.querySelectorAll('[data-seg-tab]').forEach(b => b.addEventListener('click', () => show('vendors', b.dataset.segTab)));
+  // After a save, refresh only these sections and stay where they were on the page.
+  const softReload = async () => {
+    const y = window.scrollY;
+    try { const [people, about, files] = await Promise.all([DB.list('client_people', c.id), DB.getAbout(c.id), DB.list('files', c.id)]); Object.assign(d, { people, about, files }); } catch (e) {}
+    renderClient(root, c, d, reload, preview); window.scrollTo(0, y);
+  };
+  if (clientTab === 'about' || (clientTab === 'vendors' && teamSeg !== 'vendors')) wireAbout(root, c, d, { admin: false, preview, onSaved: softReload });
   root.querySelectorAll('[data-paynow]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openPayNow(d.payments.find(p => p.id === b.dataset.paynow), c); }));
   root.querySelectorAll('[data-receipt]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openFile(d.files.find(f => f.id === b.dataset.receipt)); }));
   const pv = $('#pvPick'); if (pv) pv.addEventListener('change', () => { sessionStorage.setItem('mak-preview-client', pv.value); reload(); });
   root.querySelectorAll('[data-review]').forEach(b => b.addEventListener('click', () => preview ? toast('Preview only: your client approves this from their own login.') : openClientReview(d.reviews.find(r => r.id === b.dataset.review), c, d, reload)));
   root.querySelectorAll('[data-file]').forEach(b => b.addEventListener('click', () => openFile(d.files.find(f => f.id === b.dataset.file))));
   if (clientTab === 'plan') wirePlan(root, c, d, reload, preview);
-  if (clientTab === 'vendors') {
+  if (clientTab === 'vendors' && teamSeg === 'vendors') {
     const open = v => {
       const m = modal(`<header><div><div class="eyebrow">${v ? 'Vendor' : 'New vendor'}</div><h2>${esc(v ? v.name : 'Add a vendor')}</h2></div><button class="btn ghost sm" data-close>Close</button></header>${vendorFormHTML(v || { details: {} }, vendorFilesHTML(v || {}, d.files, 'client'))}
         <div class="actions"><button class="btn primary" id="vSave">Save</button>${v && v.added_by === 'client' ? '<button class="btn danger" id="vDel">Remove</button>' : ''}</div>`);
@@ -873,7 +1308,7 @@ function wirePlan(root, c, d, reload, preview) {
     if (preview) { toast('Preview only.'); return; }
     for (const file of [...e.target.files]) {
       toast('Uploading ' + file.name + '…');
-      try { await DB.upload(c.id, file, 'client', 'inspiration'); } catch (err) { toast(errMsg(err)); }
+      try { await uploadInspiration(c.id, file, 'client'); } catch (err) { toast(errMsg(err)); }
     }
     toast('Added to your inspiration'); reload();
   });
@@ -971,7 +1406,8 @@ async function startAdmin() {
     const id = state.cur.id;
     const [milestones, reviews, comments, payments, meetings, vendors, files, notes] = await Promise.all(['milestones', 'reviews', 'comments', 'payments', 'meetings', 'vendors', 'files'].map(t => DB.list(t, id)).concat(DB.getNotes(id)));
     const links = await DB.list('client_links', id).catch(() => []);
-    state.data = { milestones, reviews, comments: comments.filter(cm => reviews.some(r => r.id === cm.review_id)), payments, meetings, vendors, files, notes, links };
+    const [people, about] = await Promise.all([DB.list('client_people', id).catch(() => []), DB.getAbout(id).catch(() => null)]);
+    state.data = { milestones, reviews, comments: comments.filter(cm => reviews.some(r => r.id === cm.review_id)), payments, meetings, vendors, files, notes, links, people, about };
   }
   function clientFlags(c) {
     return c.id === (state.cur && state.cur.id) && state.data ? [state.data.reviews.some(r => r.status === 'changes') && '<span class="pill red">Changes requested</span>', paymentAlerts(state.data.payments).some(x => x.d < 0) && '<span class="pill red">Payment past due</span>'].filter(Boolean).join(' ') : '';
@@ -1059,7 +1495,7 @@ async function startAdmin() {
       catch (e) { toast(errMsg(e)); }
     }));
   }
-  const TABS = [['overview', 'Overview'], ['timeline', 'Timeline'], ['reviews', 'For review'], ['payments', 'Payments'], ['meetings', 'Meetings'], ['vendors', 'Vendors'], ['files', 'Files']];
+  const TABS = [['overview', 'Overview'], ['about', 'About & family'], ['timeline', 'Timeline'], ['reviews', 'For review'], ['payments', 'Payments'], ['meetings', 'Meetings'], ['vendors', 'Vendors'], ['files', 'Files']];
   function detailHTML() {
     const c = state.cur, d = state.data;
     const portalURL = new URL('./', location.href).href;
@@ -1073,6 +1509,11 @@ async function startAdmin() {
       timeline: () => crudHTML('milestones', [...d.milestones].sort(byDate('due_date'))) + `<div class="actions" style="margin-top:12px"><button class="btn" id="rebuild">Rebuild from package template</button></div>`,
       reviews: () => `<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="newR">Share something for review</button></div>
         <div class="items">${[...d.reviews].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="item" data-r="${esc(r.id)}"><span class="t"><b>${esc(r.title)}</b><span>${r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'design' ? 'Design' : 'Document'} · v${esc(r.version || 1)} · ${d.comments.filter(x => x.review_id === r.id).length} message(s)</span></span>${statusPill(r.status, true)}</button>`).join('') || '<p class="empty">Nothing shared yet.</p>'}</div>`,
+      // Everything they've shared about themselves, their family and their wedding party. Mak can fill in or fix anything.
+      about: () => `${aboutPageHTML(c, d.about, true, d.files)}
+        ${isWedding(c) ? `<h3 style="margin:30px 0 0;font-size:22px">Family & VIPs</h3>${peopleHTML(c, d.people, d.about, 'family', true, true)}
+          <h3 style="margin:30px 0 0;font-size:22px">Wedding party</h3>${peopleHTML(c, d.people, d.about, 'party', true)}`
+        : `<h3 style="margin:30px 0 0;font-size:22px">VIPs</h3>${peopleHTML(c, d.people, d.about, 'vip', true)}`}`,
       payments: () => crudHTML('payments', [...d.payments].sort(byDate('due_date'))),
       meetings: () => crudHTML('meetings', [...d.meetings].sort(byDate('starts_at'))),
       vendors: () => {
@@ -1085,8 +1526,8 @@ async function startAdmin() {
         <h3 style="margin:22px 0 8px">Their saved links</h3>
         <ul class="mini">${(d.links || []).map(l => `<li><b style="overflow-wrap:anywhere">${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)}</a>` : esc(l.title)}</b><span>${esc(l.note || '')}${l.note ? ' · ' : ''}${esc(fmtDate(l.created_at, { month: 'short', day: 'numeric' }))}</span></li>`).join('') || '<p class="empty">They haven\'t saved any links yet. They add them on the Resources tab.</p>'}</ul>`,
     };
-    return `<section class="panel glow"><header><div><div class="eyebrow">${esc(c.package || '')}</div><h2 style="font-size:clamp(24px,4vw,34px)">${esc(c.name)}${c.partner ? ' & ' + esc(c.partner) : ''}</h2>
-      <div class="dim" style="margin-top:4px">${c.event_date ? esc(fmtDate(c.event_date, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })) + ' · ' + (daysUntil(c.event_date) >= 0 ? daysUntil(c.event_date) + ' days out' : 'past') : 'No date yet'} ${clientFlags(c)}</div></div></header>
+    return `<section class="panel glow"><header><div style="display:flex;gap:14px;align-items:center;min-width:0">${d.about && d.about.photo ? avatarHTML(d.about.photo, '', 'lg', 'data-tab="about" role="button" style="cursor:pointer"') : ''}<div><div class="eyebrow">${esc(c.package || '')}</div><h2 style="font-size:clamp(24px,4vw,34px)">${esc(c.name)}${c.partner ? ' & ' + esc(c.partner) : ''}</h2>
+      <div class="dim" style="margin-top:4px">${c.event_date ? esc(fmtDate(c.event_date, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })) + ' · ' + (daysUntil(c.event_date) >= 0 ? daysUntil(c.event_date) + ' days out' : 'past') : 'No date yet'} ${clientFlags(c)}</div></div></div></header>
       <div class="tabs" role="tablist">${TABS.map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${l}</button>`).join('')}</div>
       <div id="tabBody">${tabBody[state.tab]()}</div></section>`;
   }
@@ -1096,7 +1537,7 @@ async function startAdmin() {
   }
   function wireDetail() {
     const c = state.cur, d = state.data, tb = $('#tabBody');
-    root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; draw(); }));
+    root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (d.flush) d.flush(); state.tab = b.dataset.tab; draw(); }));
     const table = { timeline: 'milestones', payments: 'payments', meetings: 'meetings' }[state.tab];
     if (state.tab === 'vendors') {
       tb.querySelectorAll('[data-vt]').forEach(b => b.addEventListener('click', () => { state.vend = b.dataset.vt; draw(); }));
@@ -1147,8 +1588,12 @@ async function startAdmin() {
       const rb = $('#rebuild');
       rb.addEventListener('click', async () => {
         if (!rb.dataset.armed) { rb.dataset.armed = '1'; rb.textContent = 'Tap again: replaces this timeline'; setTimeout(() => { if (rb.isConnected) { delete rb.dataset.armed; rb.textContent = 'Rebuild from package template'; } }, 4000); return; }
-        try { for (const m of d.milestones) await DB.remove('milestones', m.id); await DB.insertMany('milestones', buildPlan(c.id, c.package, c.event_date, c.booked_on).milestones); toast('Timeline rebuilt'); await loadData(); draw(); } catch (e) { toast(errMsg(e)); }
+        try { for (const m of d.milestones) await DB.remove('milestones', m.id); await DB.insertMany('milestones', buildPlan(c.id, c.package, c.event_date, c.booked_on, 0, c.event_type).milestones); toast('Timeline rebuilt'); await loadData(); draw(); } catch (e) { toast(errMsg(e)); }
       });
+    }
+    if (state.tab === 'about') {
+      if (state.data.flush) state.data.flush();
+      wireAbout(tb, c, d, { admin: true, onSaved: async () => { const y = window.scrollY; await loadData(); draw(); window.scrollTo(0, y); } });
     }
     if (state.tab === 'reviews') {
       $('#newR').addEventListener('click', () => editReview(null));
@@ -1270,7 +1715,7 @@ async function startAdmin() {
       let c;
       try {
         c = await DB.insert('clients', row);
-        const plan = buildPlan(c.id, c.package, c.event_date, c.booked_on, c.total_fee);
+        const plan = buildPlan(c.id, c.package, c.event_date, c.booked_on, c.total_fee, c.event_type);
         if (f.balance_due) plan.milestones.forEach(x => { if (/final payment due/i.test(x.title)) { x.due_date = f.balance_due; x.detail = 'Your remaining balance is due ' + fmtDate(f.balance_due, { month: 'long', day: 'numeric', year: 'numeric' }) + '.'; } });
         (f.milestones || []).forEach((x, i) => plan.milestones.push({ id: uid(), client_id: c.id, title: x.title, detail: x.detail || '', owner: x.owner === 'client' ? 'client' : 'mak', due_date: x.due_date, done: !!x.done, sort: 50 + i }));
         await DB.insertMany('milestones', plan.milestones);
@@ -1285,6 +1730,12 @@ async function startAdmin() {
           vr.details = v.details || {};
           try { await DB.insert('vendors', vr); } catch (err) { delete vr.details; await DB.insert('vendors', vr); toast(DB_UPDATE_MSG); }
         }
+        // Family, wedding party and "getting to know you" answers from the client file, if Claude included them.
+        for (const [i, p] of (f.people || []).entries()) {
+          if (!p || !p.name) continue;
+          try { await DB.insert('client_people', { client_id: c.id, grp: PEOPLE_GROUPS[p.grp] ? p.grp : 'vip', side: p.side || null, role: p.role || '', name: p.name, phone: p.phone || '', pronounce: p.pronounce || '', details: p.details || {}, sort: i, added_by: 'mak' }); } catch (err) {}
+        }
+        if (f.about && typeof f.about === 'object') { try { await DB.saveAbout({ client_id: c.id, answers: f.about.answers || f.about, updated_by: 'mak', updated_at: new Date().toISOString() }); } catch (err) {} }
         closeModal(); state.tab = 'overview'; await loadClients(c.id); toast('Imported ' + c.name + '. Nothing was sent to them.');
       } catch (err) {
         e.target.disabled = false; e.target.textContent = 'Import client';
@@ -1309,7 +1760,7 @@ async function startAdmin() {
         v.email = v.email.toLowerCase(); v.booked_on = v.booked_on || todayISO(); if (v.status === 'booked') delete v.status;
         const writeWelcome = m.querySelector('#ncInvite').checked;
         const c = await DB.insert('clients', v);
-        const plan = buildPlan(c.id, c.package, c.event_date, c.booked_on, c.total_fee);
+        const plan = buildPlan(c.id, c.package, c.event_date, c.booked_on, c.total_fee, c.event_type);
         await DB.insertMany('milestones', plan.milestones);
         await DB.insertMany('payments', plan.payments);
         closeModal(); state.tab = 'overview'; await loadClients(c.id);

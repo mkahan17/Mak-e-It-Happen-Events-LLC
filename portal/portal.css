@@ -244,3 +244,49 @@ label.c input { width: 22px; height: 22px; accent-color: var(--brand); }
 .payopt-h .dim { font-size: 14px; }
 .paysteps { margin: 0 0 12px; padding-left: 20px; }
 .paysteps li { margin: 4px 0; }
+
+/* ---------- Getting to know you: photo, 5 fun questions, family & wedding party (Dec 2026) ---------- */
+.hello { display: flex; align-items: center; gap: 14px; padding: 18px 4px 6px; }
+.hello .large-title { padding: 0; min-width: 0; }
+.avatar { width: 56px; height: 56px; border-radius: 50%; flex: none; display: grid; place-items: center; overflow: visible; background: linear-gradient(135deg, #4FC9C0, #2A9D93); color: #fff; font-family: var(--display); font-weight: 700; font-size: 20px; border: 0; padding: 0; cursor: pointer; position: relative; letter-spacing: -0.02em; }
+.avatar > img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+.avatar.sm { width: 42px; height: 42px; font-size: 16px; cursor: inherit; }
+.avatar.lg { width: 72px; height: 72px; font-size: 24px; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--brand); }
+.avatar.xl { width: 136px; height: 136px; font-size: 42px; box-shadow: 0 0 0 4px #fff, 0 0 0 6px var(--brand); }
+.avatar .cam { position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: var(--tint); display: grid; place-items: center; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.22); }
+.avatar.xl .cam { width: 36px; height: 36px; right: 2px; bottom: 2px; }
+.photo-card { background: var(--card); border-radius: var(--radius); padding: 22px 16px 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; margin-top: 14px; }
+.qcard { background: var(--card); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.qcard label.f { color: var(--ink); font-size: 16px; }
+.qcard textarea { min-height: 76px; }
+.qcard label.c { font-size: 16px; min-height: 0; align-items: flex-start; }
+.qcard label.c input { margin-top: 1px; flex: none; }
+.link.back { display: inline-block; margin-top: 12px; font-size: 17px; }
+.seg { display: flex; background: #E3E3E8; border-radius: 11px; padding: 2px; margin: 14px 0 0; gap: 2px; }
+.seg button { flex: 1; border: 0; background: none; padding: 8px 4px; font-size: 15px; font-weight: 600; color: var(--ink); border-radius: 9px; cursor: pointer; min-height: 38px; white-space: nowrap; }
+.seg button[aria-selected="true"] { background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+@media (max-width: 380px) { .seg button { font-size: 13px; } }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 14px; }
+.stat { background: var(--card); border-radius: var(--radius); padding: 14px 16px; }
+.stat b { display: block; font-family: var(--display); font-size: 40px; font-weight: 800; line-height: 1; color: var(--tint); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 16px; color: var(--muted); font-weight: 600; }
+.add-row .plus { width: 42px; height: 42px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--brand-soft); color: var(--tint); font-size: 26px; font-weight: 500; line-height: 1; }
+.crop { width: 280px; height: 280px; max-width: 100%; border-radius: 50%; overflow: hidden; position: relative; margin: 6px auto 0; background: #1C1C1E; touch-action: none; cursor: grab; box-shadow: 0 0 0 4px #fff, 0 0 0 6px var(--brand); }
+.crop img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.zoom { width: 100%; accent-color: var(--brand); min-height: 32px; }
+.saved-note { font-size: 14px; color: var(--ok); margin: 10px 16px 0; min-height: 1.3em; }
+/* inside Mak's admin panel the cards sit on gray so they stand out from the white panel */
+.panel .qcard, .panel .photo-card, .panel .stat { background: var(--bg); }
+.panel .list { box-shadow: 0 0 0 1px var(--sep); }
+/* colors & vision */
+.palette { display: flex; flex-wrap: wrap; gap: 12px; min-height: 64px; align-items: center; padding: 4px 0; }
+.pal { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; text-align: center; }
+.pal i { width: 52px; height: 52px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); display: block; }
+.pal small { font-size: 12px; color: var(--muted); line-height: 1.2; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--sep); background: var(--card); border-radius: 999px; padding: 5px 12px 5px 5px; font-size: 15px; cursor: pointer; min-height: 40px; color: var(--ink); position: relative; }
+.swatch i { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14); flex: none; display: grid; place-items: center; font-style: normal; font-size: 20px; color: var(--tint); }
+.swatch[aria-pressed="true"] { border-color: var(--tint); box-shadow: 0 0 0 2px var(--tint); font-weight: 600; }
+.swatch.add i { background: var(--brand-soft); box-shadow: none; }
+.swatch.add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.section-title[id] { scroll-margin-top: 70px; }
