@@ -499,8 +499,8 @@ const PEOPLE_GROUPS = {
     details: [['walks', 'Walking down the aisle with', 'text'], ['hair', 'Getting hair & makeup done with you?', 'select', ['', 'Yes', 'No', 'Not sure yet']], ['attire', 'Suit or tux', 'select', ['', 'Renting · not fitted yet', 'Renting · fitted', 'Renting · picked up', 'Wearing their own', 'Not wearing a suit']], ['rings', 'Holding the rings', 'check'], ['notes', 'Anything to know (pregnant, bringing a baby, needs to sit…)', 'text']] },
   little: { title: 'Flower girls & ring bearers', add: 'Add a flower girl or ring bearer', roles: ['Flower girl', 'Ring bearer'], sided: false, phone: 'Parent’s phone',
     details: [['parent', 'Parent’s name', 'text'], ['walks', 'Walking with', 'text'], ['notes', 'Anything to know', 'text']] },
-  ceremony: { title: 'Officiant, ushers & readers', add: 'Add an officiant, usher or reader', roles: ['Officiant', 'Usher', 'Reader', 'Musician'], sided: false,
-    details: [['notes', 'Anything to know', 'text']] },
+  ceremony: { title: 'Officiant, ushers & readers', add: 'Add your officiant, an usher or a reader', roles: ['Officiant', 'Usher', 'Reader', 'Musician'], sided: false,
+    details: [['email', 'Email', 'text'], ['notes', 'Anything to know (officiant: are they licensed in Texas, and who files the marriage license?)', 'text']] },
 };
 // Colors & vision: a palette they tap together, their Pinterest board and inspiration photos.
 const COLOR_PRESETS = [['Sage green', '#9CAF88'], ['Eucalyptus', '#5F7F6B'], ['Emerald', '#1F6F50'], ['Dusty blue', '#8AA1B4'], ['Slate blue', '#5B7290'], ['Navy', '#1F2A44'], ['Blush', '#F2C4C0'], ['Dusty rose', '#C98B8B'], ['Mauve', '#B08493'], ['Burgundy', '#6D1A2B'], ['Terracotta', '#C46A4A'], ['Rust', '#A44A2A'], ['Mustard', '#D4A017'], ['Champagne', '#E9D8B4'], ['Gold', '#C9A227'], ['Ivory', '#FFFFF0'], ['White', '#FFFFFF'], ['Black', '#1C1C1E'], ['Lavender', '#C8B6E2'], ['Robin’s egg', '#96D4CF']];
@@ -542,7 +542,7 @@ function partyWord(c, side, list) {
 function personFacts(p) {
   const x = p.details || {};
   return [p.phone, x.attending && 'Coming: ' + x.attending, x.seat && 'Seat up front', x.escort && 'Escort: ' + x.escort, x.help, x.walks && 'Walks with ' + x.walks,
-    x.hair === 'Yes' && 'Hair & makeup', x.attire, x.rings && 'Holding the rings', x.parent && 'Parent: ' + x.parent].filter(Boolean);
+    x.hair === 'Yes' && 'Hair & makeup', x.attire, x.rings && 'Holding the rings', x.parent && 'Parent: ' + x.parent, x.email].filter(Boolean);
 }
 function avatarHTML(src, text, cls = '', attrs = '') {
   return `<span class="avatar ${cls}" ${attrs}>${src ? `<img alt="" src="${esc(src)}">` : `<span>${esc(text || '')}</span>`}</span>`;
