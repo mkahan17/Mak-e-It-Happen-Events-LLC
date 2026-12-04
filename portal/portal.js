@@ -901,6 +901,27 @@ function makCalendar(c, d) {
   d.meetings.filter(m => m.starts_at && new Date(m.starts_at) >= new Date(Date.now() - DAY)).forEach(m => ev.push({ uid: 'mk-mt-' + m.id, at: m.starts_at, mins: 45, title: `${who}: ${m.title}`, location: m.location || '', desc: m.notes || '' }));
   return ev;
 }
+/* ---------- Calendar tab: everything with a date, on a month calendar ---------- */
+let calMonth = null, calDay = null;   // 'YYYY-MM' showing, and the day tapped
+const CAL_KIND = { big: ['red', 'The big day'], meet: ['ok', 'Meeting'], pay: ['amber', 'Payment'], todo: ['', 'Your to-do'], mak: ['dim', 'Mak’s handling this'] };
+function calendarItems(c, d, stepGo) {
+  const items = [], ev = c.event_date ? String(c.event_date).slice(0, 10) : '';
+  (d.milestones || []).filter(m => m.due_date && !bookPending(m)).forEach(m => {
+    const date = String(m.due_date).slice(0, 10), big = ev && date === ev && /day!/i.test(m.title || '');
+    items.push({ date, kind: big ? 'big' : m.owner === 'client' ? 'todo' : 'mak', title: m.title, sub: m.detail || '', done: !!m.done, late: stepState(m) === 'late', go: stepGo(m), pay: paymentForStep(m, d.payments) });
+  });
+  (d.payments || []).filter(p => p.due_date && Number(p.amount) > 0).forEach(p => {
+    const date = String(p.due_date).slice(0, 10);
+    items.push({ date, kind: 'pay', title: `${p.label} · ${money(p.amount)}`, sub: p.paid_on ? 'Paid ' + fmtDate(p.paid_on) + (p.method ? ' · ' + p.method : '') : 'Payment due to Mak', done: !!p.paid_on, late: !p.paid_on && daysUntil(date) < 0, go: ['pay'], pay: p.paid_on ? null : p });
+  });
+  vendorDues(d.vendors).forEach(x => items.push({ date: x.due.slice(0, 10), kind: 'pay', title: `Pay ${x.v.name || 'your vendor'}’s balance${x.bal ? ' · ' + x.bal : ''}`, sub: 'Paid straight to them', late: daysUntil(x.due.slice(0, 10)) < 0, go: ['vendors', 'vendors'] }));
+  (d.meetings || []).filter(m => m.starts_at).forEach(m => items.push({ date: localISO(new Date(m.starts_at)), at: m.starts_at, kind: 'meet', title: m.title,
+    sub: [new Date(m.starts_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), m.location, m.notes].filter(Boolean).join(' · '), done: new Date(m.starts_at) < new Date() }));
+  if (ev && !items.some(i => i.kind === 'big')) items.push({ date: ev, kind: 'big', title: isWedding(c) ? 'Your wedding day!' : 'Your big day!', sub: c.venue || '' });
+  const order = { big: 0, meet: 1, pay: 2, todo: 3, mak: 4 };
+  return items.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind] || String(a.at || '').localeCompare(String(b.at || '')));
+}
+const monthKey = (y, m) => { const dt = new Date(y, m, 1); return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`; };
 const calHelp = 'On iPhone, tap Download, then open it from Safari’s downloads and tap Add All. On a computer, open the file to add it to your calendar app. Dates change? Tap it again: it updates what’s already there.';
 // Client to-dos past their due date (payments have their own alerts).
 const overdueSteps = (ms, payments) => ms.filter(m => !m.done && m.owner === 'client' && m.due_date && !bookPending(m) && daysUntil(m.due_date) < 0 && !paymentForStep(m, payments));
@@ -965,7 +986,9 @@ const ICONS = {
   star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
 };
 ICONS.vendors = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.3c2.6-.4 4.6 1.2 5 4.2"/></svg>';
-const CLIENT_TABS = [['home', 'Home'], ['timeline', 'Timeline'], ['vendors', 'Team'], ['plan', 'Resources'], ['review', 'Review'], ['pay', 'Payments'], ['files', 'Files']];
+const CLIENT_TABS = [['home', 'Home'], ['timeline', 'Timeline'], ['vendors', 'Team'], ['plan', 'Resources'], ['review', 'Review'], ['pay', 'Payments'], ['files', 'Files'], ['cal', 'Calendar']];
+// The Calendar tab uses the calendar emoji as its icon.
+ICONS.cal = '<span class="tab-emoji" aria-hidden="true">📅</span>';
 // Vendor contract details live in vendors.details (jsonb). Mak and the client both see and edit these.
 const VENDOR_BASE = [['name', 'Vendor', 'text'], ['category', 'Type (photo, DJ, bar…)', 'text'], ['contact', 'Point of contact', 'text'], ['phone', 'Phone', 'tel'], ['email', 'Email', 'email'], ['arrival', 'Arrives / load-in', 'text']];
 const VENDOR_DETAILS = [['role', 'Contact’s role', 'text'], ['dayof', 'Day-of phone (if different)', 'tel'], ['web', 'Website or Instagram', 'text'], ['signed', 'Contract signed on', 'date'], ['total', 'Contract total', 'text'], ['deposit', 'Deposit paid', 'text'], ['balance', 'Balance owed', 'text'], ['due', 'Balance due on', 'date'], ['tip', 'Tip or cash due on the day', 'text'], ['hours', 'Hours of coverage', 'text'], ['out', 'Breakdown / leave by', 'text'], ['meal', 'Vendor meal needed?', 'text'], ['coi', 'Insurance certificate sent to venue?', 'text'], ['file', 'Where the contract is saved', 'text'], ['terms', 'Cancellation, overtime and key terms', 'text'], ['notes', 'Notes', 'text']];
@@ -1059,10 +1082,43 @@ function renderClient(root, c, d, reload, preview) {
         groups[groups.length - 1].rows.push(`<div class="row"><span class="check ${cls}"></span><span class="grow"><b style="${st === 'done' ? 'color:var(--muted);font-weight:500' : ''}">${esc(m.title)}</b><span class="sub">${bookPending(m) ? esc(BOOK_WAIT) : `${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}${m.owner === 'client' && !m.done ? ' · <span class="pill">Your to-do</span>' : ''}${st === 'late' ? ' · <span class="pill red">Past due</span>' : ''}${m.detail ? '<br>' + esc(m.detail) : ''}`}</span>${stepPay(m)}${isReviewStep(m) && !m.done && days !== null && days <= 0 ? reviewBtn() : ''}</span></div>`);
       });
       return `${title('Timeline', 'Everything from booking to your big day.')}
-        <button class="btn primary block" data-cal style="margin-top:14px">${ICONS.call.replace('<svg', '<svg width="22" height="22"')} Add everything to my calendar</button>
-        <p class="hub-note">${esc(calHelp)}</p>
         ${groups.length ? groups.map(g => `<div class="section-title">${esc(g.month)}</div><div class="list">${g.rows.join('')}</div>`).join('') : '<div class="section-title">&nbsp;</div><div class="list"><div class="row"><span class="grow muted">Mak is building your timeline.</span></div></div>'}
         ${d.vendors.length ? `<div class="section-title">Your vendor team</div><div class="list">${d.vendors.map(v => `<div class="row"><span class="grow"><b>${esc(v.name)}</b><span class="sub">${[v.category, v.arrival && 'arrives ' + v.arrival, v.contact, v.phone].filter(Boolean).map(esc).join(' · ')}</span></span></div>`).join('')}</div>` : ''}`;
+    },
+    cal: () => {
+      const items = calendarItems(c, d, stepGo), today = todayISO(), ev = c.event_date ? String(c.event_date).slice(0, 10) : '', wed = isWedding(c);
+      if (!calMonth) calMonth = today.slice(0, 7);
+      if (!calDay || calDay.slice(0, 7) !== calMonth) calDay = calMonth === today.slice(0, 7) ? today : calMonth + '-01';
+      const [y, mo] = calMonth.split('-').map(Number), lead = new Date(y, mo - 1, 1).getDay(), daysIn = new Date(y, mo, 0).getDate();
+      const monthName = new Date(y, mo - 1, 15).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const byDay = new Map(); items.forEach(i => { if (!byDay.has(i.date)) byDay.set(i.date, []); byDay.get(i.date).push(i); });
+      const cells = Array.from({ length: lead }, () => '<span class="cal-cell pad" aria-hidden="true"></span>');
+      for (let n = 1; n <= daysIn; n++) {
+        const ds = `${calMonth}-${String(n).padStart(2, '0')}`, list = byDay.get(ds) || [];
+        const kinds = [...new Set(list.map(i => i.done ? 'done' : i.kind))].slice(0, 4);
+        const cls = ['cal-cell', ds === today && 'today', ds === calDay && 'sel', ds === ev && 'big', ds < today && 'past'].filter(Boolean).join(' ');
+        cells.push(`<button class="${cls}" data-calday="${ds}" aria-pressed="${ds === calDay}" aria-label="${esc(fmtDate(ds, { weekday: 'long', month: 'long', day: 'numeric' }))}${list.length ? ', ' + list.length + (list.length === 1 ? ' thing' : ' things') : ''}"><span class="n">${n}</span><span class="dots">${ds === ev ? `<em>${wed ? '💍' : '🎉'}</em>` : kinds.map(k => `<i class="k-${k}"></i>`).join('')}</span></button>`);
+      }
+      const row = (i, withDate) => {
+        const [pc, pl] = CAL_KIND[i.kind];
+        const tag = i.done ? `<span class="pill ok">${i.kind === 'pay' ? 'Paid ✓' : i.kind === 'meet' ? 'Done ✓' : 'Done ✓'}</span>` : i.late ? `<span class="pill red">Past due</span> <span class="pill ${pc}">${pl}</span>` : `<span class="pill ${pc}">${pl}</span>`;
+        return `<div class="row cal-item k-${i.kind}${i.done ? ' is-done' : ''}" ${i.go ? `${goAttrs(i.go)} role="link" tabindex="0" style="cursor:pointer"` : ''}>${withDate ? chip(i.date) : `<span class="kbar"></span>`}<span class="grow"><b>${esc(i.title)}</b><span class="sub">${tag}${i.sub ? '<br>' + esc(i.sub) : ''}</span>${i.pay && !i.done ? `<span style="display:block;margin-top:8px">${payNowBtn(i.pay)}</span>` : ''}</span>${i.go ? '<span class="chev"></span>' : ''}</div>`;
+      };
+      const dayList = byDay.get(calDay) || [], monthList = items.filter(i => i.date.slice(0, 7) === calMonth);
+      return `${title('Calendar', 'Every to-do, payment, meeting and your big day, all in one place.')}
+        <button class="btn primary block" data-cal style="margin-top:14px"><span aria-hidden="true" style="font-size:20px">📅</span> Add everything to my calendar</button>
+        <p class="hub-note">${esc(calHelp)}</p>
+        <div class="cal-card">
+          <div class="cal-head"><button class="cal-nav" data-calm="-1" aria-label="Previous month">‹</button><b>${esc(monthName)}</b><button class="cal-nav" data-calm="1" aria-label="Next month">›</button></div>
+          <div class="cal-week" aria-hidden="true">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<span>${x}</span>`).join('')}</div>
+          <div class="cal-grid">${cells.join('')}</div>
+          <div class="cal-legend"><span><i class="k-todo"></i>Your to-dos</span><span><i class="k-mak"></i>Mak</span><span><i class="k-pay"></i>Payments</span><span><i class="k-meet"></i>Meetings</span><span><i class="k-done"></i>Done</span>${ev ? `<span>${wed ? '💍' : '🎉'} Big day</span>` : ''}</div>
+          ${calMonth !== today.slice(0, 7) || (ev && calMonth !== ev.slice(0, 7)) ? `<div class="cal-jump">${calMonth !== today.slice(0, 7) ? '<button class="btn sm" data-calm="today">Back to today</button>' : ''}${ev && calMonth !== ev.slice(0, 7) ? `<button class="btn sm" data-calm="big">${wed ? '💍 Jump to your wedding day' : '🎉 Jump to your big day'}</button>` : ''}</div>` : ''}
+        </div>
+        <div class="section-title">${esc(fmtDate(calDay, { weekday: 'long', month: 'long', day: 'numeric' }))}${calDay === today ? ' · Today' : ''}</div>
+        <div class="list">${dayList.map(i => row(i, false)).join('') || `<div class="row"><span class="grow muted">Nothing on this day. Tap a day with a dot to see what’s happening.</span></div>`}</div>
+        <div class="section-title">Everything in ${esc(monthName)}</div>
+        <div class="list">${monthList.map(i => row(i, true)).join('') || `<div class="row"><span class="grow muted">Nothing this month.</span></div>`}</div>`;
     },
     vendors: () => {
       const segs = isWedding(c) ? [['vendors', 'Vendors'], ['family', 'Family & VIPs'], ['party', 'Wedding party']] : [['vendors', 'Vendors'], ['vip', 'VIPs']];
@@ -1148,6 +1204,21 @@ function renderClient(root, c, d, reload, preview) {
   root.querySelectorAll('[data-review]').forEach(b => b.addEventListener('click', () => preview ? toast('Preview only: your client approves this from their own login.') : openClientReview(d.reviews.find(r => r.id === b.dataset.review), c, d, reload)));
   root.querySelectorAll('[data-file]').forEach(b => b.addEventListener('click', () => openFile(d.files.find(f => f.id === b.dataset.file))));
   if (clientTab === 'plan') wirePlan(root, c, d, reload, preview);
+  if (clientTab === 'cal') {
+    const stay = () => { const y = window.scrollY; renderClient(root, c, d, reload, preview); window.scrollTo(0, y); };
+    root.querySelectorAll('[data-calday]').forEach(b => b.addEventListener('click', () => { calDay = b.dataset.calday; stay(); }));
+    root.querySelectorAll('[data-calm]').forEach(b => b.addEventListener('click', () => {
+      const v = b.dataset.calm, t = todayISO(), ev = c.event_date ? String(c.event_date).slice(0, 10) : '';
+      if (v === 'today') { calMonth = t.slice(0, 7); calDay = t; }
+      else if (v === 'big' && ev) { calMonth = ev.slice(0, 7); calDay = ev; }
+      else {
+        const [y, m] = calMonth.split('-').map(Number); calMonth = monthKey(y, m - 1 + Number(v));
+        const first = calendarItems(c, d, () => null).find(i => i.date.slice(0, 7) === calMonth);
+        calDay = calMonth === t.slice(0, 7) ? t : ev && calMonth === ev.slice(0, 7) ? ev : first ? first.date : calMonth + '-01';
+      }
+      stay();
+    }));
+  }
   if (clientTab === 'vendors' && teamSeg === 'vendors') {
     const open = v => {
       const m = modal(`<header><div><div class="eyebrow">${v ? 'Vendor' : 'New vendor'}</div><h2>${esc(v ? v.name : 'Add a vendor')}</h2></div><button class="btn ghost sm" data-close>Close</button></header>${vendorFormHTML(v || { details: {} }, vendorFilesHTML(v || {}, d.files, 'client'))}
