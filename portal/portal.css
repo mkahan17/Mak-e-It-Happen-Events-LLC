@@ -324,3 +324,12 @@ label.c input { width: 22px; height: 22px; accent-color: var(--brand); }
 .cal-item .kbar { width: 4px; align-self: stretch; border-radius: 2px; background: var(--k); flex: none; }
 .cal-item.is-done .kbar { background: #C7C7CC; }
 .cal-item.is-done b { color: var(--muted); font-weight: 500; text-decoration: line-through; text-decoration-color: rgba(108, 108, 112, 0.5); }
+/* "Add everything to my calendar" sheet: one block per calendar app, plus one-tap links per date */
+.cal-opt { background: var(--card); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.cal-opt.first { box-shadow: inset 0 0 0 2px var(--brand); }
+.cal-opt-h { display: flex; flex-direction: column; gap: 2px; }
+.cal-opt-h b { font-size: 18px; }
+.cal-opt-h span { font-size: 14px; color: var(--muted); }
+.cal-opt-h em { font-style: normal; color: var(--tint); font-weight: 600; }
+.cal-how { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.cal-one { display: flex; gap: 6px; flex: none; }

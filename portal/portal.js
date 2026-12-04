@@ -852,7 +852,11 @@ function wireAbout(root, c, state, { admin, preview, onSaved }) {
 
 /* ---------- Add to calendar: every to-do, payment, meeting and the big day, with reminders (.ics) ---------- */
 const icsEsc = t => String(t ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
-const icsFold = line => { const out = []; let l = line; while (l.length > 74) { out.push(l.slice(0, 74)); l = ' ' + l.slice(74); } out.push(l); return out.join('\r\n'); };
+const icsFold = line => {
+  const enc = new TextEncoder(), out = []; let cur = '', bytes = 0;
+  for (const ch of line) { const n = enc.encode(ch).length; if (bytes + n > (out.length ? 74 : 75)) { out.push(cur); cur = ''; bytes = 0; } cur += ch; bytes += n; }
+  out.push(cur); return out.join('\r\n ');
+};
 const icsDay = iso => String(iso).slice(0, 10).replace(/-/g, '');
 const icsUtc = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 // alarms: minutes before the start. All-day items start at midnight, so 900 = 9 AM the day before and -540 = 9 AM that day.
@@ -922,7 +926,48 @@ function calendarItems(c, d, stepGo) {
   return items.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind] || String(a.at || '').localeCompare(String(b.at || '')));
 }
 const monthKey = (y, m) => { const dt = new Date(y, m, 1); return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`; };
-const calHelp = 'On iPhone, tap Download, then open it from Safari’s downloads and tap Add All. On a computer, open the file to add it to your calendar app. Dates change? Tap it again: it updates what’s already there.';
+// One-tap links that open a single date, already filled in, in Google Calendar or Outlook (works on any phone or computer).
+const gcalDate = e => e.at ? [icsUtc(e.at), icsUtc(new Date(new Date(e.at).getTime() + (e.mins || 60) * 6e4))].join('/') : icsDay(e.date) + '/' + icsDay(addDays(String(e.date).slice(0, 10), 1));
+const googleLink = e => 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates: gcalDate(e), details: e.desc || '', location: e.location || '' });
+const outlookLink = e => 'https://outlook.live.com/calendar/0/action/compose?' + new URLSearchParams(Object.assign({ path: '/calendar/action/compose', rru: 'addevent', subject: e.title, body: e.desc || '', location: e.location || '' },
+  e.at ? { startdt: new Date(e.at).toISOString(), enddt: new Date(new Date(e.at).getTime() + (e.mins || 60) * 6e4).toISOString() } : { startdt: String(e.date).slice(0, 10), enddt: addDays(String(e.date).slice(0, 10), 1), allday: 'true' }));
+function deviceKind() {
+  const ua = navigator.userAgent || '', touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  if (/iPhone|iPad|iPod/.test(ua) || touchMac) return 'ios';
+  if (/Android/.test(ua)) return 'android';
+  if (/Macintosh/.test(ua)) return 'mac';
+  if (/Windows/.test(ua)) return 'windows';
+  return 'other';
+}
+// "Add everything to my calendar": a sheet that fits whatever phone or computer they're on.
+function openCalendarSheet(c, ev, names) {
+  if (!ev.length) return toast('Nothing coming up to add yet.');
+  const dev = deviceKind(), ios = dev === 'ios', homeApp = ios && (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+  const iosOther = ios && /CriOS|FxiOS|EdgiOS/.test(navigator.userAgent || '');
+  const file = fileSafe(`${names || 'My'} ${isWedding(c) ? 'wedding' : 'event'} calendar`) + '.ics';
+  const ics = buildICS(`${names || 'My'} · MAK(e) It Happen`, ev);
+  const opts = {
+    apple: { title: 'Apple Calendar', who: 'iPhone, iPad or Mac', btn: 'Add all to Apple Calendar',
+      how: dev === 'mac' ? 'The file opens in Calendar. Click OK to add everything.'
+        : homeApp ? 'Open makeithappenmoments.com/portal in Safari and tap this again. The home-screen app can’t open calendar files.'
+        : iosOther ? 'Open makeithappenmoments.com/portal in Safari and tap this again: only Safari hands calendar files straight to your Calendar.'
+        : 'Tap Download if Safari asks, then tap the file in Safari’s downloads (the ↓ by the address bar) and tap Add All.' },
+    google: { title: 'Google Calendar', who: 'Android, Chromebook or any computer', btn: 'Download the calendar file',
+      how: dev === 'android' ? 'Open the file from your notification or Downloads and choose Google Calendar (or Samsung Calendar). If your phone can’t open it, use the one-tap list below: each date opens in Google Calendar ready to save.'
+        : 'Easiest: use the one-tap list below, each date opens in Google Calendar ready to save. On a computer you can also import the file: Google Calendar → Settings → Import & export.' },
+    outlook: { title: 'Outlook', who: 'Windows, Outlook app or Outlook.com', btn: 'Download the calendar file',
+      how: 'Open the file: Outlook or the Windows Calendar app adds every date. On Outlook.com, use the one-tap list below.' },
+  };
+  const order = dev === 'android' ? ['google', 'apple', 'outlook'] : dev === 'windows' ? ['outlook', 'google', 'apple'] : ['apple', 'google', 'outlook'];
+  const when = e => e.at ? fmtDateTime(e.at) : fmtDate(e.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  const m = modal(`<header><div><div class="eyebrow">${ev.length} dates · with reminders</div><h2>Add everything to your calendar</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+    <p class="muted" style="margin:0">Pick the calendar you use. Dates change? Come back and tap it again: your calendar updates the ones you already added.</p>
+    ${order.map((k, i) => { const o = opts[k]; return `<div class="cal-opt${i ? '' : ' first'}"><div class="cal-opt-h"><b>${o.title}</b><span>${o.who}${i === 0 && dev !== 'other' ? ' · <em>best for this device</em>' : ''}</span></div>
+      <button class="btn ${i ? '' : 'primary'} block" data-ics>📅 ${o.btn}</button><p class="cal-how">${esc(o.how)}</p></div>`; }).join('')}
+    <div class="section-title" style="margin:6px 4px 0">Or add one date at a time</div>
+    <div class="list">${ev.map(e => `<div class="row"><span class="grow"><b>${esc(e.title)}</b><span class="sub">${esc(when(e))}</span></span><span class="cal-one"><a class="btn sm" href="${esc(googleLink(e))}" target="_blank" rel="noopener">Google</a><a class="btn sm" href="${esc(outlookLink(e))}" target="_blank" rel="noopener">Outlook</a></span></div>`).join('')}</div>`);
+  m.querySelectorAll('[data-ics]').forEach(b => b.addEventListener('click', () => { downloadICS(file, ics); toast(`${ev.length} dates ready for your calendar`); }));
+}
 // Client to-dos past their due date (payments have their own alerts).
 const overdueSteps = (ms, payments) => ms.filter(m => !m.done && m.owner === 'client' && m.due_date && !bookPending(m) && daysUntil(m.due_date) < 0 && !paymentForStep(m, payments));
 
@@ -1107,7 +1152,7 @@ function renderClient(root, c, d, reload, preview) {
       const dayList = byDay.get(calDay) || [], monthList = items.filter(i => i.date.slice(0, 7) === calMonth);
       return `${title('Calendar', 'Every to-do, payment, meeting and your big day, all in one place.')}
         <button class="btn primary block" data-cal style="margin-top:14px"><span aria-hidden="true" style="font-size:20px">📅</span> Add everything to my calendar</button>
-        <p class="hub-note">${esc(calHelp)}</p>
+        <p class="hub-note">Works with iPhone, Android, Mac and Windows: Apple Calendar, Google Calendar and Outlook. Every to-do, payment, meeting and your big day, with reminders.</p>
         <div class="cal-card">
           <div class="cal-head"><button class="cal-nav" data-calm="-1" aria-label="Previous month">‹</button><b>${esc(monthName)}</b><button class="cal-nav" data-calm="1" aria-label="Next month">›</button></div>
           <div class="cal-week" aria-hidden="true">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<span>${x}</span>`).join('')}</div>
@@ -1185,12 +1230,7 @@ function renderClient(root, c, d, reload, preview) {
     b.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('a,[data-paynow]')) show(b.dataset.go, b.dataset.seg, b.dataset.anchor); });
   });
   root.querySelectorAll('[data-seg-tab]').forEach(b => b.addEventListener('click', () => show('vendors', b.dataset.segTab)));
-  root.querySelectorAll('[data-cal]').forEach(b => b.addEventListener('click', () => {
-    const ev = clientCalendar(c, d);
-    if (!ev.length) return toast('Nothing coming up to add yet.');
-    downloadICS(fileSafe(`${names || 'My'} ${isWedding(c) ? 'wedding' : 'event'} calendar`) + '.ics', buildICS(`${names || 'My'} · MAK(e) It Happen`, ev));
-    toast(`${ev.length} dates ready for your calendar`);
-  }));
+  root.querySelectorAll('[data-cal]').forEach(b => b.addEventListener('click', () => openCalendarSheet(c, clientCalendar(c, d), names)));
   // After a save, refresh only these sections and stay where they were on the page.
   const softReload = async () => {
     const y = window.scrollY;
