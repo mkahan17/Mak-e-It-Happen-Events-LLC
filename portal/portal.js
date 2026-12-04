@@ -912,7 +912,7 @@ function calendarItems(c, d, stepGo) {
   const items = [], ev = c.event_date ? String(c.event_date).slice(0, 10) : '';
   (d.milestones || []).filter(m => m.due_date && !bookPending(m)).forEach(m => {
     const date = String(m.due_date).slice(0, 10), big = ev && date === ev && /day!/i.test(m.title || '');
-    items.push({ date, kind: big ? 'big' : m.owner === 'client' ? 'todo' : 'mak', title: m.title, sub: m.detail || '', done: !!m.done, late: stepState(m) === 'late', go: stepGo(m), pay: paymentForStep(m, d.payments) });
+    items.push({ date, kind: big ? 'big' : m.owner === 'client' ? 'todo' : 'mak', title: m.title, sub: m.detail || '', done: !!m.done, late: stepState(m) === 'late', go: (g => g[0] === 'cal' ? null : g)(stepGo(m)), pay: paymentForStep(m, d.payments) });
   });
   (d.payments || []).filter(p => p.due_date && Number(p.amount) > 0).forEach(p => {
     const date = String(p.due_date).slice(0, 10);
@@ -1068,8 +1068,9 @@ function renderClient(root, c, d, reload, preview) {
   const know = aboutStatus(c, d.about, d.people, d.files);
   // To-dos about getting to know you, family and vendors open the page where they get done.
   const stepGo = m => /get to know you/i.test(m.title) ? ['about'] : /special moments/i.test(m.title) ? ['about', '', 'moments']
-    : /family|wedding party|\bVIPs\b/i.test(m.title) ? ['vendors', isWedding(c) ? 'family' : 'vip'] : /vendors' contacts|vendor contracts/i.test(m.title) ? ['vendors', 'vendors'] : ['timeline'];
-  const goAttrs = g => `data-go="${g[0]}"${g[1] ? ` data-seg="${g[1]}"` : ''}${g[2] ? ` data-anchor="${g[2]}"` : ''}`;
+    : /family|wedding party|\bVIPs\b/i.test(m.title) ? ['vendors', isWedding(c) ? 'family' : 'vip'] : /vendors' contacts|vendor contracts/i.test(m.title) ? ['vendors', 'vendors']
+    : /run of show/i.test(m.title) ? ['timeline'] : ['cal', '', '', m.due_date && !bookPending(m) ? String(m.due_date).slice(0, 10) : ''];
+  const goAttrs = g => `data-go="${g[0]}"${g[1] ? ` data-seg="${g[1]}"` : ''}${g[2] ? ` data-anchor="${g[2]}"` : ''}${g[3] ? ` data-date="${g[3]}"` : ''}`;
   const days = c.event_date ? daysUntil(c.event_date) : null;
   const names = [firstName(c.name), firstName(c.partner)].filter(Boolean).join(' & ');
   const ms = [...d.milestones].sort(byDate('due_date'));
@@ -1116,17 +1117,8 @@ function renderClient(root, c, d, reload, preview) {
         <a class="row with-icon" href="mailto:${esc(CFG.EMAIL)}"><span class="ico blue">${ICONS.mail}</span><span class="grow"><b>Email Mak</b></span><span class="chev"></span></a>
         ${CFG.BOOK_CALL_URL ? `<a class="row with-icon" href="${esc(CFG.BOOK_CALL_URL)}" target="_blank" rel="noopener"><span class="ico">${ICONS.call}</span><span class="grow"><b>Book a call</b></span><span class="chev"></span></a>` : ''}
       </div>`,
+    // The Timeline tab is the run of show only: the day-of timeline, hour by hour. Planning steps live on Calendar.
     timeline: () => {
-      let last = '';
-      const groups = [];
-      ms.forEach((m, i) => {
-        const month = fmtDate(m.due_date, { month: 'long', year: 'numeric' });
-        if (month !== last) { groups.push({ month, rows: [] }); last = month; }
-        const st = stepState(m), isEvent = c.event_date && m.due_date === c.event_date && /day!/i.test(m.title);
-        const cls = st === 'done' ? 'done' : isEvent ? 'event' : st === 'late' ? 'late' : i === nowIdx ? 'now' : '';
-        groups[groups.length - 1].rows.push(`<div class="row"><span class="check ${cls}"></span><span class="grow"><b style="${st === 'done' ? 'color:var(--muted);font-weight:500' : ''}">${esc(m.title)}</b><span class="sub">${bookPending(m) ? esc(BOOK_WAIT) : `${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}${m.owner === 'client' && !m.done ? ' · <span class="pill">Your to-do</span>' : ''}${st === 'late' ? ' · <span class="pill red">Past due</span>' : ''}${m.detail ? '<br>' + esc(m.detail) : ''}`}</span>${stepPay(m)}${isReviewStep(m) && !m.done && days !== null && days <= 0 ? reviewBtn() : ''}</span></div>`);
-      });
-      // The run of show (day-of timeline, hour by hour) leads the Timeline tab; the planning steps follow.
       const wed = isWedding(c), dayWord = wed ? 'wedding day' : 'event day';
       const ros = [...d.reviews].filter(r => r.kind === 'run-of-show').sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];
       const rosRows = ros && Array.isArray((ros.body || {}).rows) ? ros.body.rows.filter(x => x.time || x.title) : [];
@@ -1135,14 +1127,10 @@ function renderClient(root, c, d, reload, preview) {
           ${rosRows.map(x => `<div class="row ros-row"><span class="ros-time">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span></div>`).join('') || `<div class="row"><span class="grow muted">Mak is filling in the times.</span></div>`}
         </div>
         <button class="btn ${ros.status === 'pending' ? 'primary' : ''} block" data-review="${esc(ros.id)}" style="margin-top:10px">${ros.status === 'pending' ? 'Review and approve your timeline' : ros.status === 'changes' ? 'See your requested changes' : 'Open your timeline and comments'}</button>`
-        : `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.timeline}</span><span class="grow"><b>Your ${dayWord} timeline goes here</b><span class="sub">This is your run of show: every moment of your ${dayWord}, hour by hour, from ${wed ? 'hair and makeup to your send-off' : 'setup to the last guest out'}. Mak builds it with you and shares it here for you to review and approve.</span></span></div></div>`;
-      return `${title('Timeline', `Your ${dayWord}, hour by hour, and every step to get there.`)}
+        : `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.timeline}</span><span class="grow"><b>Your ${dayWord} timeline goes here</b><span class="sub">This is your run of show: every moment of your ${dayWord}, hour by hour, from ${wed ? 'hair and makeup to your send-off' : 'setup to the last guest out'}. Once you’ve added your details on Home (Let Mak get to know you) and your Team tab, Mak builds it and shares it here for you to review and approve.</span></span></div></div>`;
+      return `${title('Timeline', `Your ${dayWord}, hour by hour.`)}
         <div class="section-title">Your ${dayWord} timeline</div>
-        ${rosHTML}
-        <div class="section-title" style="margin-top:30px">Planning steps · booking to your big day</div>
-        <p class="hub-note" style="margin:0 16px 4px">Want these on a calendar? They’re all on your 📅 Calendar tab too.</p>
-        ${groups.length ? groups.map(g => `<div class="section-title">${esc(g.month)}</div><div class="list">${g.rows.join('')}</div>`).join('') : '<div class="section-title">&nbsp;</div><div class="list"><div class="row"><span class="grow muted">Mak is building your timeline.</span></div></div>'}
-        ${d.vendors.length ? `<div class="section-title">Your vendor team</div><div class="list">${d.vendors.map(v => `<div class="row"><span class="grow"><b>${esc(v.name)}</b><span class="sub">${[v.category, v.arrival && 'arrives ' + v.arrival, v.contact, v.phone].filter(Boolean).map(esc).join(' · ')}</span></span></div>`).join('')}</div>` : ''}`;
+        ${rosHTML}`;
     },
     cal: () => {
       const items = calendarItems(c, d, stepGo), today = todayISO(), ev = c.event_date ? String(c.event_date).slice(0, 10) : '', wed = isWedding(c);
@@ -1240,8 +1228,9 @@ function renderClient(root, c, d, reload, preview) {
   };
   root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
   root.querySelectorAll('[data-go]').forEach(b => {
-    b.addEventListener('click', e => { if (e.target.closest('a,[data-paynow]')) return; show(b.dataset.go, b.dataset.seg, b.dataset.anchor); });
-    b.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('a,[data-paynow]')) show(b.dataset.go, b.dataset.seg, b.dataset.anchor); });
+    const go = () => { if (b.dataset.date) { calDay = b.dataset.date; calMonth = calDay.slice(0, 7); } show(b.dataset.go, b.dataset.seg, b.dataset.anchor); };
+    b.addEventListener('click', e => { if (e.target.closest('a,[data-paynow]')) return; go(); });
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('a,[data-paynow]')) go(); });
   });
   root.querySelectorAll('[data-seg-tab]').forEach(b => b.addEventListener('click', () => show('vendors', b.dataset.segTab)));
   root.querySelectorAll('[data-cal]').forEach(b => b.addEventListener('click', () => openCalendarSheet(c, clientCalendar(c, d), names)));
