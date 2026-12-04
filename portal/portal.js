@@ -81,7 +81,7 @@ const PLANS = {
   'Day-of coordination: events': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
-    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions each (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
+    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
     ['b+10', 'Add your VIPs', 'client', 'On your Team tab: the guest of honor and key people, with names, phone numbers and photos.'],
     ['b+14', "Add your vendors' contacts and contracts", 'client', 'On your Team tab, tap each vendor to add their point of contact (name, phone, email) and upload their signed contract.'],
     [-30, 'Send your vendor list and event details', 'client', 'Vendor names, contacts and arrival times, plus anything I should know.'],
@@ -94,7 +94,7 @@ const PLANS = {
   'Day-of coordination: weddings': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
-    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions each (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
+    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
     ['b+10', 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
     ['b+21', 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
     ['b+14', "Add your vendors' contacts and contracts", 'client', 'On your Team tab, tap each vendor to add their point of contact (name, phone, email) and upload their signed contract.'],
@@ -111,7 +111,7 @@ const PLANS = {
   'Month-of coordination': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
-    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions each (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
+    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
     ['b+10', 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
     ['b+21', 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
     [-42, 'Kickoff meeting', 'mak', 'I step in 4 to 6 weeks out.'],
@@ -127,7 +127,7 @@ const PLANS = {
   'Full planning & design': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
-    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions each (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
+    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
     ['b+10', 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
     ['b+21', 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
     ['b+7', 'Vision and budget meeting', 'mak', 'We dream big and set the budget.'],
@@ -145,7 +145,7 @@ const PLANS = {
   'Corporate & company events': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
-    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions each (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
+    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
     ['b+10', 'Add your VIPs', 'client', 'On your Team tab: the guest of honor and key people, with names, phone numbers and photos.'],
     [-30, 'Branding and guest experience plan for your review', 'mak', ''],
     [-21, 'Logistics call', 'mak', ''],
@@ -157,7 +157,7 @@ const PLANS = {
   'Pop-up & one-off production': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
-    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions each (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
+    ['b+3', 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
     ['b+10', 'Add your VIPs', 'client', 'On your Team tab: the guest of honor and key people, with names, phone numbers and photos.'],
     [-30, 'Concept approval', 'client', ''],
     [-21, 'Production plan for your review', 'mak', ''],
@@ -492,6 +492,8 @@ const isWedding = c => /wedding/i.test(((c && c.package) || '') + ' ' + ((c && c
 const coupleNames = c => [firstName(c.name) || 'You', firstName(c.partner)].filter(Boolean);
 const sideName = (c, s) => s === 'p2' ? (firstName(c.partner) || 'Partner') : s === 'both' ? 'Both sides' : (firstName(c.name) || 'You');
 const initials = c => coupleNames(c).map(n => n[0]).join(c.partner ? '&' : '').toUpperCase();
+// The 5 fun questions are just for the main client (the bride), not the partner.
+const knowNames = c => coupleNames(c).slice(0, 1);
 const KNOW_Q = c => [
   ['drink', 'Your go-to drink order', 'Exactly how you take it: iced vanilla latte with oat milk, Diet Coke, a Celsius…'],
   ['snack', 'Favorite snack, salty or sweet?', 'Chips and queso, sour gummy worms, popcorn…'],
@@ -574,12 +576,12 @@ function avatarHTML(src, text, cls = '', attrs = '') {
 }
 function aboutStatus(c, about, people, files) {
   const a = ans(about), ns = coupleNames(c), done = a.done || {};
-  const know = ns.map((n, i) => ({ n, k: i ? 'p2' : 'p1', count: knowCount(c, a, i ? 'p2' : 'p1') }));
+  const know = knowNames(c).map(n => ({ n, k: 'p1', count: knowCount(c, a, 'p1') }));
   const wedding = isWedding(c);
   const party = people.filter(p => p.grp === 'party'), fam = people.filter(p => ['parents', 'grandparents', 'vip'].includes(p.grp));
   const rows = [
     { key: 'photo', go: 'about', title: `Add your photo`, sub: about && about.photo ? 'Looking good!' : 'An engagement photo is perfect', done: !!(about && about.photo) },
-    { key: 'know', go: 'about', title: `Answer 5 fun questions${ns.length > 1 ? ' each' : ''}`, sub: know.map(x => `${x.n} ${x.count} of 5`).join(' · '), done: know.every(x => x.count >= 5) },
+    { key: 'know', go: 'about', title: 'Answer 5 fun questions', sub: know.map(x => `${x.count} of 5 answered`).join(' · '), done: know.every(x => x.count >= 5) },
     wedding ? { key: 'people', go: 'vendors', seg: 'family', title: 'Add your family & wedding party', sub: [fam.length && `${fam.length} family & VIPs`, ...['p1', 'p2'].map(s => { const l = party.filter(p => (p.side || 'p1') === s); return l.length ? l.length + ' ' + partyWord(c, s, l) : ''; })].filter(Boolean).join(' · ') || 'Parents, grandparents, bridesmaids and groomsmen', done: !!done.people }
       : { key: 'people', go: 'vendors', seg: 'vip', title: 'Add your VIPs', sub: fam.length ? `${fam.length} added` : 'The guest of honor and key people', done: !!done.people },
     { key: 'vision', go: 'about', anchor: 'vision', title: 'Your colors, vision & venue', sub: (() => { const pl = palette(a), n = inspoFiles(files).length, vn = inspoFiles(files, 'venue').length, pin = filled((a.vision || {}).pinterest), vc = filled((a.venue || {}).name); return [pl.length && pl.map(x => x.name).join(', '), n && `${n} inspiration photo${n === 1 ? '' : 's'}`, pin && 'Pinterest board ✓', vc && 'Venue contact ✓', vn && `${vn} venue photo${vn === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || 'Your colors, Pinterest board, inspiration photos and your venue contact'; })(), done: palette(a).length > 0 || filled((a.vision || {}).describe) },
@@ -629,7 +631,7 @@ const aboutErr = (e, admin) => /client_about|client_people|schema cache|relation
 function qInput(path, [k, label, ph], val, area) {
   return `<label class="f">${esc(label)}${area ? `<textarea data-ans="${path}.${k}" rows="2" placeholder="${esc(ph)}">${esc(val || '')}</textarea>` : `<input type="text" data-ans="${path}.${k}" value="${esc(val || '')}" placeholder="${esc(ph)}">`}</label>`;
 }
-// The "About you" page: photo, 5 fun questions each, story, special moments, day-of point person, private note.
+// The "About you" page: photo, 5 fun questions (main client only), story, special moments, day-of point person, private note.
 function visionHTML(c, a, files, admin) {
   const v = a.vision || {}, pl = palette(a), on = new Set(pl.map(x => x.hex.toLowerCase()));
   const extra = pl.filter(x => !COLOR_PRESETS.some(p => p[1].toLowerCase() === x.hex.toLowerCase()));
@@ -676,7 +678,7 @@ function aboutPageHTML(c, about, admin, files) {
       <span class="dim" style="font-size:15px">${about && about.photo ? 'Tap the photo to change it.' : 'An engagement photo is perfect. It shows on your portal and helps me spot you on the day.'}</span>
       ${about && about.photo ? `<button class="btn sm ghost" data-aphoto-del>Remove photo</button>` : ''}
     </div>
-    ${ns.map((n, i) => card(n, i ? 'p2' : 'p1')).join('')}
+    ${knowNames(c).map(n => card(n, 'p1')).join('')}
     ${visionHTML(c, a, files, admin)}
     ${wedding && ns.length > 1 ? `<div class="section-title">Your story <span class="dim" style="text-transform:none">(optional)</span></div>
       <div class="qcard">${STORY_Q.map(q => qInput('story', q, (a.story || {})[q[0]], true)).join('')}
@@ -786,7 +788,7 @@ function wireAbout(root, c, state, { admin, preview, onSaved }) {
     });
     return a;
   };
-  const knowDone = (a, hasPhoto) => hasPhoto && coupleNames(c).every((n, i) => knowCount(c, a, i ? 'p2' : 'p1') >= 5);
+  const knowDone = (a, hasPhoto) => hasPhoto && knowCount(c, a, 'p1') >= 5;
   async function save(patch, quiet) {
     if (preview) { toast('Preview only: your client fills this in from their own login.'); return false; }
     const row = Object.assign({ client_id: c.id, answers: ans(state.about), updated_at: new Date().toISOString(), updated_by: by }, state.about ? { photo: state.about.photo, photo_thumb: state.about.photo_thumb } : {}, patch);
