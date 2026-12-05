@@ -50,6 +50,9 @@ function modal(html) {
 }
 function closeModal() { const m = $('#modal'); if (m) m.remove(); document.body.style.overflow = ''; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+// "Needs your attention": a hand-drawn arrow pointing down into the card, and little emphasis lines at two corners.
+const ATTN_ARROW = '<svg class="attn-arrow" viewBox="0 0 64 44" aria-hidden="true"><path class="a1" d="M4 8C22 1 44 4 52 30"/><path class="a2" d="M43 25.5l9.3 7.5 4.2-11.2"/></svg>';
+const ATTN_BURST = '<svg class="attn-burst tr" viewBox="0 0 28 28" aria-hidden="true"><path d="M13 9V2M18.5 11.5l5-5M20 17h7"/></svg><svg class="attn-burst bl" viewBox="0 0 28 28" aria-hidden="true"><path d="M15 19v7M9.5 16.5l-5 5M8 11H1"/></svg>';
 const calCTA = () => `<button class="cal-cta" data-cal><span class="cc-ico">${ICONS.cal}</span><span class="cc-txt"><b>Add everything to my calendar</b><span>To-dos, payments, meetings and your big day, with reminders</span></span><span class="cc-go" aria-hidden="true">›</span></button>`;
 const footHTML = () => `<footer class="pfoot"><span class="pf-orn" aria-hidden="true">✦</span><p class="pf-tag">Be a guest at<br>your <em>own event.</em></p>${brandHTML('MOMENTS, LLC')}<p class="pf-meta">Dallas–Fort Worth<br><a href="mailto:${esc(CFG.EMAIL)}">${esc(CFG.EMAIL)}</a><br><a href="sms:${esc(String(CFG.PHONE || '').replace(/\D/g, ''))}">${esc(CFG.PHONE)}</a></p></footer>`;
 const brandHTML = sub => `<a class="brand" href="${esc(CFG.SITE_URL || '../')}"><span class="m">M</span><span><b>MAK<span>(e)</span> It Happen</b><small>${esc(sub)}</small></span></a>`;
@@ -1322,6 +1325,47 @@ const overdueSteps = (ms, payments) => ms.filter(m => !m.done && m.owner === 'cl
 /* =====================================================================
    CLIENT VIEW
    ===================================================================== */
+// A little celebration each time a client opens their portal: confetti pops up from both bottom corners and
+// petals drift down, in the brand's black, white and turquoise. About 3 seconds, never blocks a tap, and it's
+// skipped for anyone whose phone or computer asks for reduced motion.
+function celebrate() {
+  try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+  const cv = document.createElement('canvas'); cv.className = 'celebrate'; cv.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(cv);
+  const cx = cv.getContext('2d'); if (!cx) { cv.remove(); return; }
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let W = 0, H = 0;
+  const size = () => { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  size(); addEventListener('resize', size);
+  const COLORS = ['#4FC9C0', '#2A9D93', '#111111', '#FFFFFF', '#9FE3DD', '#111111'];
+  const pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a);
+  const n = Math.round(Math.min(150, Math.max(70, W / 6))), parts = [];
+  for (let i = 0; i < n; i++) {
+    const left = i % 2 === 0, petal = i % 3 === 0;
+    if (petal) parts.push({ kind: 'petal', x: rnd(0, W), y: rnd(-H * 0.6, -20), vx: rnd(-0.3, 0.3), vy: rnd(1.2, 2.4), r: rnd(6, 11), rot: rnd(0, 6.28), vr: rnd(-0.05, 0.05), sway: rnd(0.6, 1.6), ph: rnd(0, 6.28), c: pick(['#FFFFFF', '#4FC9C0', '#9FE3DD', '#FFFFFF']) });
+    else parts.push({ kind: Math.random() < 0.35 ? 'dot' : 'bit', x: left ? rnd(-10, 20) : rnd(W - 20, W + 10), y: H + rnd(0, 30), vx: (left ? 1 : -1) * rnd(2, 6.5) * Math.max(0.6, W / 900), vy: -rnd(9, 15) * Math.max(0.75, H / 800), r: rnd(3, 6), rot: rnd(0, 6.28), vr: rnd(-0.3, 0.3), c: pick(COLORS), delay: rnd(0, 18) });
+  }
+  const start = performance.now(), LIFE = 3200;
+  const draw = now => {
+    const t = now - start, fade = t > LIFE - 800 ? Math.max(0, (LIFE - t) / 800) : 1;
+    cx.clearRect(0, 0, W, H);
+    parts.forEach(p => {
+      if (p.delay && p.delay-- > 0) return;
+      if (p.kind === 'petal') { p.ph += 0.03; p.x += p.vx + Math.sin(p.ph) * p.sway; p.y += p.vy; }
+      else { p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; }
+      p.rot += p.vr;
+      cx.save(); cx.globalAlpha = fade; cx.translate(p.x, p.y); cx.rotate(p.rot); cx.fillStyle = p.c;
+      if (p.c === '#FFFFFF') { cx.shadowColor = 'rgba(0,0,0,.18)'; cx.shadowBlur = 3; }
+      if (p.kind === 'petal') { cx.beginPath(); cx.moveTo(0, -p.r); cx.quadraticCurveTo(p.r * 0.9, -p.r * 0.2, 0, p.r); cx.quadraticCurveTo(-p.r * 0.9, -p.r * 0.2, 0, -p.r); cx.fill(); }
+      else if (p.kind === 'dot') { cx.beginPath(); cx.arc(0, 0, p.r * 0.6, 0, 6.28); cx.fill(); }
+      else cx.fillRect(-p.r, -p.r * 0.45, p.r * 2, p.r * 0.9);
+      cx.restore();
+    });
+    if (t < LIFE) requestAnimationFrame(draw); else { removeEventListener('resize', size); cv.remove(); }
+  };
+  requestAnimationFrame(draw);
+}
+let celebrated = false;
 async function startClient() {
   const root = $('#app');
   const head = $('#top');
@@ -1357,6 +1401,7 @@ async function startClient() {
       // Getting to know you + family: if the tables aren't set up yet, the rest of the portal still opens.
       const [people, about] = await Promise.all([DB.list('client_people', client.id).catch(() => []), DB.getAbout(client.id).catch(() => null)]);
       renderClient(root, client, { milestones, reviews, comments, payments, meetings, vendors, files, hub, links, people, about }, go, preview);
+      if (!celebrated) { celebrated = true; setTimeout(celebrate, 250); }
     } catch (e) { root.innerHTML = `<div class="wrap"><p class="empty" style="padding:40px 0">Could not open your portal: ${esc(errMsg(e))}</p></div>`; }
   }
   go();
@@ -1364,6 +1409,7 @@ async function startClient() {
 
 // The client view is a simple app: five tabs along the bottom, one thing per screen.
 const ICONS = {
+  reh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="15" r="5.5"/><circle cx="15" cy="15" r="5.5"/><path d="M12 2.5l2 2.2-2 2.3-2-2.3z"/></svg>',
   contacts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17.5a5 5 0 0 1 9 0"/><path d="M2 8h2M2 12h2M2 16h2"/></svg>',
   pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>',
@@ -1382,6 +1428,8 @@ const ICONS = {
 };
 ICONS.vendors = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.3c2.6-.4 4.6 1.2 5 4.2"/></svg>';
 const CLIENT_TABS = [['home', 'Home'], ['timeline', 'Timeline'], ['vendors', 'Team'], ['plan', 'Resources'], ['review', 'Review'], ['pay', 'Payments'], ['files', 'Files'], ['cal', 'Calendar']];
+// Weddings also get a Rehearsal tab, right after Timeline.
+const clientTabsFor = c => isWedding(c) ? [...CLIENT_TABS.slice(0, 2), ['reh', 'Rehearsal'], ...CLIENT_TABS.slice(2)] : CLIENT_TABS;
 // Calendar tab: a line calendar icon, gray like the rest and teal when selected.
 ICONS.cal = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path stroke-width="2.6" d="M7.5 13.5h.01M12 13.5h.01M16.5 13.5h.01M7.5 17.2h.01M12 17.2h.01"/></svg>';
 // Timeline is the run of show (the day, hour by hour), so it gets a clock and doesn't look like Calendar.
@@ -1415,11 +1463,13 @@ let teamSeg = 'vendors';
 if (['family', 'party', 'vip'].includes(clientTab)) { teamSeg = clientTab; clientTab = 'vendors'; }
 
 function renderClient(root, c, d, reload, preview) {
-  if (!CLIENT_TABS.some(t => t[0] === clientTab) && clientTab !== 'about') clientTab = 'home';
+  const tabs = clientTabsFor(c);
+  if (!tabs.some(t => t[0] === clientTab) && clientTab !== 'about') clientTab = 'home';
   d.people = d.people || [];
   const know = aboutStatus(c, d.about, d.people, d.files);
   // To-dos about getting to know you, family and vendors open the page where they get done.
   const stepGo = m => /get to know you/i.test(m.title) ? ['about'] : /special moments/i.test(m.title) ? ['about', '', 'moments']
+    : isWedding(c) && /rehearsal(?! dinner)/i.test(m.title) ? ['reh']
     : /family|wedding party|\bVIPs\b/i.test(m.title) ? ['vendors', isWedding(c) ? 'family' : 'vip'] : /vendors' contacts|vendor contracts/i.test(m.title) ? ['vendors', 'vendors']
     : /run of show/i.test(m.title) ? ['timeline'] : ['cal', '', '', m.due_date && !bookPending(m) ? String(m.due_date).slice(0, 10) : ''];
   const goAttrs = g => `data-go="${g[0]}"${g[1] ? ` data-seg="${g[1]}"` : ''}${g[2] ? ` data-anchor="${g[2]}"` : ''}${g[3] ? ` data-date="${g[3]}"` : ''}`;
@@ -1434,6 +1484,7 @@ function renderClient(root, c, d, reload, preview) {
   const vDone = d.vendors.filter(v => vendorHasContact(v) && vendorHasContract(v, vendorFiles(v, d.files).length)).length;
   const vendorTodo = d.vendors.length && vDone < d.vendors.length ? { done: vDone, total: d.vendors.length } : null;
   const late = overdueSteps(ms, d.payments).filter(m => !(vendorTodo && /vendors' contacts/i.test(m.title)));
+  const attnN = () => late.length + vDue.length + payAlerts.length + (pending.length ? 1 : 0) + (vendorTodo ? 1 : 0);
   const vDue = vendorDues(d.vendors).map(x => Object.assign(x, { dd: daysUntil(x.due) })).filter(x => x.dd >= 0 && x.dd <= 14);
   const stepPay = m => { const p = paymentForStep(m, d.payments); return p ? `<span style="display:block;margin-top:8px">${payNowBtn(p)}</span>` : ''; };
   const total = d.payments.reduce((s, p) => s + (Number(p.amount) || 0), 0), paid = d.payments.filter(p => p.paid_on).reduce((s, p) => s + (Number(p.amount) || 0), 0);
@@ -1452,18 +1503,18 @@ function renderClient(root, c, d, reload, preview) {
         <div class="tk-main"><span class="tk-label">${isWedding(c) ? 'Your wedding day' : 'Your big day'}</span><b class="tk-date">${esc(fmtDate(c.event_date, { weekday: 'long' }))},<br>${esc(fmtDate(c.event_date, { month: 'long', day: 'numeric', year: 'numeric' }))}</b>${c.venue ? `<span class="tk-venue">${esc(c.venue)}</span>` : ''}${c.guests ? `<span class="tk-venue">${esc(c.guests)} guests</span>` : ''}</div>
         <div class="tk-stub"><b>${days > 0 ? days : days === 0 ? '🎉' : '✓'}</b><span>${days > 1 ? 'days to go' : days === 1 ? 'day to go' : days === 0 ? 'Today is the day!' : 'Thank you for celebrating with me!'}</span></div>
       </div>` : ''}
-      ${payAlerts.length || pending.length || vendorTodo || late.length || vDue.length ? `<div class="section-title">Needs your attention</div><div class="list">
+      ${attnN() ? `<section class="attn" aria-labelledby="attnH"><div class="attn-head"><h2 id="attnH"><span class="attn-hl">Needs your attention</span></h2><span class="attn-n" aria-label="${attnN()} item${attnN() === 1 ? '' : 's'}">${attnN()}</span>${ATTN_ARROW}</div><div class="list attn-list">
         ${late.map(m => `<button class="row with-icon" ${goAttrs(stepGo(m))}><span class="ico red">${ICONS.timeline}</span><span class="grow"><b>${esc(m.title)}</b><span class="sub"><span class="pill red">Past due</span> Was due ${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}</span></span><span class="chev"></span></button>`).join('')}
         ${vDue.map(x => `<button class="row with-icon" data-go="vendors" data-seg="vendors"><span class="ico amber">${ICONS.pay}</span><span class="grow"><b>Pay ${esc(x.v.name || 'your vendor')}’s balance${x.bal ? ' · ' + esc(x.bal) : ''}</b><span class="sub">${payDueText(x.dd)} · paid straight to them</span></span><span class="chev"></span></button>`).join('')}
         ${payAlerts.map(({ p, d: dd }) => `<div class="row with-icon" data-go="pay" role="link" tabindex="0" style="cursor:pointer"><span class="ico ${dd !== null && dd < 0 ? 'red' : 'amber'}">${ICONS.pay}</span><span class="grow"><b>${esc(p.label)} · ${money(p.amount)}</b><span class="sub">${payDueText(dd)}</span></span>${payNowBtn(p)}</div>`).join('')}
         ${pending.length ? `<button class="row with-icon" data-go="review"><span class="ico">${ICONS.review}</span><span class="grow"><b>${pending.length} thing${pending.length === 1 ? '' : 's'} to review</b><span class="sub">Tap to look and approve</span></span><span class="chev"></span></button>` : ''}
         ${vendorTodo ? `<button class="row with-icon" data-go="vendors" data-seg="vendors"><span class="ico amber">${ICONS.vendors}</span><span class="grow"><b>Add your vendors' contacts and contracts</b><span class="sub">${vendorTodo.done} of ${vendorTodo.total} vendors done · tap a vendor to add their contact and upload their contract</span></span><span class="chev"></span></button>` : ''}
-      </div>` : ''}
+      ${ATTN_BURST}</div></section>` : ''}
       ${know.left ? `<div class="section-title">Let Mak get to know you · ${know.rows.length - know.left} of ${know.rows.length} done</div>
         <div class="list">${know.rows.map(r => `<button class="row with-icon" ${goAttrs([r.go, r.seg, r.anchor])}><span class="check ${r.done ? 'done' : ''}"></span><span class="grow"><b style="${r.done ? 'color:var(--muted);font-weight:500' : ''}">${esc(r.title)}</b><span class="sub">${esc(r.sub)}</span></span><span class="chev"></span></button>`).join('')}</div>
         <p class="hub-note">Your coffee order, favorite flowers, your people: the little things, so I can take care of you on the big day.</p>` : ''}
       <div class="section-title">${weekOf ? (isWedding(c) ? 'Your wedding week' : 'Your event week') : 'Coming up next'}</div>
-      ${upcoming.length ? `<div class="list">${upcoming.map(m => `<div class="row" ${goAttrs(stepGo(m))} role="link" tabindex="0" style="cursor:pointer">${bookPending(m) ? '' : chip(m.due_date)}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${m.owner === 'client' ? '<span class="pill">Your to-do</span> ' : ''}${esc(bookPending(m) ? BOOK_WAIT : m.detail || (m.owner === 'client' ? 'Something I need from you.' : "Mak's handling this."))}</span>${stepPay(m)}${isReviewStep(m) && days !== null && days <= 0 ? reviewBtn() : ''}</span><span class="chev"></span></div>`).join('')}</div>` : '<div class="list"><div class="row"><span class="grow muted">Everything is checked off. Enjoy!</span></div></div>'}
+      ${upcoming.length ? `<div class="list">${upcoming.map(m => `<div class="row${m.owner === 'client' && !bookPending(m) ? ' is-todo' : ''}" ${goAttrs(stepGo(m))} role="link" tabindex="0" style="cursor:pointer">${bookPending(m) ? '' : chip(m.due_date)}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${m.owner === 'client' ? '<span class="pill todo">Your to-do</span> ' : ''}${esc(bookPending(m) ? BOOK_WAIT : m.detail || (m.owner === 'client' ? 'Something I need from you.' : "Mak's handling this."))}</span>${stepPay(m)}${isReviewStep(m) && days !== null && days <= 0 ? reviewBtn() : ''}</span><span class="chev"></span></div>`).join('')}</div>` : '<div class="list"><div class="row"><span class="grow muted">Everything is checked off. Enjoy!</span></div></div>'}
       ${calCTA()}
       ${meetings.length ? `<div class="section-title">Meetings</div><div class="list">${meetings.map(m => `<div class="row">${m.starts_at ? chip(String(m.starts_at).slice(0, 10)) : ''}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${esc(fmtDateTime(m.starts_at))}${m.location ? ' · ' + esc(m.location) : ''}${m.notes ? '<br>' + esc(m.notes) : ''}</span></span></div>`).join('')}</div>` : ''}
       <div class="mak-note"><p class="eyebrow">A note from Mak</p>
@@ -1490,6 +1541,26 @@ function renderClient(root, c, d, reload, preview) {
       return `${title('Your <em>timeline</em>', `Your ${dayWord}, hour by hour.`, 'The big day')}
         <div class="section-title">Your ${dayWord} timeline</div>
         ${rosHTML}`;
+    },
+    reh: () => {
+      const plan = [...d.reviews].filter(r => r.kind === 'rehearsal').sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];
+      const b = (plan && plan.body) || {};
+      // When and where: a meeting called "Rehearsal", else the rehearsal step on their timeline, plus the start time from the plan.
+      const mt = d.meetings.filter(m => /rehears/i.test(m.title || '') && !/dinner/i.test(m.title || '')).sort(byDate('starts_at'))[0];
+      const st = ms.find(m => /^rehearsal\b/i.test(m.title || '') && m.due_date);
+      const when = mt && mt.starts_at ? fmtDateTime(mt.starts_at) : [st ? fmtDate(st.due_date, { weekday: 'long', month: 'long', day: 'numeric' }) : '', b.start ? 'starts at ' + b.start : ''].filter(Boolean).join(' · ');
+      const party = d.people.filter(p => ['party', 'little', 'ceremony'].includes(p.grp));
+      const whenHTML = when || (mt && mt.location) ? `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.cal}</span><span class="grow"><b>${esc(when || 'Rehearsal')}</b><span class="sub">${esc((mt && mt.location) || c.venue || '')}${mt && mt.notes ? '<br>' + esc(mt.notes) : ''}</span></span></div></div>` : '';
+      const body = plan ? `${whenHTML}
+          <div class="section-title">${esc(plan.title || 'Your rehearsal plan')} ${statusPill(plan.status)}${plan.version > 1 ? ` <span class="pill dim">Version ${esc(plan.version)}</span>` : ''}</div>
+          ${b.text ? `<div class="tip-card"><p class="eyebrow" style="margin:0">A note from Mak</p>${String(b.text).split(/\n{2,}/).map(p => `<p style="margin:0">${esc(p)}</p>`).join('')}</div>` : ''}
+          <div class="reh-plan">${sectionsHTML(rehearsalSections(plan, d.people), x => `<div class="row" style="align-items:flex-start">${x.html}</div>`) || '<div class="list"><div class="row"><span class="grow muted">Mak is filling in the plan.</span></div></div>'}</div>
+          <button class="btn ${plan.status === 'pending' ? 'primary' : ''} block" data-review="${esc(plan.id)}" style="margin-top:14px">${plan.status === 'pending' ? 'Review and approve your rehearsal' : plan.status === 'changes' ? 'See your requested changes' : 'Open your rehearsal plan and comments'}</button>`
+        : `${whenHTML}<div class="section-title">Your rehearsal plan</div>
+          <div class="list"><div class="row with-icon"><span class="ico">${ICONS.reh}</span><span class="grow"><b>Your rehearsal plan goes here</b><span class="sub">Who walks with who (with their photos), the order everyone walks in and out, and how the rehearsal runs, minute by minute. Once your wedding party is on your Team tab, Mak pairs everyone up and shares the plan here for you to approve. Want certain people to walk together? Note it on their card and Mak will keep them paired.</span></span></div></div>
+          <button class="btn block" data-go="vendors" data-seg="party" style="margin-top:14px">${party.length ? `Your wedding party · ${party.length} ${party.length === 1 ? 'person' : 'people'}` : 'Add your wedding party'}</button>`;
+      return `${title('Your <em>rehearsal</em>', 'Who walks with who, the order in and out, and how the night before goes.', 'The night before')}
+        ${body}`;
     },
     cal: () => {
       const items = calendarItems(c, d, stepGo), today = todayISO(), ev = c.event_date ? String(c.event_date).slice(0, 10) : '', wed = isWedding(c);
@@ -1575,7 +1646,7 @@ function renderClient(root, c, d, reload, preview) {
   };
 
   root.innerHTML = `<div class="wrap app">${banner}${screens[clientTab]()}${footHTML()}</div>
-    <nav class="tabbar" aria-label="Portal sections"><div class="in" role="tablist">${CLIENT_TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${clientTab === k}">${ICONS[k]}<span>${l}</span>${k === 'review' && pending.length ? `<span class="badge">${pending.length}</span>` : ''}</button>`).join('')}</div></nav>`;
+    <nav class="tabbar" aria-label="Portal sections"><div class="in n${tabs.length}" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${clientTab === k}">${ICONS[k]}<span>${l}</span>${k === 'review' && pending.length ? `<span class="badge">${pending.length}</span>` : ''}</button>`).join('')}</div></nav>`;
 
   const show = (k, seg, anchor) => {
     if (d.flush) d.flush();

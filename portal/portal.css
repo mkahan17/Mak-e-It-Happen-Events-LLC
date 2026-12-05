@@ -622,3 +622,48 @@ a.soc { display: inline-block; padding: 6px 12px; border: 1px solid var(--frame,
 .ros-edit .r.nt { grid-template-columns: 30px minmax(0, 1.4fr) minmax(0, 1fr) auto; }
 .ros-edit .r .pair-n { align-self: center; }
 @media (max-width: 640px) { .ros-edit .r.nt { grid-template-columns: 26px minmax(0, 1fr) auto; } .ros-edit .r.nt [data-sf="notes"] { grid-column: 2 / 4; grid-row: 2; } }
+
+/* Celebration when a client opens their portal */
+.celebrate { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9999; }
+
+/* ---------- Needs your attention: highlighter heading, arrow, glowing card with a fine outer line ---------- */
+.attn { margin: 30px 0 6px; }
+.attn-head { display: flex; align-items: center; gap: 10px; margin: 0 4px 16px; position: relative; }
+.attn-head h2 { margin: 0; font-family: var(--font); font-size: 13px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: #0E3B37; line-height: 1.2; }
+.attn-hl { padding: 4px 8px 3px; margin: 0 -2px; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  background-image: linear-gradient(100deg, rgba(63, 191, 181, 0) 0%, rgba(63, 191, 181, 0.62) 3%, rgba(63, 191, 181, 0.42) 50%, rgba(63, 191, 181, 0.6) 96%, rgba(63, 191, 181, 0) 100%);
+  background-repeat: no-repeat; background-size: 100% 78%; background-position: 0 70%; border-radius: 3px 8px 4px 9px;
+  animation: attnSwipe 0.7s 0.15s cubic-bezier(.3, .7, .3, 1) both; }
+@keyframes attnSwipe { from { background-size: 0% 78%; } }
+.attn-n { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #111; color: #fff; font-size: 12px; font-weight: 600; display: inline-grid; place-items: center; letter-spacing: 0; }
+.attn-arrow { width: 54px; height: 38px; flex: none; margin: 6px 0 -26px 2px; overflow: visible; }
+.attn-arrow path { fill: none; stroke: var(--tint); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.attn-arrow .a1 { stroke-dasharray: 70; animation: attnDraw 0.7s 0.55s ease-out both; }
+.attn-arrow .a2 { stroke-dasharray: 26; animation: attnDraw 0.3s 1.15s ease-out both; }
+@keyframes attnDraw { from { stroke-dashoffset: 70; } }
+.attn-arrow .a2 { animation-name: attnDraw2; } @keyframes attnDraw2 { from { stroke-dashoffset: 26; } }
+.list.attn-list { position: relative; overflow: visible; border: 1.5px solid var(--brand);
+  box-shadow: 0 0 0 4px rgba(63, 191, 181, 0.10), 0 0 22px rgba(63, 191, 181, 0.34); animation: attnGlow 3.4s ease-in-out infinite; }
+.list.attn-list::after { content: ""; position: absolute; inset: -9px; border: 1px solid rgba(63, 191, 181, 0.55); border-radius: calc(var(--radius) + 9px); pointer-events: none; }
+.list.attn-list > .row:first-child { border-top-left-radius: var(--radius); border-top-right-radius: var(--radius); }
+.list.attn-list > .row:last-of-type { border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+@keyframes attnGlow { 50% { box-shadow: 0 0 0 4px rgba(63, 191, 181, 0.16), 0 0 34px rgba(63, 191, 181, 0.5); } }
+.attn-burst { position: absolute; width: 26px; height: 26px; pointer-events: none; }
+.attn-burst path { fill: none; stroke: var(--tint); stroke-width: 1.6; stroke-linecap: round; }
+.attn-burst.tr { top: -30px; right: -28px; }
+.attn-burst.bl { bottom: -30px; left: -28px; }
+.client .list.attn-list::after { border-radius: 0; }
+.client .list.attn-list > .row { border-radius: 0; }
+@media (max-width: 820px) { .attn-burst.tr { right: -14px; top: -32px; } .attn-burst.bl { left: -14px; bottom: -32px; } }
+/* Client to-dos in "Coming up next": a highlighter pill and a brand edge, nothing louder */
+.pill.todo, .client .pill.todo { background: var(--brand); color: #0E3B37; font-weight: 600; box-shadow: 0 0 10px rgba(63, 191, 181, 0.55); }
+.list > .row.is-todo { box-shadow: inset 3px 0 0 var(--brand); }
+@media (prefers-reduced-motion: reduce) { .attn-hl, .attn-arrow path, .list.attn-list { animation: none !important; } }
+
+/* Weddings have 9 tabs (Rehearsal added): a touch smaller so all nine fit on every phone */
+.tabbar .in.n9 { grid-template-columns: repeat(9, minmax(0, 1fr)); width: min(720px, 100%); }
+@media (max-width: 430px) { .tabbar .in.n9 button { font-size: 9.5px; letter-spacing: -0.045em; } .tabbar .in.n9 button svg { width: 22px; height: 22px; } }
+@media (max-width: 380px) { .tabbar .in.n9 button { font-size: 9px; letter-spacing: -0.05em; } .tabbar .in.n9 button svg { width: 21px; height: 21px; } }
+/* Rehearsal tab: the plan's parts sit a little apart */
+.reh-plan .rn-head { margin-top: 22px; }
+.reh-plan .rn-head:first-child { margin-top: 14px; }
