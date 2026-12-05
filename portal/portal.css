@@ -596,3 +596,29 @@ a.soc { display: inline-block; padding: 6px 12px; border: 1px solid var(--frame,
 .rp-row > [hidden] { display: none; }
 .fill-soc { padding-top: 10px; border-top: 1px solid var(--frame, #E3E3E8); }
 .fill-soc b { color: var(--ink); font-weight: 600; }
+
+/* ---------- Rehearsal plan: pairs with faces (Dec 2026) ---------- */
+.rn-head { display: flex; flex-direction: column; gap: 2px; margin: 18px 0 8px; }
+.rn-head:first-child { margin-top: 4px; }
+.rn-head b { font-size: 11px; letter-spacing: 2.4px; text-transform: uppercase; font-weight: 600; color: var(--ink); }
+.rn-head span { font-size: 13px; color: var(--muted); }
+.pair { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; min-width: 0; }
+.pair-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--ink, #111); color: #fff; }
+.pair .pp { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.pair .pp .avatar { width: 64px; height: 64px; font-size: 22px; cursor: default; }
+.pair .pp b { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.pair .pp .sub { font-size: 12.5px; color: var(--muted); line-height: 1.3; }
+.pair .pp.solo b { color: var(--muted); font-weight: 500; }
+.pair .amp { flex: none; font-family: var(--display); font-size: 22px; color: var(--tint); }
+.rn-sec .pair + .rn-add { margin-left: auto; }
+.rh-h { margin: 18px 0 4px; font-size: 17px; }
+.rh-h .dim { font-size: 13px; font-weight: 400; }
+.rh-pairs { display: flex; flex-direction: column; gap: 8px; }
+.rh-pair { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px; border: 1px solid var(--frame, #E3E3E8); background: #fff; }
+.rh-p { display: flex; align-items: center; gap: 6px; flex: 1 1 240px; min-width: 0; }
+.rh-p select { flex: 1; min-width: 0; }
+.rh-pair .amp { font-family: var(--display); font-size: 20px; color: var(--tint); }
+.rh-btns { display: flex; gap: 4px; margin-left: auto; }
+.ros-edit .r.nt { grid-template-columns: 30px minmax(0, 1.4fr) minmax(0, 1fr) auto; }
+.ros-edit .r .pair-n { align-self: center; }
+@media (max-width: 640px) { .ros-edit .r.nt { grid-template-columns: 26px minmax(0, 1fr) auto; } .ros-edit .r.nt [data-sf="notes"] { grid-column: 2 / 4; grid-row: 2; } }

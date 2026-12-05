@@ -464,9 +464,112 @@ function openPayNow(p, c) {
     <p class="hub-note">Once your payment comes in, Mak marks it paid here.</p>`);
   m.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copy, b.dataset.ok)));
 }
-function reviewBodyHTML(r) {
+const reviewKindLabel = r => r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'rehearsal' ? 'Rehearsal plan' : r.kind === 'design' ? 'Design' : 'Document';
+const HONOR_ROLES = ['Maid of honor', 'Matron of honor', 'Best man'], JUNIOR_ROLES = ['Junior bridesmaid', 'Junior groomsman'];
+// Pairs the wedding party for the walk: their own requests first ("walking with", "dating or married to"),
+// then the honor attendants together (they walk last), then everyone else by height when it's known,
+// otherwise in the order they were added. Junior attendants pair with each other and walk first.
+function autoPairs(c, people) {
+  const party = (people || []).filter(p => p.grp === 'party');
+  const sideOf = p => p.side === 'p2' ? 'p2' : 'p1';
+  const L = party.filter(p => sideOf(p) === 'p1'), R = party.filter(p => sideOf(p) === 'p2');
+  const used = new Set(), nm = v => String(v || '').toLowerCase().replace(/[^a-z\s'-]/g, ' ').replace(/\s+/g, ' ').trim();
+  const find = (text, pool) => {
+    const t = nm(text); if (!t) return null;
+    const free = pool.filter(x => !used.has(x.id));
+    return free.find(x => nm(x.name) === t) || free.find(x => t.includes(nm(x.name)) && nm(x.name).length > 2)
+      || free.find(x => { const f = nm(x.name).split(' ')[0]; return f.length > 1 && t.split(' ').includes(f); }) || null;
+  };
+  const take = (a, b, why) => { if (a) used.add(a.id); if (b) used.add(b.id); return { a: a ? a.id : '', b: b ? b.id : '', why }; };
+  const requested = [];
+  party.forEach(p => {
+    if (used.has(p.id)) return;
+    const d = p.details || {}, q = find(d.walks, sideOf(p) === 'p1' ? R : L) || find(d.together, sideOf(p) === 'p1' ? R : L);
+    if (q) requested.push(sideOf(p) === 'p1' ? take(p, q, 'requested') : take(q, p, 'requested'));
+  });
+  const hl = L.find(p => !used.has(p.id) && HONOR_ROLES.includes(p.role)), hr = R.find(p => !used.has(p.id) && HONOR_ROLES.includes(p.role));
+  const honor = hl || hr ? take(hl, hr, 'honor') : null;
+  const heights = PEOPLE_GROUPS.party.details.find(x => x[0] === 'height')[3];
+  const hv = p => heights.indexOf((p.details || {}).height);
+  const order = list => list.length && list.every(p => hv(p) > 0) ? [...list].sort((x, y) => hv(x) - hv(y)) : list;
+  const zip = jr => { const a = order(L.filter(p => !used.has(p.id) && JUNIOR_ROLES.includes(p.role) === jr)), b = order(R.filter(p => !used.has(p.id) && JUNIOR_ROLES.includes(p.role) === jr)); const out = []; for (let i = 0; i < Math.max(a.length, b.length); i++) out.push(take(a[i], b[i], jr ? 'junior' : '')); return out; };
+  const isHonor = x => [x.a, x.b].some(id => HONOR_ROLES.includes((party.find(p => p.id === id) || {}).role));
+  const jr = zip(true), reg = zip(false);
+  return [...jr, ...requested.filter(x => !isHonor(x)), ...reg, ...requested.filter(isHonor), ...(honor ? [honor] : [])];
+}
+function defaultProcessional(c, people) {
+  const n1 = sideName(c, 'p1'), n2 = sideName(c, 'p2'), ps = people || [];
+  const of = (g, side) => ps.filter(p => p.grp === g && (!side || (p.side || 'p1') === side || p.side === 'both'));
+  const names = list => list.map(p => p.name).join(' & ');
+  const off = ps.filter(p => p.grp === 'ceremony' && p.role === 'Officiant');
+  const esc2 = list => list.map(p => (p.details || {}).escort).filter(Boolean).join(', ');
+  const steps = [];
+  if (of('grandparents', 'p2').length) steps.push({ title: `${n2}’s grandparents: ${names(of('grandparents', 'p2'))}`, notes: esc2(of('grandparents', 'p2')) ? 'Escort: ' + esc2(of('grandparents', 'p2')) : 'Escorted by an usher or grandchild' });
+  if (of('grandparents', 'p1').length) steps.push({ title: `${n1}’s grandparents: ${names(of('grandparents', 'p1'))}`, notes: esc2(of('grandparents', 'p1')) ? 'Escort: ' + esc2(of('grandparents', 'p1')) : 'Escorted by an usher or grandchild' });
+  if (of('parents', 'p2').length) steps.push({ title: `${n2}’s parents: ${names(of('parents', 'p2'))}`, notes: 'Walk together and sit in the front row' });
+  if (of('parents', 'p1').length) steps.push({ title: `${n1}’s parents: ${names(of('parents', 'p1'))}`, notes: `Seated last, right before the wedding party. Whoever walks ${n1} down comes later.` });
+  steps.push({ title: `${off.length ? names(off) + ' (officiant)' : 'Officiant'} and ${n2} take their places`, notes: 'Enter from the side and stand at the front' });
+  steps.push({ title: 'Wedding party pairs walk in order', notes: 'Pair 1 first. Start walking when the pair ahead is halfway down the aisle.' });
+  const rb = ps.filter(p => p.grp === 'little' && p.role === 'Ring bearer'), fg = ps.filter(p => p.grp === 'little' && p.role === 'Flower girl');
+  if (rb.length) steps.push({ title: `Ring bearer: ${names(rb)}`, notes: 'Carries a pillow with fake rings. The real rings stay with the best man.' });
+  if (fg.length) steps.push({ title: `Flower girl: ${names(fg)}`, notes: 'A parent waits at the front row to scoop them up' });
+  steps.push({ title: `${n1} walks down the aisle`, notes: 'Everyone stands. Who’s walking you down?' });
+  return steps;
+}
+function defaultRecessional(c, people, pairs) {
+  const n1 = sideName(c, 'p1'), n2 = sideName(c, 'p2'), ps = people || [];
+  const steps = [{ title: `${n1} & ${n2}`, notes: 'Married! Pause at the end of the aisle for a kiss and a photo.' }];
+  if (ps.some(p => p.grp === 'little')) steps.push({ title: 'Flower girl and ring bearer', notes: 'Walk out together, or with a parent' });
+  const pc = (pairs || []).length;
+  if (pc) steps.push({ title: 'Wedding party pairs, honor attendants first', notes: pc > 1 ? `Then the rest in reverse order, pair ${pc - 1} back to pair 1` : 'Arm in arm' });
+  if (ps.some(p => p.grp === 'parents')) steps.push({ title: 'Parents', notes: `${n1}’s first, then ${n2}’s` });
+  if (ps.some(p => p.grp === 'grandparents')) steps.push({ title: 'Grandparents', notes: 'With their escorts' });
+  steps.push({ title: 'Officiant', notes: 'Last out. Guests wait for Mak’s cue to leave their seats.' });
+  return steps;
+}
+const toMin = t => { const m = String(t || '').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m?\.?$/i); if (!m) return null; let h = Number(m[1]) % 12; if (/p/i.test(m[3])) h += 12; return h * 60 + Number(m[2] || 0); };
+const fromMin = n => { n = ((n % 1440) + 1440) % 1440; const h = Math.floor(n / 60), mm = n % 60; return `${h % 12 || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+function defaultRehearsalRows(start) {
+  const s0 = toMin(start); const at = m => s0 === null ? '' : fromMin(s0 + m);
+  return [
+    [0, 'Everyone arrives', 'Wedding party, parents and grandparents who are walking, officiant, readers, ushers, and the flower girl and ring bearer with a parent'],
+    [5, 'Welcome and the plan', 'Mak introduces herself and the officiant and goes over how the next hour runs'],
+    [10, 'Places at the front', 'Where everyone stands, how to hold bouquets, hands folded, angled toward the couple'],
+    [20, 'Recessional practice', 'Easiest first: walk out from the front in recessional order'],
+    [30, 'Processional practice, round 1', 'From the top: family, officiant, wedding party pairs, flower girl and ring bearer, then the big entrance'],
+    [40, 'Ceremony walk-through', 'Officiant runs the order: welcome, readings, vows, ring exchange, the kiss. Readers practice walking up.'],
+    [50, 'Processional practice, round 2', 'One more time with the music cues'],
+    [55, 'Final notes for tomorrow', 'Arrival and photo times, hair and makeup order, who holds the rings, bouquets and boutonnieres'],
+    [60, 'Rehearsal wraps', 'Enjoy your rehearsal dinner!'],
+  ].map(([m, title, notes]) => ({ time: at(m), title, notes }));
+}
+// The plan as sections: each pair, each processional and recessional step, and each line of the timeline.
+function rehearsalSections(r, people) {
+  const b = r.body || {}, byId = {}; (people || []).forEach(p => { byId[p.id] = p; });
+  const face = (id, name, role) => { const p = byId[id], n = (p && p.name) || name || ''; if (!n) return `<span class="pp solo"><span class="avatar"><span>–</span></span><b>Walks solo</b></span>`;
+    const det = (p && p.details) || {}; return `<span class="pp">${avatarHTML(p && (p.photo_thumb || p.photo), n[0], '')}<b>${esc(n)}</b><span class="sub">${esc([(p && p.role) || role, det.knows].filter(Boolean).join(' · '))}</span></span>`; };
+  const step = (x, i) => `<span style="flex:none;width:34px;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums">${i + 1}.</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span>`;
+  const out = [];
+  (b.pairs || []).forEach((x, i) => { const an = (byId[x.a] && byId[x.a].name) || x.an || '', bn = (byId[x.b] && byId[x.b].name) || x.bn || '';
+    out.push({ key: 'pair' + i, head: i === 0 ? ['Walking together', 'In walking order: pair 1 walks first.'] : null, label: `Pair ${i + 1}: ${[an, bn].filter(Boolean).join(' & ') || 'open'}`,
+      html: `<span class="pair"><span class="pair-n">${i + 1}</span>${face(x.a, x.an, x.ar)}<span class="amp">&amp;</span>${face(x.b, x.bn, x.br)}</span>` }); });
+  (b.proc || []).forEach((x, i) => out.push({ key: 'proc' + i, head: i === 0 ? ['Processional', 'The walk in, in order.'] : null, label: `Processional ${i + 1}: ${x.title}`, html: step(x, i) }));
+  (b.rec || []).forEach((x, i) => out.push({ key: 'rec' + i, head: i === 0 ? ['Recessional', 'The walk out, in order.'] : null, label: `Recessional ${i + 1}: ${x.title}`, html: step(x, i) }));
+  (b.rows || []).forEach((x, i) => out.push({ key: 'row' + i, head: i === 0 ? ['Rehearsal timeline', ''] : null, label: [x.time, x.title].filter(Boolean).join(' · ') || 'Line ' + (i + 1),
+    html: `<span style="flex:none;width:86px;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span>` }));
+  return out;
+}
+const sectionHeadHTML = h => h ? `<div class="rn-head"><b>${esc(h[0])}</b>${h[1] ? `<span>${esc(h[1])}</span>` : ''}</div>` : '';
+// Rows grouped into lists, with a heading wherever a section starts a new part (pairs, processional…).
+function sectionsHTML(secs, rowFn, cls = 'list') {
+  let html = '', open = false;
+  secs.forEach(x => { if (x.head || !open) { if (open) html += '</div>'; html += sectionHeadHTML(x.head) + `<div class="${cls}">`; open = true; } html += rowFn(x); });
+  return html + (open ? '</div>' : '');
+}
+function reviewBodyHTML(r, people) {
   const b = r.body || {};
   let html = '';
+  if (r.kind === 'rehearsal') html += sectionsHTML(rehearsalSections(r, people), x => `<div class="row" style="align-items:flex-start">${x.html}</div>`);
   if (r.kind === 'run-of-show' && Array.isArray(b.rows) && b.rows.length) {
     html += `<div class="list">${b.rows.map(x => `<div class="row" style="align-items:flex-start"><span style="flex:none;width:86px;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span></div>`).join('')}</div>`;
   }
@@ -527,7 +630,7 @@ const PEOPLE_GROUPS = {
   vip: { title: 'Other VIPs', add: 'Add a VIP', note: 'Godparents, someone giving a toast, a special guest…', roles: ['Guest of honor', 'Godparent', 'Giving a toast', 'Special guest'], sided: false,
     details: [['notes', 'Anything Mak should know', 'text']] },
   party: { title: 'Wedding party', add: 'Add someone', roles: ['Maid of honor', 'Matron of honor', 'Bridesmaid', 'Junior bridesmaid', 'Best man', 'Groomsman', 'Junior groomsman', 'Bridesman', 'Groomswoman'], sided: true,
-    details: [['walks', 'Walking down the aisle with', 'text'], ['hair', 'Getting hair & makeup done with you?', 'select', ['', 'Yes', 'No', 'Not sure yet']], ['attire', 'Suit or tux', 'select', ['', 'Renting · not fitted yet', 'Renting · fitted', 'Renting · picked up', 'Wearing their own', 'Not wearing a suit']], ['rings', 'Holding the rings', 'check'], ['notes', 'Anything to know (pregnant, bringing a baby, needs to sit…)', 'text']] },
+    details: [['walks', 'Walking down the aisle with', 'text'], ['knows', 'How do you know them? (sister, college roommate…)', 'text'], ['together', 'Dating or married to someone in the wedding party? Who?', 'text'], ['height', 'About how tall? (helps Mak pair people up)', 'select', ['', 'Under 5′4″', '5′4″ to 5′7″', '5′8″ to 5′11″', '6′0″ or taller']], ['hair', 'Getting hair & makeup done with you?', 'select', ['', 'Yes', 'No', 'Not sure yet']], ['attire', 'Suit or tux', 'select', ['', 'Renting · not fitted yet', 'Renting · fitted', 'Renting · picked up', 'Wearing their own', 'Not wearing a suit']], ['rings', 'Holding the rings', 'check'], ['notes', 'Anything to know (pregnant, bringing a baby, needs to sit…)', 'text']] },
   little: { title: 'Flower girls & ring bearers', add: 'Add a flower girl or ring bearer', roles: ['Flower girl', 'Ring bearer'], sided: false, phone: 'Parent’s phone',
     details: [['parent', 'Parent’s name', 'text'], ['walks', 'Walking with', 'text'], ['notes', 'Anything to know', 'text']] },
   ceremony: { title: 'Officiant, ushers & readers', add: 'Add your officiant, an usher or a reader', roles: ['Officiant', 'Usher', 'Reader', 'Musician'], sided: false,
@@ -1437,7 +1540,7 @@ function renderClient(root, c, d, reload, preview) {
     about: () => aboutPageHTML(c, d.about, false, d.files),
     review: () => `${title('Ready for <em>review</em>', 'Approve what Mak shares, or ask for changes.', 'For your OK')}
       <div class="section-title">${pending.length ? `${pending.length} waiting on you` : 'All caught up'}</div>
-      ${d.reviews.length ? `<div class="list">${[...d.reviews].sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="row" data-review="${esc(r.id)}"><span class="grow"><b>${esc(r.title)}</b><span class="sub">${r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'design' ? 'Design' : 'Document'}${r.version > 1 ? ' · version ' + esc(r.version) : ''}</span></span>${statusPill(r.status)}<span class="chev"></span></button>`).join('')}</div>` : `<div class="list"><div class="row"><span class="grow muted">When Mak shares your run of show or other plans, they'll show up here.</span></div></div>`}`,
+      ${d.reviews.length ? `<div class="list">${[...d.reviews].sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="row" data-review="${esc(r.id)}"><span class="grow"><b>${esc(r.title)}</b><span class="sub">${reviewKindLabel(r)}${r.version > 1 ? ' · version ' + esc(r.version) : ''}</span></span>${statusPill(r.status)}<span class="chev"></span></button>`).join('')}</div>` : `<div class="list"><div class="row"><span class="grow muted">When Mak shares your run of show or other plans, they'll show up here.</span></div></div>`}`,
     pay: () => `${title('Your <em>payments</em>', '', 'Deposit &amp; balance')}
       ${d.payments.length ? `<div class="section-title">Your balance</div><div class="pay-card"><div class="big">${money(total - paid)}</div><div class="of">left of ${money(total)} total · ${money(paid)} paid</div><div class="bar"><i style="width:${total ? Math.min(100, paid / total * 100) : 0}%"></i></div></div>
         <div class="section-title">Schedule</div>
@@ -1781,7 +1884,8 @@ function wirePlan(root, c, d, reload, preview) {
   });
 }
 // The sections a client can leave a note on: each run-of-show line, each paragraph of a document, or the design itself.
-function reviewSections(r) {
+function reviewSections(r, people) {
+  if (r.kind === 'rehearsal') return rehearsalSections(r, people);
   const b = r.body || {}, out = [];
   if (r.kind === 'run-of-show' && Array.isArray(b.rows)) b.rows.forEach((x, i) => out.push({ key: 'row' + i, label: [x.time, x.title].filter(Boolean).join(' · ') || 'Line ' + (i + 1), html: `<span style="flex:none;width:86px;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span>` }));
   if (b.image_path) out.push({ key: 'design', label: 'The design', html: `<img class="st-result" data-path="${esc(b.image_path)}" alt="Design for your review">` });
@@ -1791,14 +1895,15 @@ function reviewSections(r) {
 const reviewDraftKey = r => 'mak-review-notes-' + r.id + '-v' + (r.version || 1);
 function openClientReview(r, c, d, reload) {
   if (!r) return;
-  const comments = d.comments.filter(x => x.review_id === r.id), open = r.status === 'pending', secs = reviewSections(r);
+  const comments = d.comments.filter(x => x.review_id === r.id), open = r.status === 'pending', secs = reviewSections(r, d.people);
   let draft = {}; try { draft = JSON.parse(localStorage.getItem(reviewDraftKey(r)) || '{}') || {}; } catch (e) {}
   const noteBox = (key, label) => `<div class="rn" data-rn="${esc(key)}" ${draft[key] ? '' : 'hidden'}><textarea data-note="${esc(key)}" data-label="${esc(label)}" rows="2" placeholder="Your note or change for this part">${esc(draft[key] || '')}</textarea></div>`;
   const body = open && secs.length ? `<p class="dim rn-help">Tap <b>Add a note</b> on any part to ask for a change. Mak gets your notes by email the moment you send them.</p>
-      <div class="list rn-list">${secs.map(s => `<div class="row rn-sec" style="align-items:flex-start;flex-wrap:wrap">${s.html}<button class="rn-add link" data-rn-add="${esc(s.key)}">${draft[s.key] ? 'Edit note' : '+ Add a note'}</button>${noteBox(s.key, s.label)}</div>`).join('')}</div>
+      ${r.kind === 'rehearsal' && (r.body || {}).text ? `<div class="doc">${String(r.body.text).split(/\n{2,}/).map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
+      ${sectionsHTML(secs, s => `<div class="row rn-sec" style="align-items:flex-start;flex-wrap:wrap">${s.html}<button class="rn-add link" data-rn-add="${esc(s.key)}">${draft[s.key] ? 'Edit note' : '+ Add a note'}</button>${noteBox(s.key, s.label)}</div>`, 'list rn-list')}
       ${r.link ? `<div><a class="btn sm" href="${esc(r.link)}" target="_blank" rel="noopener">Open the full document</a></div>` : ''}`
-    : reviewBodyHTML(r);
-  const m = modal(`<header><div><div class="eyebrow">${r.kind === 'run-of-show' ? 'Run of show' : 'For your review'}${r.version > 1 ? ' · version ' + esc(r.version) : ''}</div><h2>${esc(r.title)}</h2><div style="margin-top:8px">${statusPill(r.status)}</div></div><button class="btn sm" data-close>Done</button></header>
+    : reviewBodyHTML(r, d.people);
+  const m = modal(`<header><div><div class="eyebrow">${r.kind === 'run-of-show' || r.kind === 'rehearsal' ? reviewKindLabel(r) : 'For your review'}${r.version > 1 ? ' · version ' + esc(r.version) : ''}</div><h2>${esc(r.title)}</h2><div style="margin-top:8px">${statusPill(r.status)}</div></div><button class="btn sm" data-close>Done</button></header>
     ${body}
     ${threadHTML(comments, c.name)}
     ${open ? `<div style="display:flex;flex-direction:column;gap:12px">
@@ -2007,8 +2112,8 @@ async function startAdmin() {
       timeline: () => `<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="makCal">${ICONS.call.replace('<svg', '<svg width="20" height="20"')} Add to my calendar</button><button class="btn" id="addMissing">Add new template steps</button></div>
         <p class="dim" style="margin:0 0 14px;font-size:13px">Add to my calendar: their to-dos (so you can check they’re done), payments due to you, meetings and your own wedding-week checklist (license, rings, coordinator kit), each with a reminder. Add new template steps: adds any steps from the package template they don’t have yet, without touching the rest.</p>`
         + crudHTML('milestones', [...d.milestones].sort(byDate('due_date'))) + `<div class="actions" style="margin-top:12px"><button class="btn" id="rebuild">Rebuild from package template</button></div>`,
-      reviews: () => `<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="newR">Share something for review</button></div>
-        <div class="items">${[...d.reviews].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="item" data-r="${esc(r.id)}"><span class="t"><b>${esc(r.title)}</b><span>${r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'design' ? 'Design' : 'Document'} · v${esc(r.version || 1)} · ${d.comments.filter(x => x.review_id === r.id).length} message(s)</span></span>${statusPill(r.status, true)}</button>`).join('') || '<p class="empty">Nothing shared yet.</p>'}</div>`,
+      reviews: () => `<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="newR">Share something for review</button>${isWedding(c) ? '<button class="btn" id="newReh">Plan the rehearsal</button>' : ''}</div>
+        <div class="items">${[...d.reviews].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="item" data-r="${esc(r.id)}"><span class="t"><b>${esc(r.title)}</b><span>${reviewKindLabel(r)} · v${esc(r.version || 1)} · ${d.comments.filter(x => x.review_id === r.id).length} message(s)</span></span>${statusPill(r.status, true)}</button>`).join('') || '<p class="empty">Nothing shared yet.</p>'}</div>`,
       // Everything they've shared about themselves, their family and their wedding party. Mak can fill in or fix anything.
       about: () => `${aboutPageHTML(c, d.about, true, d.files)}
         ${isWedding(c) ? `<h3 style="margin:30px 0 0;font-size:22px">Family & VIPs</h3>${peopleHTML(c, d.people, d.about, 'family', true, true)}
@@ -2110,6 +2215,7 @@ async function startAdmin() {
     }
     if (state.tab === 'reviews') {
       $('#newR').addEventListener('click', () => editReview(null));
+      if ($('#newReh')) $('#newReh').addEventListener('click', () => editRehearsal(null));
       tb.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => adminReview(d.reviews.find(r => r.id === b.dataset.r))));
     }
     if (state.tab === 'files') {
@@ -2123,14 +2229,97 @@ async function startAdmin() {
   }
   function adminReview(r) {
     const d = state.data, comments = d.comments.filter(x => x.review_id === r.id);
-    const m = modal(`<header><div><div class="eyebrow">${r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'design' ? 'Design' : 'Document'} · v${esc(r.version || 1)}</div><h2>${esc(r.title)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
-      <div>${statusPill(r.status, true)}</div>${reviewBodyHTML(r)}${threadHTML(comments, state.cur.name)}
+    const m = modal(`<header><div><div class="eyebrow">${reviewKindLabel(r)} · v${esc(r.version || 1)}</div><h2>${esc(r.title)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+      <div>${statusPill(r.status, true)}</div>${reviewBodyHTML(r, d.people)}${threadHTML(comments, state.cur.name)}
       <label class="f">Message to your client<textarea id="reply" placeholder="Updated the first look to 2:00!"></textarea></label>
       <div class="actions"><button class="btn primary" id="send">Send message</button><button class="btn" id="edit">Edit and share a new version</button><button class="btn danger" id="del">Delete</button></div>`);
     m.querySelector('#send').addEventListener('click', async () => { const body = m.querySelector('#reply').value.trim(); if (!body) return toast('Write a message first.'); try { await DB.insert('comments', { review_id: r.id, author: 'mak', body }); pingNotify(); toast('Sent. They’ll get an email.'); await loadData(); adminReview(r); draw(); } catch (e) { toast(errMsg(e)); } });
-    m.querySelector('#edit').addEventListener('click', () => editReview(r));
+    m.querySelector('#edit').addEventListener('click', () => r.kind === 'rehearsal' ? editRehearsal(r) : editReview(r));
     const del = m.querySelector('#del');
     del.addEventListener('click', async () => { if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Tap again'; return; } try { await DB.remove('reviews', r.id); closeModal(); await loadData(); draw(); } catch (e) { toast(errMsg(e)); } });
+  }
+  // Mak's rehearsal planner: pairs (with faces), processional, recessional and the rehearsal timeline, shared for approval.
+  function editRehearsal(r) {
+    const c = state.cur, d = state.data, people = d.people || [], isNew = !r, b = (r && r.body) || {};
+    const party = people.filter(p => p.grp === 'party');
+    const rehStep = d.milestones.find(x => /rehears/i.test(x.title || ''));
+    let pairs = Array.isArray(b.pairs) ? b.pairs.map(x => Object.assign({}, x)) : autoPairs(c, people);
+    let proc = Array.isArray(b.proc) ? b.proc.map(x => Object.assign({}, x)) : defaultProcessional(c, people);
+    let rec = Array.isArray(b.rec) ? b.rec.map(x => Object.assign({}, x)) : defaultRecessional(c, people, pairs);
+    let rows = Array.isArray(b.rows) ? b.rows.map(x => Object.assign({}, x)) : defaultRehearsalRows(b.start || '5:00 PM');
+    const byId = {}; people.forEach(p => { byId[p.id] = p; });
+    const opt = (sel) => `<option value="">Walks solo</option>${party.map(p => `<option value="${esc(p.id)}" ${sel === p.id ? 'selected' : ''}>${esc(p.name)} (${esc(p.role || 'Wedding party')})</option>`).join('')}`;
+    const requests = party.map(p => { const x = p.details || {}; return [x.walks && `${p.name} wants to walk with ${x.walks}`, x.together && `${p.name} is with ${x.together}`].filter(Boolean).join(' · '); }).filter(Boolean);
+    const m = modal(`<header><div><div class="eyebrow">${isNew ? 'Plan the rehearsal' : 'New version'}</div><h2>${isNew ? 'Rehearsal for ' + esc(coupleNames(c).join(' & ')) : esc(r.title)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+      ${party.length ? '' : `<p class="dim" style="margin:0">No wedding party yet. Pairs fill in once ${esc(firstName(c.name))} adds bridesmaids and groomsmen on the Team tab (or you add them under About & family).</p>`}
+      <div class="form-grid"><label class="f">Title<input type="text" id="rhT" value="${esc(r ? r.title : 'Rehearsal plan')}"></label>
+        <label class="f">Rehearsal starts at<input type="text" id="rhS" value="${esc(b.start || '5:00 PM')}" placeholder="5:00 PM"></label></div>
+      ${rehStep ? `<p class="dim" style="margin:0;font-size:13px">On their timeline: ${esc(rehStep.title)}${rehStep.due_date ? ' · ' + esc(fmtDate(rehStep.due_date, { weekday: 'long', month: 'long', day: 'numeric' })) : ''}</p>` : ''}
+      <h3 class="rh-h">Walking together <span class="dim">(pair 1 walks first)</span></h3>
+      ${requests.length ? `<p class="dim" style="margin:0;font-size:13px"><b>Their requests:</b> ${esc(requests.join(' · '))}</p>` : ''}
+      <div id="rhPairs"></div>
+      <div class="actions"><button class="btn sm" id="rhAuto">Pair them up for me</button><button class="btn sm" id="rhAddP">Add a pair</button></div>
+      <h3 class="rh-h">Processional</h3><div id="rhProc"></div>
+      <div class="actions"><button class="btn sm" data-add-step="proc">Add a step</button><button class="btn sm" id="rhProcRe">Rebuild from their people</button></div>
+      <h3 class="rh-h">Recessional</h3><div id="rhRec"></div>
+      <div class="actions"><button class="btn sm" data-add-step="rec">Add a step</button></div>
+      <h3 class="rh-h">Rehearsal timeline</h3><div id="rhRows"></div>
+      <div class="actions"><button class="btn sm" data-add-step="rows">Add a row</button><button class="btn sm" id="rhRowsRe">Fill in the standard rehearsal</button></div>
+      <label class="f">Note for ${esc(firstName(c.name))}<textarea id="rhX" placeholder="Anything you want them to read">${esc(b.text || 'Here’s how your rehearsal will go and who walks with who. Tap “Add a note” on anything you’d like changed, then approve!')}</textarea></label>
+      ${isNew ? '' : `<label class="f">Message about this version<input type="text" id="rhM" placeholder="What changed?"></label>`}
+      <div class="actions"><button class="btn primary" id="rhGo">${isNew ? 'Share for approval' : 'Share new version'}</button></div>`);
+    const faceSm = id => { const p = byId[id]; return avatarHTML(p && (p.photo_thumb || p.photo), p ? (p.name || '?')[0] : '–', 'sm'); };
+    const drawPairs = () => {
+      const box = m.querySelector('#rhPairs'), inPair = new Set(pairs.flatMap(x => [x.a, x.b]).filter(Boolean));
+      const left = party.filter(p => !inPair.has(p.id));
+      box.innerHTML = `<div class="rh-pairs">${pairs.map((x, i) => `<div class="rh-pair" data-i="${i}"><span class="pair-n">${i + 1}</span>
+          <span class="rh-p">${faceSm(x.a)}<select data-pk="a" aria-label="Pair ${i + 1}, first person">${opt(x.a)}</select></span><span class="amp">&amp;</span>
+          <span class="rh-p">${faceSm(x.b)}<select data-pk="b" aria-label="Pair ${i + 1}, second person">${opt(x.b)}</select></span>
+          <span class="rh-btns"><button class="btn sm ghost" data-mv="-1" aria-label="Move up">↑</button><button class="btn sm ghost" data-mv="1" aria-label="Move down">↓</button><button class="btn sm danger" data-px aria-label="Remove pair">✕</button></span></div>`).join('') || '<p class="dim" style="margin:0">No pairs yet.</p>'}</div>
+        ${left.length ? `<p class="dim" style="margin:6px 0 0;font-size:13px"><b>Not paired yet:</b> ${esc(left.map(p => p.name).join(', '))}</p>` : ''}`;
+      box.querySelectorAll('[data-pk]').forEach(sel => sel.addEventListener('change', () => {
+        const i = +sel.closest('[data-i]').dataset.i, v = sel.value;
+        if (v) pairs.forEach((x, j) => { ['a', 'b'].forEach(k => { if ((j !== i || k !== sel.dataset.pk) && x[k] === v) x[k] = ''; }); });
+        pairs[i][sel.dataset.pk] = v; drawPairs();
+      }));
+      box.querySelectorAll('[data-mv]').forEach(btn => btn.addEventListener('click', () => { const i = +btn.closest('[data-i]').dataset.i, j = i + Number(btn.dataset.mv); if (j < 0 || j >= pairs.length) return; [pairs[i], pairs[j]] = [pairs[j], pairs[i]]; drawPairs(); }));
+      box.querySelectorAll('[data-px]').forEach(btn => btn.addEventListener('click', () => { pairs.splice(+btn.closest('[data-i]').dataset.i, 1); drawPairs(); }));
+    };
+    const lists = { proc: () => proc, rec: () => rec, rows: () => rows };
+    const drawList = (key, hasTime) => {
+      const box = m.querySelector(key === 'proc' ? '#rhProc' : key === 'rec' ? '#rhRec' : '#rhRows'), list = lists[key]();
+      box.innerHTML = `<div class="ros-edit">${list.map((x, i) => `<div class="r ${hasTime ? '' : 'nt'}" data-i="${i}">${hasTime ? `<input type="text" data-sf="time" value="${esc(x.time || '')}" placeholder="5:00 PM">` : `<span class="pair-n">${i + 1}</span>`}<input type="text" data-sf="title" value="${esc(x.title || '')}" placeholder="${hasTime ? 'What’s happening' : 'Who walks'}"><input type="text" data-sf="notes" value="${esc(x.notes || '')}" placeholder="Notes"><button class="btn sm danger" data-sx aria-label="Remove">✕</button></div>`).join('')}</div>`;
+      box.querySelectorAll('[data-sf]').forEach(inp => inp.addEventListener('input', () => { list[+inp.closest('[data-i]').dataset.i][inp.dataset.sf] = inp.value; }));
+      box.querySelectorAll('[data-sx]').forEach(btn => btn.addEventListener('click', () => { list.splice(+btn.closest('[data-i]').dataset.i, 1); drawList(key, hasTime); }));
+    };
+    const drawAll = () => { drawPairs(); drawList('proc'); drawList('rec'); drawList('rows', true); };
+    drawAll();
+    m.querySelector('#rhAuto').addEventListener('click', e => {
+      if (pairs.some(x => x.a || x.b) && !e.target.dataset.armed) { e.target.dataset.armed = '1'; e.target.textContent = 'Tap again to redo the pairs'; return; }
+      delete e.target.dataset.armed; e.target.textContent = 'Pair them up for me';
+      pairs = autoPairs(c, people); drawPairs(); toast(party.length ? 'Paired! Their requests first, honor attendants last.' : 'No wedding party to pair yet.');
+    });
+    m.querySelector('#rhAddP').addEventListener('click', () => { pairs.push({ a: '', b: '' }); drawPairs(); });
+    m.querySelector('#rhProcRe').addEventListener('click', () => { proc = defaultProcessional(c, people); rec = defaultRecessional(c, people, pairs); drawList('proc'); drawList('rec'); });
+    m.querySelector('#rhRowsRe').addEventListener('click', () => { rows = defaultRehearsalRows(m.querySelector('#rhS').value); drawList('rows', true); });
+    m.querySelectorAll('[data-add-step]').forEach(btn => btn.addEventListener('click', () => { const k = btn.dataset.addStep; lists[k]().push(k === 'rows' ? { time: '', title: '', notes: '' } : { title: '', notes: '' }); drawList(k, k === 'rows'); }));
+    m.querySelector('#rhGo').addEventListener('click', async () => {
+      const title = m.querySelector('#rhT').value.trim() || 'Rehearsal plan';
+      const snap = id => byId[id] ? { n: byId[id].name, r: byId[id].role } : { n: '', r: '' };
+      const body = { text: m.querySelector('#rhX').value.trim(), start: m.querySelector('#rhS').value.trim(),
+        pairs: pairs.filter(x => x.a || x.b).map(x => ({ a: x.a || '', b: x.b || '', an: snap(x.a).n, ar: snap(x.a).r, bn: snap(x.b).n, br: snap(x.b).r })),
+        proc: proc.filter(x => x.title || x.notes), rec: rec.filter(x => x.title || x.notes), rows: rows.filter(x => x.time || x.title || x.notes) };
+      const patch = { title, kind: 'rehearsal', body, link: '', status: 'pending', updated_at: new Date().toISOString() };
+      try {
+        if (isNew) await DB.insert('reviews', Object.assign({ client_id: c.id, version: 1 }, patch));
+        else {
+          await DB.update('reviews', r.id, Object.assign(patch, { version: (r.version || 1) + 1 }));
+          const msg = m.querySelector('#rhM').value.trim();
+          await DB.insert('comments', { review_id: r.id, author: 'mak', body: msg || `Shared version ${(r.version || 1) + 1}.` });
+        }
+        pingNotify(); closeModal(); toast(isNew ? 'Shared! It shows as "Needs your review" in their portal.' : 'New version shared for approval.'); await loadData(); draw();
+      } catch (e) { toast(errMsg(e)); }
+    });
   }
   function editReview(r) {
     const isNew = !r, b = (r && r.body) || {};
