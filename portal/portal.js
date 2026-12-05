@@ -586,7 +586,7 @@ function aboutStatus(c, about, people, files) {
     { key: 'know', go: 'about', title: 'Answer 5 fun questions', sub: know.map(x => `${x.count} of 5 answered`).join(' · '), done: know.every(x => x.count >= 5) },
     wedding ? { key: 'people', go: 'vendors', seg: 'family', title: 'Add your family & wedding party', sub: [fam.length && `${fam.length} family & VIPs`, ...['p1', 'p2'].map(s => { const l = party.filter(p => (p.side || 'p1') === s); return l.length ? l.length + ' ' + partyWord(c, s, l) : ''; })].filter(Boolean).join(' · ') || 'Parents, grandparents, bridesmaids and groomsmen', done: !!done.people }
       : { key: 'people', go: 'vendors', seg: 'vip', title: 'Add your VIPs', sub: fam.length ? `${fam.length} added` : 'The guest of honor and key people', done: !!done.people },
-    { key: 'vision', go: 'about', anchor: 'vision', title: 'Your colors, vision & venue', sub: (() => { const pl = palette(a), n = inspoFiles(files).length, vn = inspoFiles(files, 'venue').length, pin = filled((a.vision || {}).pinterest), vc = filled((a.venue || {}).name); return [pl.length && pl.map(x => x.name).join(', '), n && `${n} inspiration photo${n === 1 ? '' : 's'}`, pin && 'Pinterest board ✓', vc && 'Venue contact ✓', vn && `${vn} venue photo${vn === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || 'Your colors, Pinterest board, inspiration photos and your venue contact'; })(), done: palette(a).length > 0 || filled((a.vision || {}).describe) },
+    { key: 'vision', go: 'about', anchor: 'vision', title: 'Your colors, vision & venue', sub: (() => { const pl = palette(a), n = inspoFiles(files).length, vn = inspoFiles(files, 'venue').length, pin = filled((a.vision || {}).pinterest), web = filled((a.vision || {}).website), vc = filled((a.venue || {}).name); return [pl.length && pl.map(x => x.name).join(', '), n && `${n} inspiration photo${n === 1 ? '' : 's'}`, pin && 'Pinterest board ✓', web && (wedding ? 'Wedding website ✓' : 'Event website ✓'), vc && 'Venue contact ✓', vn && `${vn} venue photo${vn === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || `Your colors, Pinterest board, ${wedding ? 'wedding' : 'event'} website, inspiration photos and your venue contact`; })(), done: palette(a).length > 0 || filled((a.vision || {}).describe) },
     wedding ? { key: 'honeymoon', go: 'about', anchor: 'honeymoon', title: 'Your honeymoon', sub: honeymoonSub(a.honeymoon || {}), done: filled((a.honeymoon || {}).where) || /^not taking/i.test((a.honeymoon || {}).plans || '') } : null,
     { key: 'moments', go: 'about', anchor: 'moments', title: wedding ? 'Special moments & your day-of point person' : 'Special moments & your point person', sub: filled((a.dayof || {}).name) ? 'Point person: ' + a.dayof.name : 'Grandparents, traditions, who Mak calls on the day', done: !!done.moments },
   ];
@@ -637,6 +637,7 @@ function qInput(path, [k, label, ph], val, area) {
 }
 // The "About you" page: photo, 5 fun questions (main client only), story, special moments, day-of point person, private note.
 function visionHTML(c, a, files, admin) {
+  const wedding = isWedding(c);
   const v = a.vision || {}, pl = palette(a), on = new Set(pl.map(x => x.hex.toLowerCase()));
   const extra = pl.filter(x => !COLOR_PRESETS.some(p => p[1].toLowerCase() === x.hex.toLowerCase()));
   const sw = (name, hex) => `<button type="button" class="swatch" data-sw="${esc(hex)}" data-swn="${esc(name)}" aria-pressed="${on.has(hex.toLowerCase())}"><i style="background:${esc(hex)}"></i>${esc(name)}</button>`;
@@ -650,6 +651,9 @@ function visionHTML(c, a, files, admin) {
       ${qInput('vision', ['describe', 'Describe your colors (optional)', 'Sage green and ivory with gold accents'], v.describe)}
       <label class="f">${admin ? 'Their' : 'Your'} Pinterest board<input type="url" inputmode="url" data-ans="vision.pinterest" value="${esc(v.pinterest || '')}" placeholder="Paste your board link (pinterest.com/…)"></label>
       ${filled(v.pinterest) ? `<a class="btn sm" href="${esc(/^https?:\/\//i.test(v.pinterest) ? v.pinterest : 'https://' + v.pinterest)}" target="_blank" rel="noopener" style="align-self:flex-start">${ICONS.link.replace('<svg', '<svg width="18" height="18"')} Open ${admin ? 'their' : 'your'} board</a>` : `<span class="dim" style="font-size:14px;margin-top:-8px">In the Pinterest app: open your board, tap Share, then Copy link, and paste it here.</span>`}
+      ${(() => { const kind = wedding ? 'wedding' : 'event', url = v.website || '';
+        return `<label class="f">${admin ? 'Their' : 'Your'} ${kind} website <span class="dim">(if ${admin ? 'they have' : 'you have'} one)</span><input type="url" inputmode="url" data-ans="vision.website" value="${esc(url)}" placeholder="${wedding ? 'Paste your website link (zola.com/…)' : 'Paste the link'}"></label>`
+          + (filled(url) ? `<a class="btn sm" href="${esc(/^https?:\/\//i.test(url) ? url : 'https://' + url)}" target="_blank" rel="noopener" style="align-self:flex-start">${ICONS.link.replace('<svg', '<svg width="18" height="18"')} Open ${admin ? 'their' : 'your'} ${kind} website</a>` : ''); })()}
       <span class="f-label">Inspiration photos${ins.length ? ' · ' + ins.length : ''}</span>
       ${ins.length ? `<div class="idea-grid">${ins.map(f => `<button class="idea" data-vfile="${esc(f.id)}" aria-label="${esc(f.name)}">${f.thumb ? `<img alt="" src="${esc(f.thumb)}">` : `<img alt="" data-vsrc="${esc(f.id)}">`}</button>`).join('')}</div>` : ''}
       <label class="btn block" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="22" height="22"')} Add inspiration photos<input type="file" data-vision-up multiple hidden accept="image/*"></label>
@@ -807,7 +811,7 @@ function wireAbout(root, c, state, { admin, preview, onSaved }) {
       const path = i.dataset.ans.split('.');
       let v = i.type === 'checkbox' ? i.checked : i.value.trim();
       if ('json' in i.dataset) { try { v = JSON.parse(i.value || '[]'); } catch (e) { v = []; } }
-      if (i.dataset.ans === 'vision.pinterest' && v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+      if ((i.dataset.ans === 'vision.pinterest' || i.dataset.ans === 'vision.website') && v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
       if (path.length === 1) a[path[0]] = v; else { a[path[0]] = a[path[0]] || {}; a[path[0]][path[1]] = v; }
     });
     return a;
