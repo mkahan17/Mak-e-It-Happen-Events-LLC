@@ -556,3 +556,9 @@ body.client {
 .cal-cta:active { background: #38AFA6; }
 .client .cal-cta .cc-txt b { font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
 .client .cal-cta .cc-txt span { margin-top: 5px; }
+
+/* Calendar subscription: the client's private link with a Copy button */
+.cal-link { display: flex; gap: 8px; align-items: center; }
+.cal-link input { flex: 1; min-width: 0; font-size: 14px; padding: 10px 12px; color: var(--muted); background: var(--fill); border: 1px solid var(--sep); border-radius: calc(var(--radius) / 1.5); }
+.cal-link .btn { flex: none; }
+.cal-opt .btn svg { flex: none; width: 20px; height: 20px; }

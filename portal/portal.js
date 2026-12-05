@@ -967,9 +967,19 @@ function deviceKind() {
   if (/Windows/.test(ua)) return 'windows';
   return 'other';
 }
+// Calendar subscription: a private link the client's calendar app re-checks on its own, so Mak's
+// changes in the portal show up without them doing anything (served by functions/cal/[token].js).
+function feedLinks(c, names) {
+  if (!c || !c.cal_token) return null;
+  const https = new URL('/cal/' + c.cal_token + '.ics', location.origin).href, webcal = https.replace(/^https?:/, 'webcal:');
+  const name = `${names || 'My'} · MAK(e) It Happen`;
+  return { https, webcal, name, google: 'https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(webcal),
+    outlook: 'https://outlook.live.com/calendar/0/addfromweb?' + new URLSearchParams({ url: https, name }) };
+}
 // "Add everything to my calendar": a sheet that fits whatever phone or computer they're on.
 function openCalendarSheet(c, ev, names) {
-  if (!ev.length) return toast('Nothing coming up to add yet.');
+  const feed = feedLinks(c, names);
+  if (!ev.length && !feed) return toast('Nothing coming up to add yet.');
   const dev = deviceKind(), ios = dev === 'ios', homeApp = ios && (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
   const iosOther = ios && /CriOS|FxiOS|EdgiOS/.test(navigator.userAgent || '');
   const file = fileSafe(`${names || 'My'} ${isWedding(c) ? 'wedding' : 'event'} calendar`) + '.ics';
@@ -988,6 +998,31 @@ function openCalendarSheet(c, ev, names) {
   };
   const order = dev === 'android' ? ['google', 'apple', 'outlook'] : dev === 'windows' ? ['outlook', 'google', 'apple'] : ['apple', 'google', 'outlook'];
   const when = e => e.at ? fmtDateTime(e.at) : fmtDate(e.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  if (feed) {
+    const sub = {
+      apple: { title: 'Apple Calendar', who: 'iPhone, iPad or Mac', btn: 'Subscribe in Apple Calendar', href: feed.webcal, blank: false,
+        how: dev === 'mac' ? 'Calendar opens. Click Subscribe, set Auto-refresh to “Every 15 minutes,” then click OK.' : 'Tap Subscribe, then Add. Your dates show up as their own calendar.' },
+      google: { title: 'Google Calendar', who: 'Android, Chromebook or any computer', btn: 'Subscribe in Google Calendar', href: feed.google, blank: true,
+        how: 'Google Calendar opens: tap Add. It then shows in the Google Calendar app on your phone. If your phone won’t add it, copy your link below and add it on a computer at calendar.google.com (Other calendars → From URL).' },
+      outlook: { title: 'Outlook', who: 'Outlook.com, Outlook app or Windows', btn: 'Subscribe in Outlook', href: feed.outlook, blank: true,
+        how: 'Outlook.com opens: click Import. In the Outlook app on a computer, copy your link below and choose Add calendar → From internet.' },
+    };
+    const m = modal(`<header><div><div class="eyebrow">Updates automatically</div><h2>Add everything to your calendar</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+      <p class="muted" style="margin:0">Subscribe once and you’re set: when Mak adds or changes a date, your calendar updates on its own. Your to-dos, payments, our calls and your big day are all in it.</p>
+      ${order.map((k, i) => { const o = sub[k]; return `<div class="cal-opt${i ? '' : ' first'}"><div class="cal-opt-h"><b>${o.title}</b><span>${o.who}${i === 0 && dev !== 'other' ? ' · <em>best for this device</em>' : ''}</span></div>
+        <a class="btn ${i ? '' : 'primary'} block" href="${esc(o.href)}"${o.blank ? ' target="_blank" rel="noopener"' : ''} data-sub="${k}">${ICONS.cal.replace('<svg', '<svg width="20" height="20"')} ${o.btn}</a><p class="cal-how">${esc(o.how)}</p></div>`; }).join('')}
+      <div class="cal-opt"><div class="cal-opt-h"><b>Your calendar link</b><span>For any other calendar app: paste it where it says “subscribe” or “add from URL.”</span></div>
+        <div class="cal-link"><input type="text" readonly value="${esc(feed.https)}" aria-label="Your calendar link"><button class="btn sm" data-copy>Copy</button></div></div>
+      <p class="cal-how">Changes usually show up within an hour on iPhone, Mac and Outlook, and within a day on Google Calendar. Keep this link to yourself: anyone with it can see your dates.</p>
+      ${ev.length ? `<div class="section-title" style="margin:6px 4px 0">Or add a one-time copy</div>
+      <div class="cal-opt"><p class="cal-how" style="margin:0">A one-time copy doesn’t update when dates change.</p><button class="btn block" data-ics>${ICONS.cal.replace('<svg', '<svg width="20" height="20"')} Download the calendar file</button></div>` : ''}`);
+    m.querySelector('[data-copy]').addEventListener('click', async () => {
+      const inp = m.querySelector('.cal-link input');
+      try { await navigator.clipboard.writeText(feed.https); toast('Link copied'); } catch (e) { inp.focus(); inp.select(); toast('Press and hold to copy the link'); }
+    });
+    m.querySelectorAll('[data-ics]').forEach(b => b.addEventListener('click', () => { downloadICS(file, ics); toast(`${ev.length} dates ready for your calendar`); }));
+    return;
+  }
   const m = modal(`<header><div><div class="eyebrow">${ev.length} dates · with reminders</div><h2>Add everything to your calendar</h2></div><button class="btn ghost sm" data-close>Close</button></header>
     <p class="muted" style="margin:0">Pick the calendar you use. Dates change? Come back and tap it again: your calendar updates the ones you already added.</p>
     ${order.map((k, i) => { const o = opts[k]; return `<div class="cal-opt${i ? '' : ' first'}"><div class="cal-opt-h"><b>${o.title}</b><span>${o.who}${i === 0 && dev !== 'other' ? ' · <em>best for this device</em>' : ''}</span></div>
