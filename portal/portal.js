@@ -50,6 +50,7 @@ function modal(html) {
 }
 function closeModal() { const m = $('#modal'); if (m) m.remove(); document.body.style.overflow = ''; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+const footHTML = () => `<footer class="pfoot"><span class="pf-orn" aria-hidden="true">✦</span><p class="pf-tag">Be a guest at<br>your <em>own event.</em></p>${brandHTML('MOMENTS, LLC')}<p class="pf-meta">Dallas–Fort Worth<br><a href="mailto:${esc(CFG.EMAIL)}">${esc(CFG.EMAIL)}</a> · <a href="sms:${esc(String(CFG.PHONE || '').replace(/\D/g, ''))}">${esc(CFG.PHONE)}</a></p></footer>`;
 const brandHTML = sub => `<a class="brand" href="${esc(CFG.SITE_URL || '../')}"><span class="m">M</span><span><b>MAK<span>(e)</span> It Happen</b><small>${esc(sub)}</small></span></a>`;
 
 /* ---------- package plans (timeline + payment schedule) ---------- */
@@ -371,7 +372,7 @@ function authScreen(root, { title, sub, admin, onIn }) {
   DB.onRecovery(() => { mode = 'newpass'; draw(); });
   function draw(msg, cls) {
     const t = { signin: ['Sign in', 'Sign in'], signup: ['Create your account', 'Create account'], reset: ['Reset your password', 'Send reset link'], newpass: ['Choose a new password', 'Save password'] }[mode];
-    root.innerHTML = `<div class="auth"><form class="card" novalidate>
+    root.innerHTML = `<div class="auth">${admin ? '' : `<div class="auth-hero"><img src="img/portal-hero.jpg" alt="" aria-hidden="true"><div class="ah-in"><p class="eyebrow">Dallas–Fort Worth</p><h2>You imagine it.<br><em>I MAK(e) it happen.</em></h2></div></div>`}<form class="card" novalidate>
       ${DB.mode === 'demo' ? `<div class="demo-banner">Sample mode: any email and password works. Real logins turn on once Supabase is connected.</div>` : ''}
       <div class="eyebrow">${esc(sub)}</div><h1>${esc(mode === 'signin' ? title : t[0])}</h1>
       ${mode === 'signup' ? `<p class="msg" style="color:var(--muted)">${admin ? 'Use your business email (makeithappenevents.dfw@gmail.com).' : 'Use the email address Mak has on file for you (the one her invite was sent to).'}</p>` : ''}
@@ -671,7 +672,7 @@ function aboutPageHTML(c, about, admin, files) {
     return `<div class="section-title">${esc(n)} <span class="pill ${cnt >= 5 ? 'ok' : 'dim'}" style="text-transform:none;margin-left:6px">${cnt} of 5</span></div>
       <div class="qcard">${KNOW_Q(c).map(q => qInput(k, q, x[q[0]])).join('')}${qInput(k, ALLERGY_Q, x.allergies)}</div>`; };
   return `${admin ? '' : `<button class="link back" data-go="home">‹ Home</button>`}
-    <div class="large-title"><h1>${admin ? 'Getting to know them' : ns.length > 1 ? 'About you two' : 'About you'}</h1><p>${admin ? 'Everything they’ve shared. You can fill in or fix anything here too.' : 'The little things, so I can take care of you on the big day.'}</p></div>
+    <div class="large-title"><h1>${admin ? 'Getting to know them' : ns.length > 1 ? 'About <em>you two</em>' : 'About <em>you</em>'}</h1><p>${admin ? 'Everything they’ve shared. You can fill in or fix anything here too.' : 'The little things, so I can take care of you on the big day.'}</p></div>
     <div class="photo-card">
       <label class="avatar xl" style="cursor:pointer" aria-label="${about && about.photo ? 'Change photo' : 'Add a photo'}">${about && about.photo ? `<img alt="" src="${esc(about.photo)}">` : `<span>${esc(initials(c))}</span>`}<span class="cam">${ICONS.upload.replace('<svg', '<svg width="15" height="15"')}</span><input type="file" accept="image/*" data-aphoto hidden></label>
       <b style="font-size:18px">${about && about.photo ? (admin ? 'Their photo' : 'Your photo') : admin ? 'No photo yet' : 'Add a photo of you two'}</b>
@@ -1090,14 +1091,14 @@ function renderClient(root, c, d, reload, preview) {
   const nowIdx = ms.findIndex(m => !m.done);
   const meetings = [...d.meetings].filter(m => !m.starts_at || new Date(m.starts_at) >= new Date(Date.now() - DAY)).sort(byDate('starts_at'));
   const chip = iso => `<div class="datechip"><span>${esc(fmtDate(iso, { month: 'short' }))}</span><b>${esc(fmtDate(iso, { day: 'numeric' }))}</b></div>`;
-  const title = (h, sub) => `<div class="large-title"><h1>${h}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`;
+  const title = (h, sub, eb) => `<div class="large-title">${eb ? `<p class="eyebrow">${eb}</p>` : ''}<h1>${h}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`;
   const banner = (DB.mode === 'demo' ? `<div class="demo-banner" style="margin-top:14px">Sample mode: this is a pretend client so you can see the portal.</div>` : '') +
     (preview ? `<div class="demo-banner" style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center"><span><b>Admin preview:</b> this is what your client sees.</span>
       <select id="pvPick" style="min-height:38px;padding:6px 34px 6px 10px;width:auto;font-size:15px">${preview.all.map(x => `<option value="${esc(x.id)}" ${x.id === c.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : '');
 
   const screens = {
-    home: () => `<div class="hello"><button class="avatar lg" data-go="about" aria-label="${d.about && d.about.photo ? 'About you' : 'Add your photo'}">${d.about && d.about.photo ? `<img alt="" src="${esc(d.about.photo)}">` : `<span>${esc(initials(c))}</span>`}${d.about && d.about.photo ? '' : `<span class="cam">${ICONS.upload.replace('<svg', '<svg width="14" height="14"')}</span>`}</button>
-        <div class="large-title"><h1>Hi <em>${esc(names || 'there')}</em>!</h1>${days === null && c.venue ? `<p>${esc(c.venue)}</p>` : ''}</div></div>
+    home: () => `<div class="hero-photo"><img src="img/portal-hero.jpg" alt="" aria-hidden="true"><div class="hero-in"><p class="eyebrow">${isWedding(c) ? 'Your wedding portal' : 'Your event portal'}</p><div class="hello"><button class="avatar lg" data-go="about" aria-label="${d.about && d.about.photo ? 'About you' : 'Add your photo'}">${d.about && d.about.photo ? `<img alt="" src="${esc(d.about.photo)}">` : `<span>${esc(initials(c))}</span>`}${d.about && d.about.photo ? '' : `<span class="cam">${ICONS.upload.replace('<svg', '<svg width="14" height="14"')}</span>`}</button>
+        <div class="large-title"><h1>Hi <em>${esc(names || 'there')}</em>!</h1>${days === null && c.venue ? `<p>${esc(c.venue)}</p>` : ''}</div></div></div></div>
       ${days !== null ? `<div class="count-card ticket">
         <div class="tk-main"><span class="tk-label">${isWedding(c) ? 'Your wedding day' : 'Your big day'}</span><b class="tk-date">${esc(fmtDate(c.event_date, { weekday: 'long' }))},<br>${esc(fmtDate(c.event_date, { month: 'long', day: 'numeric', year: 'numeric' }))}</b>${c.venue ? `<span class="tk-venue">${esc(c.venue)}</span>` : ''}${c.guests ? `<span class="tk-venue">${esc(c.guests)} guests</span>` : ''}</div>
         <div class="tk-stub"><b>${days > 0 ? days : days === 0 ? '🎉' : '✓'}</b><span>${days > 1 ? 'days to go' : days === 1 ? 'day to go' : days === 0 ? 'Today is the day!' : 'Thank you for celebrating with me!'}</span></div>
@@ -1116,6 +1117,10 @@ function renderClient(root, c, d, reload, preview) {
       ${upcoming.length ? `<div class="list">${upcoming.map(m => `<div class="row" ${goAttrs(stepGo(m))} role="link" tabindex="0" style="cursor:pointer">${bookPending(m) ? '' : chip(m.due_date)}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${m.owner === 'client' ? '<span class="pill">Your to-do</span> ' : ''}${esc(bookPending(m) ? BOOK_WAIT : m.detail || (m.owner === 'client' ? 'Something I need from you.' : "Mak's handling this."))}</span>${stepPay(m)}${isReviewStep(m) && days !== null && days <= 0 ? reviewBtn() : ''}</span><span class="chev"></span></div>`).join('')}</div>` : '<div class="list"><div class="row"><span class="grow muted">Everything is checked off. Enjoy!</span></div></div>'}
       <div class="list" style="margin-top:10px"><button class="row with-icon" data-cal><span class="ico blue">${ICONS.call}</span><span class="grow"><b>Add everything to my calendar</b><span class="sub">To-dos, payments, meetings and your big day, with reminders</span></span><span class="chev"></span></button></div>
       ${meetings.length ? `<div class="section-title">Meetings</div><div class="list">${meetings.map(m => `<div class="row">${m.starts_at ? chip(String(m.starts_at).slice(0, 10)) : ''}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${esc(fmtDateTime(m.starts_at))}${m.location ? ' · ' + esc(m.location) : ''}${m.notes ? '<br>' + esc(m.notes) : ''}</span></span></div>`).join('')}</div>` : ''}
+      <div class="mak-note"><p class="eyebrow">A note from Mak</p>
+        <div class="mn-head"><div class="mn-frame"><img src="img/mak.jpg" alt="Makenzie (Mak) Kahan" loading="lazy"></div><h2>Hi, I’m <em>Mak.</em></h2></div>
+        <p>I’m so excited to be part of your ${isWedding(c) ? 'wedding day' : 'big day'}! Everything we’re planning lives right here: your to-dos, your timeline, your payments and your people. Check things off as you go, text me anytime, and I’ll take care of the rest.</p>
+        <p class="mn-sign">xo, Mak</p></div>
       <div class="section-title">Need Mak?</div>
       <div class="list">
         <a class="row with-icon" href="sms:${esc(String(CFG.PHONE || '').replace(/\D/g, ''))}"><span class="ico green">${ICONS.text}</span><span class="grow"><b>Text Mak</b><span class="sub">${esc(CFG.PHONE)}</span></span><span class="chev"></span></a>
@@ -1133,7 +1138,7 @@ function renderClient(root, c, d, reload, preview) {
         </div>
         <button class="btn ${ros.status === 'pending' ? 'primary' : ''} block" data-review="${esc(ros.id)}" style="margin-top:10px">${ros.status === 'pending' ? 'Review and approve your timeline' : ros.status === 'changes' ? 'See your requested changes' : 'Open your timeline and comments'}</button>`
         : `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.timeline}</span><span class="grow"><b>Your ${dayWord} timeline goes here</b><span class="sub">This is your run of show: every moment of your ${dayWord}, hour by hour, from ${wed ? 'hair and makeup to your send-off' : 'setup to the last guest out'}. Once you’ve added your details on Home (Let Mak get to know you) and your Team tab, Mak builds it and shares it here for you to review and approve.</span></span></div></div>`;
-      return `${title('Timeline', `Your ${dayWord}, hour by hour.`)}
+      return `${title('Your <em>timeline</em>', `Your ${dayWord}, hour by hour.`, 'The big day')}
         <div class="section-title">Your ${dayWord} timeline</div>
         ${rosHTML}`;
     },
@@ -1157,7 +1162,7 @@ function renderClient(root, c, d, reload, preview) {
         return `<div class="row cal-item k-${i.kind}${i.done ? ' is-done' : ''}" ${i.go ? `${goAttrs(i.go)} role="link" tabindex="0" style="cursor:pointer"` : ''}>${withDate ? chip(i.date) : `<span class="kbar"></span>`}<span class="grow"><b>${esc(i.title)}</b><span class="sub">${tag}${i.sub ? '<br>' + esc(i.sub) : ''}</span>${i.pay && !i.done ? `<span style="display:block;margin-top:8px">${payNowBtn(i.pay)}</span>` : ''}</span>${i.go ? '<span class="chev"></span>' : ''}</div>`;
       };
       const dayList = byDay.get(calDay) || [], monthList = items.filter(i => i.date.slice(0, 7) === calMonth);
-      return `${title('Calendar', 'Every to-do, payment, meeting and your big day, all in one place.')}
+      return `${title('Your <em>calendar</em>', 'Every to-do, payment, meeting and your big day, all in one place.', 'Every date')}
         <button class="btn primary block" data-cal style="margin-top:14px">${ICONS.cal.replace('<svg', '<svg width="22" height="22"')} Add everything to my calendar</button>
         <p class="hub-note">Works with iPhone, Android, Mac and Windows: Apple Calendar, Google Calendar and Outlook. Every to-do, payment, meeting and your big day, with reminders.</p>
         <div class="cal-card">
@@ -1175,7 +1180,7 @@ function renderClient(root, c, d, reload, preview) {
     vendors: () => {
       const segs = isWedding(c) ? [['vendors', 'Vendors'], ['family', 'Family & VIPs'], ['party', 'Wedding party']] : [['vendors', 'Vendors'], ['vip', 'VIPs']];
       if (!segs.some(x => x[0] === teamSeg)) teamSeg = 'vendors';
-      return `${title('Your team', isWedding(c) ? 'Your vendors, family and wedding party, all in one place.' : 'Your vendors and VIPs, all in one place.')}
+      return `${title('Your <em>team</em>', isWedding(c) ? 'Your vendors, family and wedding party, all in one place.' : 'Your vendors and VIPs, all in one place.', 'Your people')}
       <div class="seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" data-seg-tab="${k}" aria-selected="${teamSeg === k}">${l}</button>`).join('')}</div>
       ${teamSeg !== 'vendors' ? peopleHTML(c, d.people, d.about, teamSeg, false) : `
       <div class="section-title">${d.vendors.length ? d.vendors.length + ' vendor' + (d.vendors.length === 1 ? '' : 's') : '&nbsp;'}</div>
@@ -1184,10 +1189,10 @@ function renderClient(root, c, d, reload, preview) {
       <p class="hub-note">Tap each vendor to add their point of contact (name, phone and email) and upload their signed contract. Mak sees everything you add.</p>`}`;
     },
     about: () => aboutPageHTML(c, d.about, false, d.files),
-    review: () => `${title('Review', 'Approve what Mak shares, or ask for changes.')}
+    review: () => `${title('Ready for <em>review</em>', 'Approve what Mak shares, or ask for changes.', 'For your OK')}
       <div class="section-title">${pending.length ? `${pending.length} waiting on you` : 'All caught up'}</div>
       ${d.reviews.length ? `<div class="list">${[...d.reviews].sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="row" data-review="${esc(r.id)}"><span class="grow"><b>${esc(r.title)}</b><span class="sub">${r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'design' ? 'Design' : 'Document'}${r.version > 1 ? ' · version ' + esc(r.version) : ''}</span></span>${statusPill(r.status)}<span class="chev"></span></button>`).join('')}</div>` : `<div class="list"><div class="row"><span class="grow muted">When Mak shares your run of show or other plans, they'll show up here.</span></div></div>`}`,
-    pay: () => `${title('Payments')}
+    pay: () => `${title('Your <em>payments</em>', '', 'Deposit &amp; balance')}
       ${d.payments.length ? `<div class="section-title">Your balance</div><div class="pay-card"><div class="big">${money(total - paid)}</div><div class="of">left of ${money(total)} total · ${money(paid)} paid</div><div class="bar"><i style="width:${total ? Math.min(100, paid / total * 100) : 0}%"></i></div></div>
         <div class="section-title">Schedule</div>
         <div class="list">${[...d.payments].sort(byDate('due_date')).map(p => { const dd = p.due_date ? daysUntil(p.due_date) : null; return `<div class="row"><span class="grow"><b>${esc(p.label)}</b><span class="sub">${p.paid_on ? 'Paid ' + esc(fmtDate(p.paid_on)) + (p.method ? ' · ' + esc(p.method) : '') + (receiptFor(p, d.files) ? `<br><button class="btn sm" data-receipt="${esc(receiptFor(p, d.files).id)}" style="margin-top:6px">View receipt ${esc(p.receipt_no)}</button>` : '') : p.due_date ? 'Due ' + esc(fmtDate(p.due_date, { weekday: 'short', month: 'short', day: 'numeric' })) : ''}</span></span><span class="end"><b style="color:var(--ink)">${money(p.amount)}</b><br>${p.paid_on ? '<span class="pill ok">Paid</span>' : dd !== null && dd < 0 ? '<span class="pill red">Past due</span>' : dd === null || dd <= 14 ? '<span class="pill amber">' + (dd === null ? 'Due now' : 'Due soon') + '</span>' : '<span class="pill dim">Upcoming</span>'}${p.paid_on || !(Number(p.amount) > 0) ? '' : '<br>' + payNowBtn(p)}</span></div>`; }).join('')}</div>
@@ -1200,7 +1205,7 @@ function renderClient(root, c, d, reload, preview) {
       const linkRow = i => i.url ? `<a class="row with-icon" href="${esc(i.url)}" target="_blank" rel="noopener"><span class="ico">${ICONS.link}</span><span class="grow"><b>${esc(i.title)}</b>${i.note ? `<span class="sub">${esc(i.note)}</span>` : ''}</span><span class="chev"></span></a>`
         : `<div class="row with-icon"><span class="ico">${ICONS.star}</span><span class="grow"><b>${esc(i.title)}</b>${i.note ? `<span class="sub">${esc(i.note)}</span>` : ''}</span></div>`;
       const ideas = d.files.filter(f => f.tag === 'inspiration');
-      return `${title('Resources', 'Mak’s favorite vendors, helpful links, tips and a place to save your ideas.')}
+      return `${title('Helpful <em>resources</em>', 'Mak’s favorite vendors, helpful links, tips and a place to save your ideas.', 'Mak’s favorites')}
         ${now ? `<div class="section-title">Tip for right now</div><div class="tip-card"><b>${esc(now.title)}</b><p>${esc(now.note || '')}</p>${next ? `<span class="tip-next">Next up: ${esc(next.title)}</span>` : ''}</div>` : ''}
         <div class="section-title">Mak’s preferred vendors</div>
         ${vendors.length ? groups(vendors).map(([cat, list]) => `<div class="hub-cat">${esc(cat)}</div><div class="list">${list.map(linkRow).join('')}</div>`).join('') + '<p class="hub-note">Tell them Mak sent you. I only recommend people I trust to show up and do it right.</p>' : '<div class="list"><div class="row"><span class="grow muted">Mak is adding her favorite vendors here. Ask her anytime for a recommendation.</span></div></div>'}
@@ -1213,14 +1218,14 @@ function renderClient(root, c, d, reload, preview) {
         <label class="btn block" style="cursor:pointer;margin-top:10px">${ICONS.upload.replace('<svg', '<svg width="22" height="22"')} Add inspiration photos<input type="file" id="ideaFile" multiple hidden accept="image/*"></label>
         <p class="hub-note">Mak can see everything you save here, so it doubles as a way to show her your vision.</p>`;
     },
-    files: () => `${title('Files', 'Share photos, your guest list or anything else with Mak.')}
+    files: () => `${title('Your <em>files</em>', 'Share photos, your guest list or anything else with Mak.', 'Shared with Mak')}
       <div class="section-title spacer">&nbsp;</div>
       <label class="btn primary block" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="22" height="22"')} Upload a photo or file<input type="file" id="cfile" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"></label>
       <div class="section-title">${d.files.some(f => f.tag !== 'inspiration') ? 'Shared files' : ''}</div>
       ${d.files.some(f => f.tag !== 'inspiration') ? `<div class="list">${d.files.filter(f => f.tag !== 'inspiration').sort(byDate('created_at')).reverse().map(f => `<button class="row" data-file="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><span class="sub">${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}From ${f.uploaded_by === 'client' ? 'you' : 'Mak'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="chev"></span></button>`).join('')}</div>` : ''}`,
   };
 
-  root.innerHTML = `<div class="wrap app">${banner}${screens[clientTab]()}</div>
+  root.innerHTML = `<div class="wrap app">${banner}${screens[clientTab]()}${footHTML()}</div>
     <nav class="tabbar" aria-label="Portal sections"><div class="in" role="tablist">${CLIENT_TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${clientTab === k}">${ICONS[k]}<span>${l}</span>${k === 'review' && pending.length ? `<span class="badge">${pending.length}</span>` : ''}</button>`).join('')}</div></nav>`;
 
   const show = (k, seg, anchor) => {
