@@ -50,7 +50,7 @@ function modal(html) {
 }
 function closeModal() { const m = $('#modal'); if (m) m.remove(); document.body.style.overflow = ''; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
-const footHTML = () => `<footer class="pfoot"><span class="pf-orn" aria-hidden="true">✦</span><p class="pf-tag">Be a guest at<br>your <em>own event.</em></p>${brandHTML('MOMENTS, LLC')}<p class="pf-meta">Dallas–Fort Worth<br><a href="mailto:${esc(CFG.EMAIL)}">${esc(CFG.EMAIL)}</a> · <a href="sms:${esc(String(CFG.PHONE || '').replace(/\D/g, ''))}">${esc(CFG.PHONE)}</a></p></footer>`;
+const footHTML = () => `<footer class="pfoot"><span class="pf-orn" aria-hidden="true">✦</span><p class="pf-tag">Be a guest at<br>your <em>own event.</em></p>${brandHTML('MOMENTS, LLC')}<p class="pf-meta">Dallas–Fort Worth<br><a href="mailto:${esc(CFG.EMAIL)}">${esc(CFG.EMAIL)}</a><br><a href="sms:${esc(String(CFG.PHONE || '').replace(/\D/g, ''))}">${esc(CFG.PHONE)}</a></p></footer>`;
 const brandHTML = sub => `<a class="brand" href="${esc(CFG.SITE_URL || '../')}"><span class="m">M</span><span><b>MAK<span>(e)</span> It Happen</b><small>${esc(sub)}</small></span></a>`;
 
 /* ---------- package plans (timeline + payment schedule) ---------- */
@@ -913,7 +913,7 @@ function calendarItems(c, d, stepGo) {
   const items = [], ev = c.event_date ? String(c.event_date).slice(0, 10) : '';
   (d.milestones || []).filter(m => m.due_date && !bookPending(m)).forEach(m => {
     const date = String(m.due_date).slice(0, 10), big = ev && date === ev && /day!/i.test(m.title || '');
-    items.push({ date, kind: big ? 'big' : m.owner === 'client' ? 'todo' : 'mak', title: m.title, sub: m.detail || '', done: !!m.done, late: stepState(m) === 'late', go: (g => g[0] === 'cal' ? null : g)(stepGo(m)), pay: paymentForStep(m, d.payments) });
+    items.push({ date, kind: big ? 'big' : m.owner === 'client' ? 'todo' : 'mak', title: m.title, sub: m.detail || '', done: !!m.done, late: stepState(m) === 'late', go: (g => g && g[0] === 'cal' ? null : g)(stepGo(m)), pay: paymentForStep(m, d.payments) });
   });
   (d.payments || []).filter(p => p.due_date && Number(p.amount) > 0).forEach(p => {
     const date = String(p.due_date).slice(0, 10);
