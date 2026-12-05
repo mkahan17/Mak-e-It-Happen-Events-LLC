@@ -746,7 +746,8 @@ const fillBarHTML = seg => `<div class="fill-bar">
     <div class="fill-h">Fill this in faster</div>
     <div class="fill-btns"><button class="btn" data-fill="contacts" data-fseg="${esc(seg)}">${ICONS.contacts}<span>Add from my contacts</span></button>
     ${CFG.AI_FILL ? `<button class="btn" data-fill="words" data-fseg="${esc(seg)}">${ICONS.pen}<span>Tell it in your own words</span></button>` : ''}</div>
-    <p class="fill-note">Pick people from your phone: their name, number and photo (if you’ve saved one) fill in for you.${CFG.AI_FILL ? ' Or just tell me who’s who, like “my sister Amy is my maid of honor.”' : ''}</p></div>`;
+    <p class="fill-note">Pick people from your phone: their name, number and photo (if you’ve saved one) fill in for you.${CFG.AI_FILL ? ' Or just tell me who’s who, like “my sister Amy is my maid of honor.”' : ''}</p>
+    <p class="fill-note fill-soc"><b>Got their Instagram or Facebook?</b> Tap anyone below to add it, so Mak can put faces to names.</p></div>`;
 function peopleHTML(c, people, about, seg, admin, noDone) {
   const a = ans(about), done = a.done || {};
   const bar = admin ? '' : fillBarHTML(seg);

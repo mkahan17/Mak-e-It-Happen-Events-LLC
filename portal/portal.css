@@ -594,3 +594,5 @@ a.soc { display: inline-block; padding: 6px 12px; border: 1px solid var(--frame,
 .rn textarea { width: 100%; min-height: 56px; }
 .rn[hidden] { display: none; }
 .rp-row > [hidden] { display: none; }
+.fill-soc { padding-top: 10px; border-top: 1px solid var(--frame, #E3E3E8); }
+.fill-soc b { color: var(--ink); font-weight: 600; }
