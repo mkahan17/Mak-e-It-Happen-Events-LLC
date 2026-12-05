@@ -978,13 +978,13 @@ async function startClient() {
   const root = $('#app');
   const head = $('#top');
   const drawHead = user => {
-    head.innerHTML = `<div class="wrap">${brandHTML(user ? user.email : 'Client portal')}${user ? `<div class="who"><button class="btn ghost sm" id="out">Sign out</button></div>` : ''}</div>`;
+    head.innerHTML = `<div class="wrap">${brandHTML('MOMENTS, LLC')}${user ? `<div class="who"><button class="btn ghost sm" id="out">Sign out</button></div>` : ''}</div>`;
     const o = $('#out'); if (o) o.addEventListener('click', async () => { await DB.signOut(); go(); });
   };
   async function go() {
     const user = await DB.getUser();
     drawHead(user);
-    if (!user) return authScreen(root, { title: 'Welcome to your portal', sub: 'MAK(e) It Happen Moments', onIn: go });
+    if (!user) return authScreen(root, { title: 'Welcome to your portal', sub: 'Client portal', onIn: go });
     root.innerHTML = '<div class="wrap"><p class="empty" style="padding:40px 0">Opening your portal…</p></div>';
     try {
       let client = await DB.myClient(user.email), preview = null;
@@ -1097,8 +1097,11 @@ function renderClient(root, c, d, reload, preview) {
 
   const screens = {
     home: () => `<div class="hello"><button class="avatar lg" data-go="about" aria-label="${d.about && d.about.photo ? 'About you' : 'Add your photo'}">${d.about && d.about.photo ? `<img alt="" src="${esc(d.about.photo)}">` : `<span>${esc(initials(c))}</span>`}${d.about && d.about.photo ? '' : `<span class="cam">${ICONS.upload.replace('<svg', '<svg width="14" height="14"')}</span>`}</button>
-        <div class="large-title"><h1>Hi ${esc(names || 'there')}!</h1><p>${[c.event_date ? esc(fmtDate(c.event_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) : '', esc(c.venue || '')].filter(Boolean).join(' · ')}</p></div></div>
-      ${days !== null ? `<div class="count-card"><div><b>${days > 0 ? days : days === 0 ? '🎉' : '✓'}</b><br><span>${days > 1 ? 'days to go' : days === 1 ? 'day to go' : days === 0 ? 'Today is the day!' : 'Thank you for celebrating with me!'}</span></div><div class="when">${esc(c.package || c.event_type || '')}${c.guests ? `<br>${esc(c.guests)} guests` : ''}</div></div>` : ''}
+        <div class="large-title"><h1>Hi <em>${esc(names || 'there')}</em>!</h1>${days === null && c.venue ? `<p>${esc(c.venue)}</p>` : ''}</div></div>
+      ${days !== null ? `<div class="count-card ticket">
+        <div class="tk-main"><span class="tk-label">${isWedding(c) ? 'Your wedding day' : 'Your big day'}</span><b class="tk-date">${esc(fmtDate(c.event_date, { weekday: 'long' }))},<br>${esc(fmtDate(c.event_date, { month: 'long', day: 'numeric', year: 'numeric' }))}</b>${c.venue ? `<span class="tk-venue">${esc(c.venue)}</span>` : ''}${c.guests ? `<span class="tk-venue">${esc(c.guests)} guests</span>` : ''}</div>
+        <div class="tk-stub"><b>${days > 0 ? days : days === 0 ? '🎉' : '✓'}</b><span>${days > 1 ? 'days to go' : days === 1 ? 'day to go' : days === 0 ? 'Today is the day!' : 'Thank you for celebrating with me!'}</span></div>
+      </div>` : ''}
       ${payAlerts.length || pending.length || vendorTodo || late.length || vDue.length ? `<div class="section-title">Needs your attention</div><div class="list">
         ${late.map(m => `<button class="row with-icon" ${goAttrs(stepGo(m))}><span class="ico red">${ICONS.timeline}</span><span class="grow"><b>${esc(m.title)}</b><span class="sub"><span class="pill red">Past due</span> Was due ${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}</span></span><span class="chev"></span></button>`).join('')}
         ${vDue.map(x => `<button class="row with-icon" data-go="vendors" data-seg="vendors"><span class="ico amber">${ICONS.pay}</span><span class="grow"><b>Pay ${esc(x.v.name || 'your vendor')}’s balance${x.bal ? ' · ' + esc(x.bal) : ''}</b><span class="sub">${payDueText(x.dd)} · paid straight to them</span></span><span class="chev"></span></button>`).join('')}
@@ -1188,7 +1191,7 @@ function renderClient(root, c, d, reload, preview) {
       ${d.payments.length ? `<div class="section-title">Your balance</div><div class="pay-card"><div class="big">${money(total - paid)}</div><div class="of">left of ${money(total)} total · ${money(paid)} paid</div><div class="bar"><i style="width:${total ? Math.min(100, paid / total * 100) : 0}%"></i></div></div>
         <div class="section-title">Schedule</div>
         <div class="list">${[...d.payments].sort(byDate('due_date')).map(p => { const dd = p.due_date ? daysUntil(p.due_date) : null; return `<div class="row"><span class="grow"><b>${esc(p.label)}</b><span class="sub">${p.paid_on ? 'Paid ' + esc(fmtDate(p.paid_on)) + (p.method ? ' · ' + esc(p.method) : '') + (receiptFor(p, d.files) ? `<br><button class="btn sm" data-receipt="${esc(receiptFor(p, d.files).id)}" style="margin-top:6px">View receipt ${esc(p.receipt_no)}</button>` : '') : p.due_date ? 'Due ' + esc(fmtDate(p.due_date, { weekday: 'short', month: 'short', day: 'numeric' })) : ''}</span></span><span class="end"><b style="color:var(--ink)">${money(p.amount)}</b><br>${p.paid_on ? '<span class="pill ok">Paid</span>' : dd !== null && dd < 0 ? '<span class="pill red">Past due</span>' : dd === null || dd <= 14 ? '<span class="pill amber">' + (dd === null ? 'Due now' : 'Due soon') + '</span>' : '<span class="pill dim">Upcoming</span>'}${p.paid_on || !(Number(p.amount) > 0) ? '' : '<br>' + payNowBtn(p)}</span></div>`; }).join('')}</div>
-        ${howToPayHTML()}` : '<div class="section-title">&nbsp;</div><div class="list"><div class="row"><span class="grow muted">Your payment schedule will show here.</span></div></div>'}`,
+        ${howToPayHTML()}` : '<div class="section-title spacer">&nbsp;</div><div class="list"><div class="row"><span class="grow muted">Your payment schedule will show here.</span></div></div>'}`,
     plan: () => {
       const items = (d.hub || []).filter(i => i.active !== false && (i.audience === 'all' || i.audience === audienceOf(c))).sort((a, b) => (a.sort || 0) - (b.sort || 0));
       const vendors = items.filter(i => i.section === 'vendor'), tools = items.filter(i => i.section === 'tool');
@@ -1211,7 +1214,7 @@ function renderClient(root, c, d, reload, preview) {
         <p class="hub-note">Mak can see everything you save here, so it doubles as a way to show her your vision.</p>`;
     },
     files: () => `${title('Files', 'Share photos, your guest list or anything else with Mak.')}
-      <div class="section-title">&nbsp;</div>
+      <div class="section-title spacer">&nbsp;</div>
       <label class="btn primary block" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="22" height="22"')} Upload a photo or file<input type="file" id="cfile" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"></label>
       <div class="section-title">${d.files.some(f => f.tag !== 'inspiration') ? 'Shared files' : ''}</div>
       ${d.files.some(f => f.tag !== 'inspiration') ? `<div class="list">${d.files.filter(f => f.tag !== 'inspiration').sort(byDate('created_at')).reverse().map(f => `<button class="row" data-file="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><span class="sub">${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}From ${f.uploaded_by === 'client' ? 'you' : 'Mak'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="chev"></span></button>`).join('')}</div>` : ''}`,
