@@ -543,3 +543,16 @@ body.client {
 .client .ah-in h2 { margin: 0; font-family: var(--display); font-size: 38px; line-height: 1.04; font-weight: 500; color: #fff; }
 .client .ah-in h2 em { color: #4FC9C0; }
 .client .auth .card { position: relative; z-index: 2; width: min(420px, calc(100% - 32px)); margin: -44px auto 0; }
+
+/* "Add everything to my calendar" stands out: a turquoise card with a black calendar tile (Home and Calendar tab). */
+.cal-cta { display: flex; align-items: center; gap: 14px; width: 100%; margin: 14px 0 0; padding: 16px 14px 16px 16px; border: 0; border-radius: var(--radius); background: #4FC9C0; color: #111; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cal-cta .cc-ico { flex: none; width: 46px; height: 46px; display: grid; place-items: center; background: #111; color: #4FC9C0; border-radius: calc(var(--radius) / 2); }
+.cal-cta .cc-ico svg { width: 24px; height: 24px; }
+.cal-cta .cc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cal-cta .cc-txt b { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.cal-cta .cc-txt span { margin-top: 3px; font-size: 14px; line-height: 1.4; color: rgba(17, 17, 17, 0.75); }
+.cal-cta .cc-go { flex: none; font-size: 30px; line-height: 1; margin-top: -3px; }
+.cal-cta:hover { background: #3FBFB5; }
+.cal-cta:active { background: #38AFA6; }
+.client .cal-cta .cc-txt b { font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+.client .cal-cta .cc-txt span { margin-top: 5px; }

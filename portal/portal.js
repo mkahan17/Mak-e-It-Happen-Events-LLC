@@ -50,6 +50,7 @@ function modal(html) {
 }
 function closeModal() { const m = $('#modal'); if (m) m.remove(); document.body.style.overflow = ''; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+const calCTA = () => `<button class="cal-cta" data-cal><span class="cc-ico">${ICONS.cal}</span><span class="cc-txt"><b>Add everything to my calendar</b><span>To-dos, payments, meetings and your big day, with reminders</span></span><span class="cc-go" aria-hidden="true">›</span></button>`;
 const footHTML = () => `<footer class="pfoot"><span class="pf-orn" aria-hidden="true">✦</span><p class="pf-tag">Be a guest at<br>your <em>own event.</em></p>${brandHTML('MOMENTS, LLC')}<p class="pf-meta">Dallas–Fort Worth<br><a href="mailto:${esc(CFG.EMAIL)}">${esc(CFG.EMAIL)}</a><br><a href="sms:${esc(String(CFG.PHONE || '').replace(/\D/g, ''))}">${esc(CFG.PHONE)}</a></p></footer>`;
 const brandHTML = sub => `<a class="brand" href="${esc(CFG.SITE_URL || '../')}"><span class="m">M</span><span><b>MAK<span>(e)</span> It Happen</b><small>${esc(sub)}</small></span></a>`;
 
@@ -586,9 +587,11 @@ function aboutStatus(c, about, people, files) {
     wedding ? { key: 'people', go: 'vendors', seg: 'family', title: 'Add your family & wedding party', sub: [fam.length && `${fam.length} family & VIPs`, ...['p1', 'p2'].map(s => { const l = party.filter(p => (p.side || 'p1') === s); return l.length ? l.length + ' ' + partyWord(c, s, l) : ''; })].filter(Boolean).join(' · ') || 'Parents, grandparents, bridesmaids and groomsmen', done: !!done.people }
       : { key: 'people', go: 'vendors', seg: 'vip', title: 'Add your VIPs', sub: fam.length ? `${fam.length} added` : 'The guest of honor and key people', done: !!done.people },
     { key: 'vision', go: 'about', anchor: 'vision', title: 'Your colors, vision & venue', sub: (() => { const pl = palette(a), n = inspoFiles(files).length, vn = inspoFiles(files, 'venue').length, pin = filled((a.vision || {}).pinterest), vc = filled((a.venue || {}).name); return [pl.length && pl.map(x => x.name).join(', '), n && `${n} inspiration photo${n === 1 ? '' : 's'}`, pin && 'Pinterest board ✓', vc && 'Venue contact ✓', vn && `${vn} venue photo${vn === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || 'Your colors, Pinterest board, inspiration photos and your venue contact'; })(), done: palette(a).length > 0 || filled((a.vision || {}).describe) },
+    wedding ? { key: 'honeymoon', go: 'about', anchor: 'honeymoon', title: 'Your honeymoon', sub: honeymoonSub(a.honeymoon || {}), done: filled((a.honeymoon || {}).where) || /^not taking/i.test((a.honeymoon || {}).plans || '') } : null,
     { key: 'moments', go: 'about', anchor: 'moments', title: wedding ? 'Special moments & your day-of point person' : 'Special moments & your point person', sub: filled((a.dayof || {}).name) ? 'Point person: ' + a.dayof.name : 'Grandparents, traditions, who Mak calls on the day', done: !!done.moments },
   ];
-  return { rows, left: rows.filter(r => !r.done).length };
+  const list = rows.filter(Boolean);
+  return { rows: list, left: list.filter(r => !r.done).length };
 }
 // Photos are cropped to a circle on the phone and saved small: 600px for the portal, 200px for the Client Book.
 function cropPhoto(file) {
@@ -666,6 +669,25 @@ function visionHTML(c, a, files, admin) {
       <label class="btn block" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="22" height="22"')} Add venue photos<input type="file" data-venue-up multiple hidden accept="image/*"></label>
     </div>`;
 }
+// Honeymoon (weddings): plans, where, when they leave and get back, and anything to plan around.
+const HONEYMOON_PLANS = ['Yes, it’s booked!', 'Yes, still planning', 'Taking one later', 'Not taking one'];
+const shortDate = iso => fmtDate(iso, { month: 'short', day: 'numeric' });
+function honeymoonSub(h) {
+  if (/^not taking/i.test(h.plans || '')) return 'Not taking one';
+  const when = filled(h.leave) ? (filled(h.back) ? `${shortDate(h.leave)} – ${shortDate(h.back)}` : 'Leaving ' + shortDate(h.leave)) : '';
+  return [filled(h.where) && h.where, when].filter(Boolean).join(' · ') || (h.plans === 'Taking one later' ? 'Taking one later' : 'Where you’re going and when');
+}
+function honeymoonHTML(a, admin) {
+  const h = a.honeymoon || {};
+  return `<div class="section-title" id="honeymoon">${admin ? 'Their' : 'Your'} honeymoon</div>
+    <div class="qcard"><p class="dim" style="margin:0;font-size:15px">${admin ? 'Where they’re going and when.' : 'Where are you two headed, and when? If you’re leaving right after the wedding, let me know so I can plan around it.'}</p>
+      <label class="f">Honeymoon plans<select data-ans="honeymoon.plans"><option value="">Choose one</option>${HONEYMOON_PLANS.map(o => `<option ${h.plans === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
+      ${qInput('honeymoon', ['where', 'Where are you going?', 'Cancún, Italy, still deciding…'], h.where)}
+      <label class="f">When do you leave?<input type="date" data-ans="honeymoon.leave" value="${esc(h.leave || '')}"></label>
+      <label class="f">When are you back?<input type="date" data-ans="honeymoon.back" value="${esc(h.back || '')}"></label>
+      ${qInput('honeymoon', ['notes', 'Flight times or anything to plan around', 'Early flight the next morning…'], h.notes)}
+    </div>`;
+}
 function aboutPageHTML(c, about, admin, files) {
   const a = ans(about), ns = coupleNames(c), wedding = isWedding(c), done = a.done || {};
   const card = (n, k) => { const x = a[k] || {}, cnt = knowCount(c, a, k);
@@ -690,6 +712,7 @@ function aboutPageHTML(c, about, admin, files) {
     <div class="qcard"><p class="dim" style="margin:0;font-size:15px">Who should Mak call with family questions on the day, so ${admin ? 'the couple never has to' : 'you never have to'}?</p>
       ${qInput('dayof', ['name', 'Name', 'Aunt Lisa'], (a.dayof || {}).name)}${qInput('dayof', ['relation', 'How they’re related', 'Kylie’s aunt'], (a.dayof || {}).relation)}
       <label class="f">Phone<input type="tel" data-ans="dayof.phone" value="${esc((a.dayof || {}).phone || '')}" placeholder="817-555-0100"></label></div>
+    ${wedding ? honeymoonHTML(a, admin) : ''}
     <div class="section-title">Anything Mak should know?</div>
     <div class="qcard"><textarea data-ans="private" rows="3" placeholder="Divorced parents who shouldn’t stand together in photos, someone who needs space, a sensitive topic…">${esc(a.private || '')}</textarea>
       <span class="dim" style="font-size:14px">Only ${admin ? 'they' : 'you'} and Mak see this.</span></div>
@@ -1115,7 +1138,7 @@ function renderClient(root, c, d, reload, preview) {
         <p class="hub-note">Your coffee order, favorite flowers, your people: the little things, so I can take care of you on the big day.</p>` : ''}
       <div class="section-title">${weekOf ? (isWedding(c) ? 'Your wedding week' : 'Your event week') : 'Coming up next'}</div>
       ${upcoming.length ? `<div class="list">${upcoming.map(m => `<div class="row" ${goAttrs(stepGo(m))} role="link" tabindex="0" style="cursor:pointer">${bookPending(m) ? '' : chip(m.due_date)}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${m.owner === 'client' ? '<span class="pill">Your to-do</span> ' : ''}${esc(bookPending(m) ? BOOK_WAIT : m.detail || (m.owner === 'client' ? 'Something I need from you.' : "Mak's handling this."))}</span>${stepPay(m)}${isReviewStep(m) && days !== null && days <= 0 ? reviewBtn() : ''}</span><span class="chev"></span></div>`).join('')}</div>` : '<div class="list"><div class="row"><span class="grow muted">Everything is checked off. Enjoy!</span></div></div>'}
-      <div class="list" style="margin-top:10px"><button class="row with-icon" data-cal><span class="ico blue">${ICONS.call}</span><span class="grow"><b>Add everything to my calendar</b><span class="sub">To-dos, payments, meetings and your big day, with reminders</span></span><span class="chev"></span></button></div>
+      ${calCTA()}
       ${meetings.length ? `<div class="section-title">Meetings</div><div class="list">${meetings.map(m => `<div class="row">${m.starts_at ? chip(String(m.starts_at).slice(0, 10)) : ''}<span class="grow"><b>${esc(m.title)}</b><span class="sub">${esc(fmtDateTime(m.starts_at))}${m.location ? ' · ' + esc(m.location) : ''}${m.notes ? '<br>' + esc(m.notes) : ''}</span></span></div>`).join('')}</div>` : ''}
       <div class="mak-note"><p class="eyebrow">A note from Mak</p>
         <div class="mn-head"><div class="mn-frame"><img src="img/mak.jpg" alt="Makenzie (Mak) Kahan" loading="lazy"></div><h2>Hi, I’m <em>Mak.</em></h2></div>
@@ -1163,7 +1186,7 @@ function renderClient(root, c, d, reload, preview) {
       };
       const dayList = byDay.get(calDay) || [], monthList = items.filter(i => i.date.slice(0, 7) === calMonth);
       return `${title('Your <em>calendar</em>', 'Every to-do, payment, meeting and your big day, all in one place.', 'Every date')}
-        <button class="btn primary block" data-cal style="margin-top:14px">${ICONS.cal.replace('<svg', '<svg width="22" height="22"')} Add everything to my calendar</button>
+        ${calCTA()}
         <p class="hub-note">Works with iPhone, Android, Mac and Windows: Apple Calendar, Google Calendar and Outlook. Every to-do, payment, meeting and your big day, with reminders.</p>
         <div class="cal-card">
           <div class="cal-head"><button class="cal-nav" data-calm="-1" aria-label="Previous month">‹</button><b>${esc(monthName)}</b><button class="cal-nav" data-calm="1" aria-label="Next month">›</button></div>
