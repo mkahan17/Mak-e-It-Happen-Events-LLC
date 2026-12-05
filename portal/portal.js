@@ -262,6 +262,7 @@ const Demo = (() => {
     async setPassword() { return true; },
     onRecovery() {},
     async isAdmin() { return true; },
+    async accessToken() { return 'sample'; },
     async list(table, clientId) {
       load();
       if (table === 'comments') { const ids = new Set(db.reviews.filter(r => !clientId || r.client_id === clientId).map(r => r.id)); return ok(db.comments.filter(c => ids.has(c.review_id))); }
@@ -318,6 +319,7 @@ const Live = (() => {
     async setPassword(password) { must(await sb.auth.updateUser({ password })); return true; },
     onRecovery(cb) { sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') cb(); }); },
     async isAdmin() { const { data, error } = await sb.rpc('is_admin'); return !error && !!data; },
+    async accessToken() { const { data } = await sb.auth.getSession(); return (data && data.session && data.session.access_token) || ''; },
     async list(table, clientId) {
       let q = sb.from(table).select('*');
       if (clientId && table === 'clients') q = q.eq('id', clientId);
@@ -571,8 +573,23 @@ function partyWord(c, side, list) {
 function personFacts(p) {
   const x = p.details || {};
   return [p.phone, x.attending && 'Coming: ' + x.attending, x.seat && 'Seat up front', x.escort && 'Escort: ' + x.escort, x.help, x.walks && 'Walks with ' + x.walks,
-    x.hair === 'Yes' && 'Hair & makeup', x.attire, x.rings && 'Holding the rings', x.parent && 'Parent: ' + x.parent, x.email].filter(Boolean);
+    x.hair === 'Yes' && 'Hair & makeup', x.attire, x.rings && 'Holding the rings', x.parent && 'Parent: ' + x.parent, x.email, x.instagram && '@' + x.instagram, x.facebook && !x.instagram && 'Facebook'].filter(Boolean);
 }
+// Instagram and Facebook: keep just the handle (or a Facebook profile link) and show tap-to-open links.
+function socialHandle(v) {
+  let s = String(v || '').trim();
+  if (!s) return '';
+  const fbId = s.match(/profile\.php\?id=(\d+)/i);
+  if (fbId) return 'profile.php?id=' + fbId[1];
+  s = s.replace(/^https?:\/\//i, '').replace(/^(www\.|m\.|web\.)/i, '').replace(/^(instagram\.com|facebook\.com|fb\.com|instagr\.am)\//i, '');
+  s = s.replace(/[?#].*$/, '').replace(/\/+$/, '').replace(/^@+/, '').split('/')[0];
+  return s.replace(/\s+/g, '').slice(0, 60);
+}
+const socialUrl = (net, h) => !h ? '' : (net === 'instagram' ? 'https://www.instagram.com/' : 'https://www.facebook.com/') + encodeURI(h);
+const socialLinksHTML = det => [['instagram', 'Instagram'], ['facebook', 'Facebook']].filter(([k]) => det && det[k])
+  .map(([k, l]) => `<a class="soc" href="${esc(socialUrl(k, det[k]))}" target="_blank" rel="noopener">${l}: ${k === 'instagram' ? '@' : ''}${esc(det[k])}</a>`).join('');
+// Pings the email script so approvals, notes and replies go out right away (it also runs every 5 minutes on its own).
+function pingNotify() { if (!CFG.NOTIFY_URL) return; try { fetch(CFG.NOTIFY_URL, { mode: 'no-cors', keepalive: true }).catch(() => {}); } catch (e) {} }
 function avatarHTML(src, text, cls = '', attrs = '') {
   return `<span class="avatar ${cls}" ${attrs}>${src ? `<img alt="" src="${esc(src)}">` : `<span>${esc(text || '')}</span>`}</span>`;
 }
@@ -724,8 +741,15 @@ function aboutPageHTML(c, about, admin, files) {
     <p class="saved-note" id="savedNote" role="status">${admin ? 'Changes save as you go.' : 'Everything saves as you go. Mak sees it right away.'}</p>`;
 }
 // Family & VIPs / Wedding party / VIPs, inside the Team tab (client) and the About & family tab (admin).
+const SEG_GROUPS = { family: ['parents', 'grandparents', 'vip'], party: ['party', 'little', 'ceremony'], vip: ['vip'] };
+const fillBarHTML = seg => `<div class="fill-bar">
+    <div class="fill-h">Fill this in faster</div>
+    <div class="fill-btns"><button class="btn" data-fill="contacts" data-fseg="${esc(seg)}">${ICONS.contacts}<span>Add from my contacts</span></button>
+    ${CFG.AI_FILL ? `<button class="btn" data-fill="words" data-fseg="${esc(seg)}">${ICONS.pen}<span>Tell it in your own words</span></button>` : ''}</div>
+    <p class="fill-note">Pick people from your phone: their name, number and photo (if you’ve saved one) fill in for you.${CFG.AI_FILL ? ' Or just tell me who’s who, like “my sister Amy is my maid of honor.”' : ''}</p></div>`;
 function peopleHTML(c, people, about, seg, admin, noDone) {
   const a = ans(about), done = a.done || {};
+  const bar = admin ? '' : fillBarHTML(seg);
   const row = p => `<button class="row" data-person="${esc(p.id)}">${avatarHTML(p.photo, (p.name || '?')[0], 'sm')}<span class="grow"><b>${esc(p.name)}</b><span class="sub">${esc(personLabel(c, p))}${personFacts(p).length ? ' · ' + personFacts(p).map(esc).join(' · ') : ''}</span></span><span class="chev"></span></button>`;
   const block = (title, list, add, note) => `<div class="section-title">${esc(title)}${list.length ? ` · ${list.length}` : ''}</div>
     <div class="list">${list.sort(byPerson).map(row).join('')}<button class="row add-row" data-add="${esc(add.grp)}" data-side="${esc(add.side || '')}"><span class="plus">+</span><span class="grow"><b style="color:var(--tint)">${esc(add.label)}</b>${note ? `<span class="sub">${esc(note)}</span>` : ''}</span></button></div>`;
@@ -733,7 +757,7 @@ function peopleHTML(c, people, about, seg, admin, noDone) {
   const doneBtn = noDone ? '' : done.people ? `<p class="hub-note"><span class="pill ok">✓ Marked done</span> ${admin ? '' : 'You can still add people anytime.'}</p>` : `<div class="actions" style="margin-top:16px"><button class="btn block" data-done="people">✓ That’s everyone for now</button></div>`;
   if (seg === 'party') {
     const s1 = of('party', 'p1'), s2 = of('party', 'p2'), lit = of('little');
-    return `<div class="stats"><div class="stat"><b>${s1.length}</b><span>${partyWord(c, 'p1', s1)}</span></div><div class="stat"><b>${s2.length}</b><span>${partyWord(c, 'p2', s2)}</span></div>${lit.length ? `<div class="stat"><b>${lit.length}</b><span>little one${lit.length === 1 ? '' : 's'}</span></div>` : ''}</div>
+    return `${bar}<div class="stats"><div class="stat"><b>${s1.length}</b><span>${partyWord(c, 'p1', s1)}</span></div><div class="stat"><b>${s2.length}</b><span>${partyWord(c, 'p2', s2)}</span></div>${lit.length ? `<div class="stat"><b>${lit.length}</b><span>little one${lit.length === 1 ? '' : 's'}</span></div>` : ''}</div>
       ${block(sideName(c, 'p1') + '’s side', s1, { grp: 'party', side: 'p1', label: 'Add to ' + sideName(c, 'p1') + '’s side' })}
       ${c.partner ? block(sideName(c, 'p2') + '’s side', s2, { grp: 'party', side: 'p2', label: 'Add to ' + sideName(c, 'p2') + '’s side' }) : ''}
       ${block('Flower girls & ring bearers', lit, { grp: 'little', label: PEOPLE_GROUPS.little.add })}
@@ -742,11 +766,154 @@ function peopleHTML(c, people, about, seg, admin, noDone) {
       <div class="qcard">${coupleNames(c).map((n, i) => qInput('ready', [i ? 'p2' : 'p1', `Where is ${n} getting ready?`, 'Bridal suite, a hotel room, home…'], (a.ready || {})[i ? 'p2' : 'p1'])).join('')}</div>
       ${doneBtn}`;
   }
-  if (seg === 'vip') return `${block('Your VIPs', of('vip'), { grp: 'vip', label: 'Add a VIP' }, 'The guest of honor, family or key people, so I know who’s who.')}${doneBtn}`;
-  return `${block('Parents', of('parents'), { grp: 'parents', label: PEOPLE_GROUPS.parents.add })}
+  if (seg === 'vip') return `${bar}${block('Your VIPs', of('vip'), { grp: 'vip', label: 'Add a VIP' }, 'The guest of honor, family or key people, so I know who’s who.')}${doneBtn}`;
+  return `${bar}${block('Parents', of('parents'), { grp: 'parents', label: PEOPLE_GROUPS.parents.add })}
     ${block('Grandparents', of('grandparents'), { grp: 'grandparents', label: PEOPLE_GROUPS.grandparents.add })}
     ${block('Other VIPs', of('vip'), { grp: 'vip', label: PEOPLE_GROUPS.vip.add }, PEOPLE_GROUPS.vip.note)}
     ${doneBtn}`;
+}
+// A square photo from a contact (Blob or data URL), the same sizes the photo cropper makes.
+function squarePhoto(src) {
+  return new Promise(resolve => {
+    if (!src) return resolve(null);
+    const url = typeof src === 'string' ? src : URL.createObjectURL(src), img = new Image();
+    const done = v => { if (typeof src !== 'string') URL.revokeObjectURL(url); resolve(v); };
+    img.onerror = () => done(null);
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight); if (!s) return done(null);
+      const out = (S, q) => { const cv = document.createElement('canvas'); cv.width = cv.height = S; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, S, S); cx.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, S, S); return cv.toDataURL('image/jpeg', q); };
+      done({ photo: out(600, 0.84), thumb: out(200, 0.8) });
+    };
+    img.src = url;
+  });
+}
+// Contact cards (.vcf) from iPhone, Android or a computer: name, phone, email, photo, Instagram and Facebook.
+function parseVCards(text) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
+  const unesc = v => v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
+  const cards = []; let cur = null;
+  lines.forEach(line => {
+    if (/^BEGIN:VCARD/i.test(line)) { cur = {}; return; }
+    if (/^END:VCARD/i.test(line)) { if (cur) cards.push(cur); cur = null; return; }
+    if (!cur) return;
+    const i = line.indexOf(':'); if (i < 0) return;
+    const key = line.slice(0, i), val = line.slice(i + 1), K = key.toUpperCase(), name = K.split(';')[0].split('.').pop();
+    if (name === 'FN' && !cur.name) cur.name = unesc(val);
+    else if (name === 'N' && !cur.n) cur.n = val.split(';').map(unesc);
+    else if (name === 'TEL' && !cur.phone) cur.phone = val.replace(/^tel:/i, '').trim();
+    else if (name === 'EMAIL' && !cur.email) cur.email = val.trim();
+    else if (name === 'PHOTO' && !cur.photo) {
+      if (/^data:image\//i.test(val)) cur.photo = val.trim();
+      else if (/ENCODING=B|BASE64/.test(K)) { const t = (K.match(/TYPE=(JPEG|JPG|PNG|GIF|HEIC)/) || [])[1] || 'JPEG'; cur.photo = 'data:image/' + (t === 'JPG' ? 'jpeg' : t.toLowerCase()) + ';base64,' + val.replace(/\s+/g, ''); }
+    } else if (name === 'X-SOCIALPROFILE' || name === 'URL' || name === 'X-INSTAGRAM' || name === 'X-FACEBOOK') {
+      const v = unesc(val), low = (K + ' ' + v).toLowerCase();
+      const handle = v.replace(/^x-apple:/i, '');
+      if (/instagram/.test(low) && !cur.instagram) cur.instagram = socialHandle(handle);
+      else if (/facebook|fb\.com/.test(low) && !cur.facebook) cur.facebook = socialHandle(handle);
+    }
+  });
+  return cards.map(x => ({ name: x.name || (x.n ? [x.n[1], x.n[2], x.n[0]].filter(Boolean).join(' ') : ''), phone: x.phone || '', email: x.email || '', photo: x.photo || null, instagram: x.instagram || '', facebook: x.facebook || '' })).filter(x => x.name || x.phone);
+}
+// Before anything is saved: they check each person and pick who they are (role and side).
+function reviewPeople(c, seg, list, { admin, onSaved, intro }) {
+  const groups = (SEG_GROUPS[seg] || ['vip']).filter(gk => PEOPLE_GROUPS[gk]);
+  const sided = isWedding(c) && !!c.partner;
+  const roleOpts = sel => groups.map(gk => `<optgroup label="${esc(PEOPLE_GROUPS[gk].title)}">${PEOPLE_GROUPS[gk].roles.map(r => `<option value="${esc(gk + '|' + r)}" ${sel === gk + '|' + r ? 'selected' : ''}>${esc(r)}</option>`).join('')}<option value="${esc(gk + '|')}" ${sel === gk + '|' ? 'selected' : ''}>Other (${esc(PEOPLE_GROUPS[gk].title.toLowerCase())})</option></optgroup>`).join('');
+  const guess = p => { const gk = groups.includes(p.grp) ? p.grp : null; if (gk && p.role && PEOPLE_GROUPS[gk].roles.includes(p.role)) return gk + '|' + p.role; for (const g of groups) if (p.role && PEOPLE_GROUPS[g].roles.some(r => r.toLowerCase() === String(p.role).toLowerCase())) return g + '|' + PEOPLE_GROUPS[g].roles.find(r => r.toLowerCase() === String(p.role).toLowerCase()); return gk ? gk + '|' : ''; };
+  const items = list.map((p, i) => Object.assign({ i, keep: true, sel: guess(p), side: ['p1', 'p2', 'both'].includes(p.side) ? p.side : 'p1' }, p));
+  const m = modal(`<header><div><div class="eyebrow">Check before adding</div><h2>${items.length} ${items.length === 1 ? 'person' : 'people'}</h2></div><button class="btn ghost sm" data-close>Cancel</button></header>
+    <p class="dim" style="margin:0;font-size:15px">${esc(intro || 'Pick who each person is, fix anything that’s off, then add them.')}</p>
+    <div class="rp-list">${items.map(p => `<div class="rp" data-i="${p.i}">
+      <div class="rp-top">${avatarHTML(p.photo && p.photo.thumb ? p.photo.thumb : null, (p.name || '?')[0], 'sm')}<input type="text" data-rp="name" value="${esc(p.name || '')}" placeholder="Name" aria-label="Name"><button class="btn ghost sm" data-rp-x aria-label="Don't add">✕</button></div>
+      <div class="rp-row"><select data-rp="sel" aria-label="Who are they?"><option value="">Who are they?</option>${roleOpts(p.sel)}</select>
+      ${sided ? `<select data-rp="side" aria-label="Whose side"><option value="p1" ${p.side === 'p1' ? 'selected' : ''}>${esc(sideName(c, 'p1'))}’s side</option><option value="p2" ${p.side === 'p2' ? 'selected' : ''}>${esc(sideName(c, 'p2'))}’s side</option><option value="both" ${p.side === 'both' ? 'selected' : ''}>Both</option></select>` : ''}</div>
+      <div class="rp-row"><input type="tel" data-rp="phone" value="${esc(p.phone || '')}" placeholder="Phone" aria-label="Phone"><input type="text" data-rp="instagram" value="${esc(p.instagram ? '@' + socialHandle(p.instagram) : '')}" placeholder="@instagram" aria-label="Instagram" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
+      ${p.notes ? `<p class="dim rp-note">${esc(p.notes)}</p>` : ''}</div>`).join('')}</div>
+    <div class="actions"><button class="btn primary block" id="rpAdd">Add ${items.length === 1 ? 'them' : 'everyone'}</button></div>`);
+  m.querySelectorAll('[data-rp-x]').forEach(b => b.addEventListener('click', () => { const el = b.closest('.rp'); el.classList.toggle('off'); b.textContent = el.classList.contains('off') ? '↺' : '✕'; }));
+  // "Whose side" only for parents, grandparents and the wedding party.
+  const sideFor = el => { const sel = el.querySelector('[data-rp="sel"]'), sd = el.querySelector('[data-rp="side"]'); if (!sd) return; const g = PEOPLE_GROUPS[(sel.value || '|').split('|')[0]]; sd.hidden = !!(g && !g.sided); };
+  m.querySelectorAll('.rp').forEach(el => { sideFor(el); el.querySelector('[data-rp="sel"]').addEventListener('change', () => sideFor(el)); });
+  m.querySelector('#rpAdd').addEventListener('click', async e => {
+    const rows = [...m.querySelectorAll('.rp:not(.off)')].map(el => {
+      const p = items[Number(el.dataset.i)], v = k => { const x = el.querySelector(`[data-rp="${k}"]`); return x ? x.value.trim() : ''; };
+      const [gk, role] = (v('sel') || '|').split('|');
+      return { p, el, name: v('name'), gk, role, side: v('side') || 'p1', phone: v('phone'), instagram: socialHandle(v('instagram')) };
+    });
+    if (!rows.length) return toast('Nobody left to add.');
+    const missing = rows.find(r => !r.name || !r.gk);
+    if (missing) { missing.el.scrollIntoView({ block: 'center' }); return toast(!missing.name ? 'Add a name for everyone.' : 'Pick who each person is.'); }
+    e.target.disabled = true; e.target.textContent = 'Adding…';
+    let added = 0;
+    for (const [n, r] of rows.entries()) {
+      const g = PEOPLE_GROUPS[r.gk];
+      const details = {}; if (r.instagram) details.instagram = r.instagram; const fb = socialHandle(r.p.facebook); if (fb) details.facebook = fb; if (r.p.email) details.email = r.p.email; if (r.p.notes) details.notes = r.p.notes;
+      try {
+        await DB.insert('client_people', { client_id: c.id, grp: r.gk, side: g.sided && sided ? r.side : (g.sided ? 'p1' : null), role: r.role, name: r.name, phone: r.phone, pronounce: '', details, photo: (r.p.photo && r.p.photo.photo) || null, photo_thumb: (r.p.photo && r.p.photo.thumb) || null, sort: 100 + n, added_by: admin ? 'mak' : 'client', updated_at: new Date().toISOString() });
+        added++;
+      } catch (err) { toast(aboutErr(err, admin)); break; }
+    }
+    if (added) { closeModal(); toast(`Added ${added} ${added === 1 ? 'person' : 'people'}. Mak can see ${added === 1 ? 'them' : 'everyone'} now.`); onSaved(); }
+    else { e.target.disabled = false; e.target.textContent = 'Try again'; }
+  });
+}
+async function fillFromContacts(c, seg, opts) {
+  if (opts.preview) return toast('Preview only: your client adds people from their own login.');
+  if ('contacts' in navigator && 'ContactsManager' in window) {
+    let props = ['name', 'tel', 'email'];
+    try { const ok = await navigator.contacts.getProperties(); if (ok.includes('icon')) props.push('icon'); props = props.filter(x => ok.includes(x)); } catch (e) {}
+    let picked = [];
+    try { picked = await navigator.contacts.select(props, { multiple: true }); } catch (e) { return contactCardSheet(c, seg, opts); }
+    if (!picked || !picked.length) return;
+    const list = [];
+    for (const x of picked) list.push({ name: (x.name || [])[0] || '', phone: (x.tel || [])[0] || '', email: (x.email || [])[0] || '', photo: x.icon && x.icon[0] ? await squarePhoto(x.icon[0]) : null });
+    const keep = list.filter(x => x.name || x.phone);
+    if (!keep.length) return toast('Those contacts didn’t have a name or number.');
+    return reviewPeople(c, seg, keep, Object.assign({ intro: 'From your contacts. Pick who each person is, then add them.' }, opts));
+  }
+  contactCardSheet(c, seg, opts);
+}
+// iPhone (and computers): Apple doesn't let websites open the contact list, so they share a contact card instead.
+function contactCardSheet(c, seg, opts) {
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const m = modal(`<header><div><div class="eyebrow">Add from my contacts</div><h2>Share a contact card</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+    ${ios ? `<ol class="steps-list"><li>Open your <b>Contacts</b> app and tap the person.</li><li>Tap <b>Share Contact</b>, then <b>Save to Files</b>.</li><li>Come back here and tap <b>Choose contact cards</b>. You can pick several at once.</li></ol>`
+      : `<p class="dim" style="margin:0;font-size:15px">Export the people from your contacts as contact cards (.vcf files), then choose them here. You can pick several at once.</p>`}
+    <p class="dim" style="margin:0;font-size:15px">Their name, number, email and photo come in, plus their Instagram if it’s saved on the card.</p>
+    <label class="btn primary block">Choose contact cards<input type="file" accept=".vcf,text/vcard,text/x-vcard,text/directory" multiple hidden id="vcfIn"></label>`);
+  m.querySelector('#vcfIn').addEventListener('change', async e => {
+    const files = [...e.target.files]; if (!files.length) return;
+    let list = [];
+    for (const f of files) { try { list = list.concat(parseVCards(await f.text())); } catch (err) {} }
+    if (!list.length) return toast('That doesn’t look like a contact card. Try Share Contact → Save to Files again.');
+    for (const p of list) p.photo = p.photo ? await squarePhoto(p.photo) : null;
+    reviewPeople(c, seg, list, Object.assign({ intro: 'From your contact cards. Pick who each person is, then add them.' }, opts));
+  });
+}
+// "Tell it in your own words": the AI reads their sentence and fills the rows; they check everything before it's saved.
+function fillFromWords(c, seg, opts) {
+  if (opts.preview) return toast('Preview only: your client adds people from their own login.');
+  const ex = seg === 'party' ? 'My sister Amy Lee is my maid of honor (214-555-0101, @amylee). Austin’s brother Jake is his best man, and our niece Ella is the flower girl.'
+    : seg === 'vip' ? 'My boss Dana Cruz is giving a toast, and my godmother Rita is the guest of honor.'
+    : 'My mom is Lisa Hoggatt (817-555-0110) and my dad is Mark. Austin’s grandma June uses a walker and needs a seat up front.';
+  const m = modal(`<header><div><div class="eyebrow">Tell it in your own words</div><h2>Who’s who?</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+    <p class="dim" style="margin:0;font-size:15px">Type it like you’d text a friend: names, who they are, numbers and Instagram handles if you have them. You’ll check everything before it’s added.</p>
+    <label class="f"><textarea id="wordsTxt" rows="6" maxlength="3000" placeholder="${esc(ex)}"></textarea></label>
+    <div class="actions"><button class="btn primary block" id="wordsGo">Fill it in for me</button></div>`);
+  m.querySelector('#wordsGo').addEventListener('click', async e => {
+    const text = m.querySelector('#wordsTxt').value.trim();
+    if (text.length < 5) return toast('Tell me about at least one person first.');
+    e.target.disabled = true; e.target.textContent = 'Reading…';
+    try {
+      const token = await DB.accessToken();
+      const res = await fetch('/api/people-fill', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (token || '') }, body: JSON.stringify({ client_id: c.id, seg, text }) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.error || 'That didn’t work. Try again in a minute, or add them one at a time.');
+      const people = (out.people || []).filter(x => x && x.name);
+      if (!people.length) throw new Error('I couldn’t find any names in that. Try “My sister Amy is my maid of honor.”');
+      reviewPeople(c, seg, people, Object.assign({ intro: 'Here’s what I found. Fix anything that’s off, then add them.' }, opts));
+    } catch (err) { e.target.disabled = false; e.target.textContent = 'Fill it in for me'; toast(errMsg(err)); }
+  });
 }
 function openPerson({ c, p, grp, side, admin, preview, onSaved }) {
   const g = PEOPLE_GROUPS[(p && p.grp) || grp] || PEOPLE_GROUPS.vip, gk = (p && p.grp) || grp;
@@ -760,15 +927,27 @@ function openPerson({ c, p, grp, side, admin, preview, onSaved }) {
   const m = modal(`<header><div><div class="eyebrow">${esc(g.title)}</div><h2>${esc(p ? p.name : g.add)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
     <div class="photo-card" style="padding:14px"><label class="avatar lg" style="cursor:pointer" id="pPhoto">${photo.photo ? `<img alt="" src="${esc(photo.photo)}">` : '<span>+</span>'}<span class="cam">${ICONS.upload.replace('<svg', '<svg width="14" height="14"')}</span><input type="file" accept="image/*" hidden id="pFile"></label><span class="dim" style="font-size:14px">${photo.photo ? 'Tap to change their photo' : 'Add their photo (optional). It helps Mak find them on the day.'}</span></div>
     <div class="form-grid">
-      <label class="f">Name<input type="text" data-pf="name" value="${esc((p && p.name) || '')}" placeholder="First and last name" autocomplete="off"></label>
+      <label class="f">Name<input type="text" data-pf="name" value="${esc((p && p.name) || '')}" placeholder="First and last name" autocomplete="name"></label>
       ${sideSel}
       <label class="f">Role<select data-pf="role">${['', ...g.roles, 'Other'].map(o => `<option value="${esc(o)}" ${(custom ? 'Other' : role) === o ? 'selected' : ''}>${esc(o || 'Choose…')}</option>`).join('')}</select></label>
       <label class="f" id="roleOther" ${custom ? '' : 'hidden'}>Their role<input type="text" data-pf="role_other" value="${esc(custom ? role : '')}" placeholder="Aunt, godmother, emcee…"></label>
-      <label class="f">${esc(g.phone || 'Phone')}<input type="tel" data-pf="phone" value="${esc((p && p.phone) || '')}" placeholder="817-555-0100"></label>
+      <label class="f">${esc(g.phone || 'Phone')}<input type="tel" data-pf="phone" value="${esc((p && p.phone) || '')}" placeholder="817-555-0100" autocomplete="tel"></label>
       <label class="f">How do you say their name? <span class="dim" style="font-weight:400">(for the DJ)</span><input type="text" data-pf="pronounce" value="${esc((p && p.pronounce) || '')}" placeholder="kai-LEE"></label>
     </div>
+    <div class="soc-box"><div class="soc-h">Their Instagram & Facebook <span class="dim">(optional)</span></div>
+      <div class="form-grid">
+        <label class="f">Instagram<input type="text" data-pd="instagram" value="${esc(det.instagram ? '@' + det.instagram : '')}" placeholder="@theirhandle" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+        <label class="f">Facebook<input type="text" data-pd="facebook" value="${esc(det.facebook || '')}" placeholder="Their Facebook link or username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      </div>
+      <p class="dim soc-note">${admin ? 'Tap to see them on Instagram or Facebook.' : 'So Mak can put faces to names. Paste their profile link or type their handle.'}</p>
+      <div class="soc-links" id="socLinks">${socialLinksHTML(det)}</div></div>
     <div class="form-grid">${g.details.map(detail).join('')}</div>
     <div class="actions"><button class="btn primary" id="pSave">Save</button>${p ? '<button class="btn danger" id="pDel">Remove</button>' : ''}</div>`);
+  m.querySelectorAll('[data-pd="instagram"], [data-pd="facebook"]').forEach(i => i.addEventListener('change', () => {
+    const h = socialHandle(i.value); i.value = h && i.dataset.pd === 'instagram' ? '@' + h : h;
+    const cur = { instagram: socialHandle(q('[data-pd="instagram"]').value), facebook: socialHandle(q('[data-pd="facebook"]').value) };
+    q('#socLinks').innerHTML = socialLinksHTML(cur);
+  }));
   const q = s => m.querySelector(s);
   q('[data-pf="role"]').addEventListener('change', e => { q('#roleOther').hidden = e.target.value !== 'Other'; });
   // The crop screen is its own sheet: set this one aside while it's open, then bring it back.
@@ -785,6 +964,7 @@ function openPerson({ c, p, grp, side, admin, preview, onSaved }) {
     const v = {}; m.querySelectorAll('[data-pf]').forEach(i => { v[i.dataset.pf] = i.value.trim(); });
     if (!v.name) { toast('Add their name first.'); return; }
     const details = Object.assign({}, det); m.querySelectorAll('[data-pd]').forEach(i => { details[i.dataset.pd] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
+    ['instagram', 'facebook'].forEach(k => { details[k] = socialHandle(details[k]); });
     Object.keys(details).forEach(k => { if (details[k] === '' || details[k] === false) delete details[k]; });
     const row = { grp: gk, side: g.sided ? (v.side || side || 'p1') : null, role: v.role === 'Other' ? v.role_other : v.role, name: v.name, phone: v.phone, pronounce: v.pronounce, details, photo: photo.photo || null, photo_thumb: photo.thumb || null, updated_at: new Date().toISOString() };
     e.target.disabled = true;
@@ -876,6 +1056,7 @@ function wireAbout(root, c, state, { admin, preview, onSaved }) {
   }));
   root.querySelectorAll('[data-person]').forEach(b => b.addEventListener('click', () => openPerson({ c, p: state.people.find(x => x.id === b.dataset.person), admin, preview, onSaved })));
   root.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => openPerson({ c, grp: b.dataset.add, side: b.dataset.side, admin, preview, onSaved })));
+  root.querySelectorAll('[data-fill]').forEach(b => b.addEventListener('click', () => (b.dataset.fill === 'words' ? fillFromWords : fillFromContacts)(c, b.dataset.fseg, { admin, preview, onSaved })));
 }
 
 /* ---------- Add to calendar: every to-do, payment, meeting and the big day, with reminders (.ics) ---------- */
@@ -1079,6 +1260,8 @@ async function startClient() {
 
 // The client view is a simple app: five tabs along the bottom, one thing per screen.
 const ICONS = {
+  contacts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17.5a5 5 0 0 1 9 0"/><path d="M2 8h2M2 12h2M2 16h2"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>',
   timeline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4M7.5 13.5h3M7.5 17h6"/></svg>',
   review: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 14 2 2 4-4"/></svg>',
@@ -1596,22 +1779,52 @@ function wirePlan(root, c, d, reload, preview) {
     toast('Added to your inspiration'); reload();
   });
 }
+// The sections a client can leave a note on: each run-of-show line, each paragraph of a document, or the design itself.
+function reviewSections(r) {
+  const b = r.body || {}, out = [];
+  if (r.kind === 'run-of-show' && Array.isArray(b.rows)) b.rows.forEach((x, i) => out.push({ key: 'row' + i, label: [x.time, x.title].filter(Boolean).join(' · ') || 'Line ' + (i + 1), html: `<span style="flex:none;width:86px;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span>` }));
+  if (b.image_path) out.push({ key: 'design', label: 'The design', html: `<img class="st-result" data-path="${esc(b.image_path)}" alt="Design for your review">` });
+  if (b.text) String(b.text).split(/\n{2,}/).filter(p => p.trim()).forEach((p, i) => { const w = p.trim().split(/\s+/); out.push({ key: 'p' + i, label: '“' + w.slice(0, 7).join(' ') + (w.length > 7 ? '…' : '') + '”', html: `<span class="grow doc-p">${esc(p)}</span>` }); });
+  return out;
+}
+const reviewDraftKey = r => 'mak-review-notes-' + r.id + '-v' + (r.version || 1);
 function openClientReview(r, c, d, reload) {
   if (!r) return;
-  const comments = d.comments.filter(x => x.review_id === r.id);
+  const comments = d.comments.filter(x => x.review_id === r.id), open = r.status === 'pending', secs = reviewSections(r);
+  let draft = {}; try { draft = JSON.parse(localStorage.getItem(reviewDraftKey(r)) || '{}') || {}; } catch (e) {}
+  const noteBox = (key, label) => `<div class="rn" data-rn="${esc(key)}" ${draft[key] ? '' : 'hidden'}><textarea data-note="${esc(key)}" data-label="${esc(label)}" rows="2" placeholder="Your note or change for this part">${esc(draft[key] || '')}</textarea></div>`;
+  const body = open && secs.length ? `<p class="dim rn-help">Tap <b>Add a note</b> on any part to ask for a change. Mak gets your notes by email the moment you send them.</p>
+      <div class="list rn-list">${secs.map(s => `<div class="row rn-sec" style="align-items:flex-start;flex-wrap:wrap">${s.html}<button class="rn-add link" data-rn-add="${esc(s.key)}">${draft[s.key] ? 'Edit note' : '+ Add a note'}</button>${noteBox(s.key, s.label)}</div>`).join('')}</div>
+      ${r.link ? `<div><a class="btn sm" href="${esc(r.link)}" target="_blank" rel="noopener">Open the full document</a></div>` : ''}`
+    : reviewBodyHTML(r);
   const m = modal(`<header><div><div class="eyebrow">${r.kind === 'run-of-show' ? 'Run of show' : 'For your review'}${r.version > 1 ? ' · version ' + esc(r.version) : ''}</div><h2>${esc(r.title)}</h2><div style="margin-top:8px">${statusPill(r.status)}</div></div><button class="btn sm" data-close>Done</button></header>
-    ${reviewBodyHTML(r)}
+    ${body}
     ${threadHTML(comments, c.name)}
-    ${r.status === 'pending' ? `<div style="display:flex;flex-direction:column;gap:12px"><button class="btn primary block" data-act="approved">👍  Looks perfect, approve</button>
-      <label class="f" style="margin-top:6px">Want something changed? Tell Mak here:<textarea id="note" placeholder="Example: Can we move the first look to 2:00?"></textarea></label>
+    ${open ? `<div style="display:flex;flex-direction:column;gap:12px">
+      <label class="f">${secs.length ? 'Anything else for Mak?' : 'Want something changed? Tell Mak here:'}<textarea data-note="general" data-label="" placeholder="Example: Can we move the first look to 2:00?">${esc(draft.general || '')}</textarea></label>
+      <button class="btn primary block" data-act="approved">👍  <span id="apLbl">Looks perfect, approve</span></button>
       <button class="btn block" data-act="changes">Send my changes to Mak</button></div>`
-    : r.status === 'changes' ? `<p class="muted" style="margin:0">Thanks! Mak is updating this and will share a new version here.</p>` : `<p class="muted" style="margin:0">You approved this. Need a change anyway? Text Mak at ${esc(CFG.PHONE)}.</p>`}`);
+    : r.status === 'changes' ? `<p class="muted" style="margin:0">Thanks! Mak got your notes and is updating this. She’ll share a new version here, and you’ll get an email when she does.</p>` : `<p class="muted" style="margin:0">You approved this. Need a change anyway? Text Mak at ${esc(CFG.PHONE)}.</p>`}`);
+  if (!open) return;
+  const notes = () => [...m.querySelectorAll('[data-note]')].map(t => ({ key: t.dataset.note, label: t.dataset.label, text: t.value.trim() })).filter(x => x.text);
+  const sync = () => {
+    const n = notes(), lbl = m.querySelector('#apLbl'); if (lbl) lbl.textContent = n.length ? 'Approve with my notes' : 'Looks perfect, approve';
+    try { const o = {}; n.forEach(x => { o[x.key] = x.text; }); if (n.length) localStorage.setItem(reviewDraftKey(r), JSON.stringify(o)); else localStorage.removeItem(reviewDraftKey(r)); } catch (e) {}
+  };
+  m.addEventListener('input', e => { if (e.target.matches('[data-note]')) sync(); });
+  sync();
+  m.querySelectorAll('[data-rn-add]').forEach(b => b.addEventListener('click', () => { const box = m.querySelector(`[data-rn="${b.dataset.rnAdd}"]`); box.hidden = false; b.textContent = 'Edit note'; box.querySelector('textarea').focus(); }));
   m.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', async () => {
-    const note = m.querySelector('#note').value.trim();
-    if (b.dataset.act === 'changes' && !note) { toast('Tell Mak what to change first.'); m.querySelector('#note').focus(); return; }
-    b.disabled = true;
-    try { await DB.respond(r.id, b.dataset.act, note); closeModal(); toast(b.dataset.act === 'approved' ? 'Approved! Mak will see it right away.' : 'Sent to Mak. She will share an update here.'); reload(); }
-    catch (e) { b.disabled = false; toast(errMsg(e)); }
+    const n = notes();
+    if (b.dataset.act === 'changes' && !n.length) { toast('Add a note on the part you want changed first.'); const t = m.querySelector('[data-note="general"]'); if (t) t.focus(); return; }
+    const parts = n.filter(x => x.key !== 'general'), gen = n.find(x => x.key === 'general');
+    const note = (parts.length ? 'Notes by section:\n' + parts.map(x => '• ' + x.label + ': ' + x.text).join('\n') : '') + (gen ? (parts.length ? '\n\nAnything else: ' : '') + gen.text : '');
+    m.querySelectorAll('[data-act]').forEach(x => { x.disabled = true; });
+    try {
+      await DB.respond(r.id, b.dataset.act, note); pingNotify();
+      try { localStorage.removeItem(reviewDraftKey(r)); } catch (e) {}
+      closeModal(); toast(b.dataset.act === 'approved' ? (n.length ? 'Approved! Mak just got your notes by email.' : 'Approved! Mak just got an email.') : 'Sent! Mak just got your notes by email.'); reload();
+    } catch (e) { m.querySelectorAll('[data-act]').forEach(x => { x.disabled = false; }); toast(errMsg(e)); }
   }));
 }
 
@@ -1913,7 +2126,7 @@ async function startAdmin() {
       <div>${statusPill(r.status, true)}</div>${reviewBodyHTML(r)}${threadHTML(comments, state.cur.name)}
       <label class="f">Message to your client<textarea id="reply" placeholder="Updated the first look to 2:00!"></textarea></label>
       <div class="actions"><button class="btn primary" id="send">Send message</button><button class="btn" id="edit">Edit and share a new version</button><button class="btn danger" id="del">Delete</button></div>`);
-    m.querySelector('#send').addEventListener('click', async () => { const body = m.querySelector('#reply').value.trim(); if (!body) return toast('Write a message first.'); try { await DB.insert('comments', { review_id: r.id, author: 'mak', body }); toast('Sent'); await loadData(); adminReview(r); draw(); } catch (e) { toast(errMsg(e)); } });
+    m.querySelector('#send').addEventListener('click', async () => { const body = m.querySelector('#reply').value.trim(); if (!body) return toast('Write a message first.'); try { await DB.insert('comments', { review_id: r.id, author: 'mak', body }); pingNotify(); toast('Sent. They’ll get an email.'); await loadData(); adminReview(r); draw(); } catch (e) { toast(errMsg(e)); } });
     m.querySelector('#edit').addEventListener('click', () => editReview(r));
     const del = m.querySelector('#del');
     del.addEventListener('click', async () => { if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Tap again'; return; } try { await DB.remove('reviews', r.id); closeModal(); await loadData(); draw(); } catch (e) { toast(errMsg(e)); } });
@@ -1951,7 +2164,7 @@ async function startAdmin() {
           const msg = m.querySelector('#rm').value.trim();
           await DB.insert('comments', { review_id: r.id, author: 'mak', body: msg || `Shared version ${(r.version || 1) + 1}.` });
         }
-        closeModal(); toast(isNew ? 'Shared. It shows as "Needs your review" in their portal.' : 'New version shared for review'); await loadData(); draw();
+        pingNotify(); closeModal(); toast(isNew ? 'Shared. It shows as "Needs your review" in their portal, and they’ll get an email.' : 'New version shared for review. They’ll get an email.'); await loadData(); draw();
       } catch (e) { toast(errMsg(e)); }
     });
   }

@@ -19,4 +19,10 @@ window.PORTAL_CONFIG = {
   SITE_URL: 'https://makeithappenmoments.com/',
   REVIEW_URL: 'https://g.page/r/CY07g4Axvu8hEBM/review',  // Google Business review page
   TOOLKIT_URL: 'https://claude.ai/artifact/MoGf8GU53ZkJKmgojBSJri',
+
+  // Emails go out within 5 minutes on their own. With this link (the email script's web app), approvals,
+  // review notes and replies go out right away. Leave blank to skip.
+  NOTIFY_URL: '',
+  // "Tell it in your own words" on the Team tab. Turn on once the AI key is added in Cloudflare (ANTHROPIC_API_KEY).
+  AI_FILL: false,
 };
