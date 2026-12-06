@@ -5,6 +5,10 @@
 
 const CFG = window.PORTAL_CONFIG || {};
 const LIVE = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase);
+// The shareable example portal (makeithappenmoments.com/portal/?example): a pretend couple anyone can look
+// through, with no login. It never touches the real database, and nothing in it can be changed.
+const EXAMPLE = /(^|[?&])example(=|&|$)/.test(location.search.slice(1)) && !/admin\.html$/.test(location.pathname);
+const EXAMPLE_MSG = 'This is an example portal, so nothing can be changed here. Your own portal saves everything you add.';
 const BUCKET = 'portal-files';
 const MAX_FILE = 20 * 1048576;
 
@@ -27,6 +31,7 @@ const reviewBtn = () => CFG.REVIEW_URL ? `<a class="btn sm primary" href="${esc(
 const byDate = k => (a, b) => String(a[k] || '9999').localeCompare(String(b[k] || '9999')) || (a.sort || 0) - (b.sort || 0);
 let toastT = 0;
 function toast(msg) {
+  if (EXAMPLE && /^Preview only/.test(String(msg))) msg = EXAMPLE_MSG;
   let t = $('#toast');
   if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); document.body.appendChild(t); }
   t.textContent = msg; t.classList.add('on');
@@ -216,8 +221,8 @@ const HUB_SAMPLE = [
 const Demo = (() => {
   const KEY = 'mak-portal-demo-v1', SKEY = 'mak-portal-demo-session';
   let db = null;
-  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
-  const write = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('This browser is out of room for sample files.'); } };
+  const read = () => { if (EXAMPLE) return null; try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+  const write = () => { if (EXAMPLE) return; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('This browser is out of room for sample files.'); } };
   function seed() {
     const id = uid(), ev = addDays(todayISO(), 96), booked = addDays(todayISO(), -40);
     const plan = buildPlan(id, 'Day-of coordination: weddings', ev, booked, 1400);
@@ -254,7 +259,7 @@ const Demo = (() => {
     };
     write();
   }
-  function load() { db = read(); if (!db || !db.clients) seed(); TABLES.forEach(t => { db[t] = db[t] || []; }); }
+  function load() { if (EXAMPLE && db) return; db = read(); if (!db || !db.clients) { seed(); if (EXAMPLE) exampleExtras(db); } TABLES.forEach(t => { db[t] = db[t] || []; }); }
   const ok = v => Promise.resolve(JSON.parse(JSON.stringify(v)));
   return {
     mode: 'demo',
@@ -306,6 +311,29 @@ const Demo = (() => {
     async copyPath() { throw new Error('Sample mode.'); },
   };
 })();
+
+// Extras for the example portal only: a rehearsal plan waiting for approval and events from their wedding website.
+function exampleExtras(db) {
+  const c = db.clients[0], people = db.client_people, ev = c.event_date;
+  const pairs = autoPairs(c, people);
+  db.reviews.push({ id: uid(), client_id: c.id, title: 'Rehearsal plan', kind: 'rehearsal', status: 'pending', version: 1, link: '',
+    body: { text: 'Here’s how your rehearsal will go and who walks with who. Tap “Add a note” on anything you want changed, then approve.', start: '5:00 PM',
+      pairs, proc: defaultProcessional(c, people), rec: defaultRecessional(c, people, pairs), rows: defaultRehearsalRows('5:00 PM') },
+    created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+  const about = db.client_about[0];
+  about.answers = Object.assign({}, about.answers, { events: [
+    { id: uid(), title: 'Rehearsal dinner', date: addDays(ev, -1), time: '7:00 PM', place: 'Reata, Fort Worth', notes: 'Wedding party and family', ok: true },
+    { id: uid(), title: 'Farewell brunch', date: addDays(ev, 1), time: '10:00 AM', place: 'The Springs, Aledo', notes: 'All guests welcome', ok: true }] });
+}
+// In the example portal every change is refused at the data layer, whatever the screen does.
+const exampleDB = base => Object.assign({}, base, {
+  mode: 'example',
+  async getUser() { return { email: 'example' }; },
+  async signOut() {},
+  async isAdmin() { return false; },
+  ...Object.fromEntries(['insert', 'insertMany', 'update', 'remove', 'respond', 'upload', 'saveAbout', 'saveNotes', 'removeFile', 'putImage', 'design', 'copyPath']
+    .map(k => [k, async () => { throw new Error(EXAMPLE_MSG); }])),
+});
 
 // Real logins and data in Supabase. Row-level security in the database decides who can see what.
 const Live = (() => {
@@ -366,7 +394,7 @@ const Live = (() => {
     async removeFile(f) { if (f.path) await sb.storage.from(BUCKET).remove([f.path]); return this.remove('files', f.id); },
   };
 })();
-const DB = Live || Demo;
+const DB = EXAMPLE ? exampleDB(Demo) : (Live || Demo);
 const errMsg = e => (e && (e.message || e.error_description)) || 'Something went wrong. Try again.';
 
 /* ---------- shared pieces ---------- */
@@ -1432,7 +1460,7 @@ async function startClient() {
   const root = $('#app');
   const head = $('#top');
   const drawHead = user => {
-    head.innerHTML = `<div class="wrap">${brandHTML('MOMENTS, LLC')}${user ? `<div class="who"><button class="btn ghost sm" id="out">Sign out</button></div>` : ''}</div>`;
+    head.innerHTML = `<div class="wrap">${brandHTML('MOMENTS, LLC')}${EXAMPLE ? '' : user ? `<div class="who"><button class="btn ghost sm" id="out">Sign out</button></div>` : ''}</div>`;
     const o = $('#out'); if (o) o.addEventListener('click', async () => { await DB.signOut(); go(); });
   };
   async function go() {
@@ -1441,7 +1469,7 @@ async function startClient() {
     if (!user) return authScreen(root, { title: 'Welcome to your portal', sub: 'Client portal', onIn: go });
     root.innerHTML = '<div class="wrap"><p class="empty" style="padding:40px 0">Opening your portal…</p></div>';
     try {
-      let client = await DB.myClient(user.email), preview = null;
+      let client = await DB.myClient(user.email), preview = EXAMPLE ? { example: true, all: [] } : null;
       // Mak signed in here sees a labeled preview and picks which client's portal to look at.
       if (!client && DB.mode === 'live' && await DB.isAdmin()) {
         const all = (await DB.list('clients')).sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -1556,7 +1584,8 @@ function renderClient(root, c, d, reload, preview) {
   const chip = iso => `<div class="datechip"><span>${esc(fmtDate(iso, { month: 'short' }))}</span><b>${esc(fmtDate(iso, { day: 'numeric' }))}</b></div>`;
   const title = (h, sub, eb) => `<div class="large-title">${eb ? `<p class="eyebrow">${eb}</p>` : ''}<h1>${h}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`;
   const banner = (DB.mode === 'demo' ? `<div class="demo-banner" style="margin-top:14px">Sample mode: this is a pretend client so you can see the portal.</div>` : '') +
-    (preview ? `<div class="demo-banner" style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center"><span><b>Admin preview:</b> this is what your client sees.</span>
+    (preview && preview.example ? `<div class="demo-banner example-banner" style="margin-top:14px"><b>Example portal.</b> Meet Sarah &amp; James, a pretend couple, so you can see everything your own portal includes. Tap around all you like; nothing here can be changed. <a href="https://makeithappenmoments.com/#inquire">Check your date with Mak</a></div>` :
+    preview ? `<div class="demo-banner" style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center"><span><b>Admin preview:</b> this is what your client sees.</span>
       <select id="pvPick" style="min-height:38px;padding:6px 34px 6px 10px;width:auto;font-size:15px">${preview.all.map(x => `<option value="${esc(x.id)}" ${x.id === c.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : '');
 
   const screens = {
