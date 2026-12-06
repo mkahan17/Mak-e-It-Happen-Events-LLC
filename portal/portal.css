@@ -698,3 +698,40 @@ a.soc { display: inline-block; padding: 6px 12px; border: 1px solid var(--frame,
 .vr-mini { display: inline-block; font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 2px; }
 .vr-mini.ok { color: var(--ok); }
 .mak-done .sub i { color: var(--ink); }
+
+/* Team tab vendor cards: the vendor (tap to open) with a "Mak to confirm" box beside it, and Mak's note under both. */
+.vcards { display: flex; flex-direction: column; gap: 10px; }
+.vcard { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 10px; align-items: stretch; background: var(--card); border-radius: var(--radius); padding: 12px; }
+.vc-main { display: flex; flex-direction: column; gap: 2px; background: none; border: 0; padding: 2px 0; text-align: left; color: var(--ink); cursor: pointer; min-width: 0; font: inherit; }
+.vc-main b { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.vc-main .sub { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.vc-main .pill { font-size: 12px; padding: 2px 8px; }
+.vc-mak { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; border-radius: 12px; padding: 10px 6px; background: var(--amber-soft); }
+.vcard.done .vc-mak { background: var(--ok-soft); }
+.vc-lbl { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); line-height: 1.2; }
+.vc-date { font-size: 15px; font-weight: 700; color: var(--ink); }
+.vc-box { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+.vcard.done .vc-box { color: var(--ok); }
+.vc-box input { width: 26px; height: 26px; margin: 0; accent-color: #34C759; cursor: pointer; }
+.vc-note { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; background: var(--fill); border-radius: 10px; padding: 10px 12px; margin: 0; }
+.vc-note p { margin: 0; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vc-note textarea { min-height: 56px; }
+.client .vcard { border: 1px solid var(--frame); border-radius: 0; }
+.client .vc-mak, .client .vc-note { border-radius: 0; }
+
+/* Files tab folders: Agreement and Invoice. */
+.folders { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.folder { background: var(--card); border-radius: var(--radius); overflow: hidden; }
+.folder > summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.folder > summary::-webkit-details-marker { display: none; }
+.folder > summary .grow { flex: 1; min-width: 0; }
+.folder > summary b { display: block; font-size: 17px; font-weight: 600; }
+.folder > summary .sub { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+.folder > summary .chev { width: 9px; height: 9px; border-right: 2px solid #C4C4C7; border-bottom: 2px solid #C4C4C7; transform: rotate(45deg); flex: none; transition: transform .2s; }
+.folder[open] > summary .chev { transform: rotate(-135deg); }
+.fold-ico { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--brand-soft); color: var(--tint); }
+.fold-ico svg { width: 20px; height: 20px; }
+.folder > .list { border-top: 1px solid var(--sep); border-radius: 0; }
+.client .folder { border: 1px solid var(--frame); border-radius: 0; }
+.client .folder > .list { border: 0; border-top: 1px solid var(--sep); }
+.fold-h { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-size: 16px; }

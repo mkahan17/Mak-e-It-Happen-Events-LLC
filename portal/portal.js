@@ -451,7 +451,12 @@ function authScreen(root, { title, sub, admin, onIn }) {
 const isBookStep = m => /^you.re booked/i.test(String(m.title || '').trim());
 const bookPending = m => isBookStep(m) && !m.done;
 const BOOK_WAIT = 'Happens once your agreement is signed and your deposit is paid. The date fills in that day.';
-const fileKind = f => f.tag === 'agreement' ? 'Signed agreement · ' : f.tag === 'receipt' ? 'Receipt · ' : f.tag === 'venue' ? 'Venue photo · ' : '';
+const fileKind = f => f.tag === 'agreement' ? 'Signed agreement · ' : f.tag === 'receipt' ? 'Receipt · ' : f.tag === 'invoice' ? 'Invoice · ' : f.tag === 'venue' ? 'Venue photo · ' : '';
+/* Files tab folders (Dec 2026): Agreement (tag 'agreement': the signed agreement) and Invoice (tag 'invoice': the invoice
+   and receipts Mak adds, plus the portal's own payment receipts, tag 'receipt'). Everything else stays under Shared files. */
+const FOLDERS = [['agreement', 'Agreement', f => f.tag === 'agreement', 'Your signed agreement goes here once it’s signed.', 'Their signed agreement goes here once it’s signed.'],
+  ['invoice', 'Invoice', f => f.tag === 'invoice' || f.tag === 'receipt', 'Your invoice and payment receipts go here.', 'Their invoice and payment receipts go here.']];
+const inFolder = f => FOLDERS.some(x => x[2](f));
 function stepState(m) {
   if (m.done) return 'done';
   if (bookPending(m)) return 'open';
@@ -1543,6 +1548,8 @@ async function startClient() {
           preview = { all, email: user.email };
         }
       }
+      // Sample mode only: lets the tests open the sample couple the way Mak sees a client's portal (signed in as her).
+      if (client && !preview && DB.mode === 'demo') { try { if (sessionStorage.getItem('mak-demo-preview')) preview = { all: [client], email: user.email }; } catch (e) {} }
       if (client && client.status === 'lead' && !preview) client = null;
       if (!client) {
         root.innerHTML = `<div class="auth"><div class="card"><div class="eyebrow">Almost there</div><h1>Your portal isn't ready yet</h1><p class="muted" style="margin:0">Mak sets up your portal once your agreement is signed. If you've booked already, make sure you signed up with the same email address that's on your agreement, or text Mak at ${esc(CFG.PHONE)}.</p><button class="btn" id="out2">Sign out</button></div></div>`;
@@ -1627,6 +1634,20 @@ function vendorReachHTML(v, c, ms, admin) {
       <div class="vreach-top"><b>${done ? `✓ Mak reached out on ${esc(shortDay(x.reached))}` : when ? `Mak confirms everything with them on ${esc(shortDay(when))}` : 'Mak confirms everything with them before your day'}</b></div>
       <span class="dim" style="font-size:14px">${done ? 'She confirmed everything with them, so you don’t have to.' : 'Arrival time, details and your timeline. You don’t have to do a thing.'}</span>
       ${x.reachNote ? `<div class="vreach-note"><span class="eyebrow">Mak’s notes</span><p>${esc(x.reachNote)}</p></div>` : ''}</div>`;
+}
+// Team tab: each vendor is a card with a "Mak to confirm" box beside it (the date and a check) and Mak's note under both.
+// Clients see it; Mak, looking at their portal while signed in as herself, can check it off and type the note right there.
+function vendorCardHTML(v, c, d, mak) {
+  const x = v.details || {}, when = vendorReach(v, c, d.milestones), done = vendorReached(v), n = vendorFiles(v, d.files).length;
+  const note = mak ? `<label class="vc-note"><span class="eyebrow">Note for ${esc(firstName(c.name) || 'them')}</span><textarea rows="2" data-reachnote="${esc(v.id)}" placeholder="Confirmed 2:00 PM arrival, all set!">${esc(x.reachNote || '')}</textarea></label>`
+    : x.reachNote ? `<div class="vc-note"><span class="eyebrow">Mak’s note</span><p>${esc(x.reachNote)}</p></div>` : '';
+  return `<div class="vcard${done ? ' done' : ''}">
+    <button class="vc-main" data-vend="${esc(v.id)}"><b>${esc(v.name || 'Vendor')}</b><span class="sub">${[v.category, v.contact, v.phone].filter(Boolean).map(esc).join(' · ') || 'Tap to add their contact'}</span>
+      <span class="sub">${vendorHasContact(v) && vendorHasContract(v, n) ? '<span class="pill ok">Done</span> ' : '<span class="pill amber">To do</span> '}${esc(vendorStatus(v, n))}</span></button>
+    <div class="vc-mak"><span class="vc-lbl">Mak to confirm</span><span class="vc-date">${when ? esc(shortDay(when)) : 'Before your day'}</span>
+      ${mak ? `<label class="vc-box"><input type="checkbox" data-reach="${esc(v.id)}" ${done ? 'checked' : ''} aria-label="Confirmed with ${esc(v.name || 'this vendor')}"><span>${done ? 'Confirmed' : 'Check it off'}</span></label>`
+        : `<span class="vc-box" role="img" aria-label="${done ? 'Mak confirmed everything' : 'Not confirmed yet'}"><span class="check${done ? ' done' : ''}"></span><span>${done ? 'Confirmed ' + esc(fmtDate(x.reached, { month: 'short', day: 'numeric' })) : 'Not yet'}</span></span>`}</div>
+    ${note}</div>`;
 }
 function vendorFormHTML(v, mid = '', reach = '') {
   const det = v.details || {};
@@ -1800,7 +1821,7 @@ function renderClient(root, c, d, reload, preview) {
       <div class="seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" data-seg-tab="${k}" aria-selected="${teamSeg === k}">${l}</button>`).join('')}</div>
       ${teamSeg !== 'vendors' ? peopleHTML(c, d.people, d.about, teamSeg, false) : `
       <div class="section-title">${d.vendors.length ? d.vendors.length + ' vendor' + (d.vendors.length === 1 ? '' : 's') : '&nbsp;'}</div>
-      <div class="list">${d.vendors.map(v => `<button class="row" data-vend="${esc(v.id)}"><span class="grow"><b>${esc(v.name || 'Vendor')}</b><span class="sub">${[v.category, v.contact, v.phone].filter(Boolean).map(esc).join(' · ') || 'Tap to add their contact'}<br>${vendorReached(v) ? `<span class="vr-mini ok">✓ Mak reached out ${esc(shortDay(v.details.reached))}</span><br>` : vendorReach(v, c, d.milestones) ? `<span class="vr-mini">Mak confirms with them ${esc(shortDay(vendorReach(v, c, d.milestones)))}</span><br>` : ''}${vendorHasContact(v) && vendorHasContract(v, vendorFiles(v, d.files).length) ? '<span class="pill ok">Done</span> ' : '<span class="pill amber">To do</span> '}${esc(vendorStatus(v, vendorFiles(v, d.files).length))}</span></span><span class="chev"></span></button>`).join('') || '<div class="row"><span class="grow muted">Add the vendors you’ve booked: photographer, DJ, bar, hair and makeup, caterer and anyone else.</span></div>'}</div>
+      <div class="vcards">${d.vendors.map(v => vendorCardHTML(v, c, d, !!(preview && !preview.example))).join('') || '<div class="list"><div class="row"><span class="grow muted">Add the vendors you’ve booked: photographer, DJ, bar, hair and makeup, caterer and anyone else.</span></div></div>'}</div>
       <button class="btn primary block" id="addVend" style="margin-top:12px">Add a vendor</button>
       <p class="hub-note">Tap each vendor to add their point of contact (name, phone and email) and upload their signed contract. Mak sees everything you add.</p>`}`;
     },
@@ -1837,8 +1858,11 @@ function renderClient(root, c, d, reload, preview) {
     files: () => `${title('Your <em>files</em>', 'Share photos, your guest list or anything else with Mak.', 'Shared with Mak')}
       <div class="section-title spacer">&nbsp;</div>
       <label class="btn primary block" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="22" height="22"')} Upload a photo or file<input type="file" id="cfile" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"></label>
-      <div class="section-title">${d.files.some(f => f.tag !== 'inspiration') ? 'Shared files' : ''}</div>
-      ${d.files.some(f => f.tag !== 'inspiration') ? `<div class="list">${d.files.filter(f => f.tag !== 'inspiration').sort(byDate('created_at')).reverse().map(f => `<button class="row" data-file="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><span class="sub">${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}From ${f.uploaded_by === 'client' ? 'you' : 'Mak'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="chev"></span></button>`).join('')}</div>` : ''}`,
+      <div class="folders">${FOLDERS.map(([k, label, has, empty]) => { const fs = d.files.filter(has).sort(byDate('created_at')).reverse();
+        return `<details class="folder" data-folder="${k}" ${fs.length ? 'open' : ''}><summary><span class="fold-ico">${ICONS.files}</span><span class="grow"><b>${label}</b><span class="sub">${fs.length ? fs.length + ' file' + (fs.length === 1 ? '' : 's') : 'Empty for now'}</span></span><span class="chev"></span></summary>
+          <div class="list">${fs.map(f => `<button class="row" data-file="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><span class="sub">${fileKind(f)}From ${f.uploaded_by === 'client' ? 'you' : 'Mak'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="chev"></span></button>`).join('') || `<div class="row"><span class="grow muted">${empty}</span></div>`}</div></details>`; }).join('')}</div>
+      <div class="section-title">${d.files.some(f => f.tag !== 'inspiration' && !inFolder(f)) ? 'Shared files' : ''}</div>
+      ${d.files.some(f => f.tag !== 'inspiration' && !inFolder(f)) ? `<div class="list">${d.files.filter(f => f.tag !== 'inspiration' && !inFolder(f)).sort(byDate('created_at')).reverse().map(f => `<button class="row" data-file="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><span class="sub">${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}From ${f.uploaded_by === 'client' ? 'you' : 'Mak'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="chev"></span></button>`).join('')}</div>` : ''}`,
   };
 
   root.innerHTML = `<div class="wrap app">${banner}${screens[clientTab]()}${footHTML()}</div>
@@ -1919,6 +1943,22 @@ function renderClient(root, c, d, reload, preview) {
       if (del) del.addEventListener('click', async () => { try { await DB.remove('vendors', v.id); closeModal(); reload(); } catch (err) { toast(errMsg(err)); } });
     };
     root.querySelectorAll('[data-vend]').forEach(b => b.addEventListener('click', () => open(d.vendors.find(v => v.id === b.dataset.vend))));
+    // Mak (signed in as herself, looking at their portal) checks off a vendor and leaves a note for the client.
+    const saveReach = async (v, patch) => {
+      const details = Object.assign({}, v.details, patch);
+      const saved = await DB.update('vendors', v.id, { details }); v.details = (saved && saved.details) || details; return v;
+    };
+    root.querySelectorAll('[data-reach]').forEach(cb => cb.addEventListener('change', async () => {
+      const v = d.vendors.find(x => x.id === cb.dataset.reach); if (!v) return;
+      if (!preview || preview.example) { cb.checked = !cb.checked; return toast('Only Mak can check this off.'); }
+      const nt = root.querySelector(`[data-reachnote="${cb.dataset.reach}"]`);
+      try { await saveReach(v, { reached: cb.checked ? todayISO() : '', reachNote: nt ? nt.value.trim() : (v.details || {}).reachNote || '' }); toast(cb.checked ? `Checked off. ${firstName(c.name) || 'They'} can see you confirmed ${String(v.name || 'this vendor').replace(/\.+$/, '')}.` : 'Unchecked.'); const y = window.scrollY; renderClient(root, c, d, reload, preview); window.scrollTo(0, y); }
+      catch (err) { cb.checked = !cb.checked; toast(errMsg(err)); }
+    }));
+    root.querySelectorAll('[data-reachnote]').forEach(ta => { let t = 0;
+      const go = async () => { clearTimeout(t); const v = d.vendors.find(x => x.id === ta.dataset.reachnote); if (!v || ta.value.trim() === ((v.details || {}).reachNote || '')) return;
+        try { await saveReach(v, { reachNote: ta.value.trim() }); toast('Note saved. ' + (firstName(c.name) || 'They') + ' can see it.'); } catch (err) { toast(errMsg(err)); } };
+      ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(go, 1500); }); ta.addEventListener('blur', go); });
     $('#addVend').addEventListener('click', () => open(null));
   }
   const cf = $('#cfile');
@@ -2408,8 +2448,12 @@ async function startAdmin() {
           <div class="actions" style="margin-bottom:12px;flex-wrap:wrap">${vs.map(v => `<button class="btn sm ${cur && v.id === cur.id ? 'primary' : ''}" data-vt="${esc(v.id)}">${esc(v.name || 'Vendor')}${vendorReached(v) ? ' ✓' : ''}${v.added_by === 'client' ? ' · from client' : ''}</button>`).join('')}<button class="btn sm" id="vAdd">+ Add vendor</button></div>
           ${cur ? `<div class="vform" id="vForm"><div class="dim" style="font-size:14px;margin-bottom:8px">${esc(vendorStatus(cur, vendorFiles(cur, d.files).length))} · your client can see and edit this vendor</div>${vendorFormHTML(cur, vendorFilesHTML(cur, d.files, 'mak'), vendorReachHTML(cur, c, d.milestones, true))}<div class="actions" style="margin-top:12px"><button class="btn sm primary" id="vSave">Save</button><button class="btn sm danger" id="vDel">Delete</button></div></div>` : '<p class="empty">No vendors yet. Add one, or your client can add them from her portal.</p>'}`;
       },
-      files: () => `<div class="actions" style="margin-bottom:12px"><label class="btn primary" style="cursor:pointer">Upload files<input type="file" id="afile" multiple hidden></label><span class="dim" style="font-size:13px">Photos, contracts, PDFs. Your client sees everything here.</span></div>
-        <ul class="mini">${[...d.files].sort(byDate('created_at')).reverse().map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${f.tag === 'inspiration' ? 'Inspiration photo · ' : ''}${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || '<p class="empty">No files yet.</p>'}</ul>
+      files: () => `<div class="actions" style="margin-bottom:12px;flex-wrap:wrap"><label class="btn primary" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="18" height="18"')} Add to Agreement<input type="file" class="afile" data-ftag="agreement" multiple hidden accept="application/pdf,image/*,.doc,.docx"></label><label class="btn primary" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="18" height="18"')} Add to Invoice<input type="file" class="afile" data-ftag="invoice" multiple hidden accept="application/pdf,image/*,.doc,.docx"></label><label class="btn" style="cursor:pointer">Upload other files<input type="file" id="afile" class="afile" multiple hidden></label></div>
+        <p class="dim" style="margin:0 0 14px;font-size:13px">Agreement: the signed agreement once they sign. Invoice: the invoice, and the receipt once they pay. Your client sees both folders on their Files tab, and everything else under Shared files.</p>
+        ${FOLDERS.map(([k, label, has, , emptyA]) => { const fs = d.files.filter(has).sort(byDate('created_at')).reverse();
+          return `<h3 class="fold-h" data-afolder="${k}">${ICONS.files.replace('<svg', '<svg width="18" height="18"')} ${label} <span class="dim">· ${fs.length}</span></h3><ul class="mini">${fs.map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${fileKind(f)}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || `<p class="empty">${emptyA}</p>`}</ul>`; }).join('')}
+        <h3 class="fold-h">Everything else</h3>
+        <ul class="mini">${[...d.files].filter(f => !inFolder(f)).sort(byDate('created_at')).reverse().map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${f.tag === 'inspiration' ? 'Inspiration photo · ' : ''}${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || '<p class="empty">No files yet.</p>'}</ul>
         <h3 style="margin:22px 0 8px">Their saved links</h3>
         <ul class="mini">${(d.links || []).map(l => `<li><b style="overflow-wrap:anywhere">${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)}</a>` : esc(l.title)}</b><span>${esc(l.note || '')}${l.note ? ' · ' : ''}${esc(fmtDate(l.created_at, { month: 'short', day: 'numeric' }))}</span></li>`).join('') || '<p class="empty">They haven\'t saved any links yet. They add them on the Resources tab.</p>'}</ul>`,
     };
@@ -2510,7 +2554,7 @@ async function startAdmin() {
       tb.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => adminReview(d.reviews.find(r => r.id === b.dataset.r))));
     }
     if (state.tab === 'files') {
-      $('#afile').addEventListener('change', async e => { for (const f of [...e.target.files]) { toast('Uploading ' + f.name + '…'); try { await DB.upload(c.id, f, 'mak'); } catch (err) { toast(errMsg(err)); } } toast('Uploaded'); await loadData(); draw(); });
+      tb.querySelectorAll('.afile').forEach(inp => inp.addEventListener('change', async e => { const tag = inp.dataset.ftag || null; for (const f of [...e.target.files]) { toast('Uploading ' + f.name + '…'); try { await DB.upload(c.id, f, 'mak', tag); } catch (err) { toast(errMsg(err)); } } toast('Uploaded'); await loadData(); draw(); }));
       tb.querySelectorAll('[data-fo]').forEach(b => b.addEventListener('click', () => openFile(d.files.find(f => f.id === b.dataset.fo))));
       tb.querySelectorAll('[data-fd]').forEach(b => b.addEventListener('click', async () => {
         if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; } }, 3000); return; }
