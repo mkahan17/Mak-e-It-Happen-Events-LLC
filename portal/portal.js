@@ -854,7 +854,7 @@ const fillBarHTML = seg => `<div class="fill-bar">
     ${CFG.AI_FILL ? `<button class="btn" data-fill="words" data-fseg="${esc(seg)}">${ICONS.pen}<span>Tell it in your own words</span></button>` : ''}</div>
     <p class="fill-note">Pick people from your phone: their name, number and photo (if you’ve saved one) fill in for you.${CFG.AI_FILL ? ' Or just tell me who’s who, like “my sister Amy is my maid of honor.”' : ''}</p>
     <p class="fill-note fill-soc"><b>Got their Instagram or Facebook?</b> Tap anyone below to add it, so Mak can put faces to names.</p></div>`;
-function peopleHTML(c, people, about, seg, admin, noDone) {
+function peopleHTML(c, people, about, seg, admin, noDone, opts = {}) {
   const a = ans(about), done = a.done || {};
   const bar = admin ? '' : fillBarHTML(seg);
   const row = p => `<button class="row" data-person="${esc(p.id)}">${avatarHTML(p.photo, (p.name || '?')[0], 'sm')}<span class="grow"><b>${esc(p.name)}</b><span class="sub">${esc(personLabel(c, p))}${personFacts(p).length ? ' · ' + personFacts(p).map(esc).join(' · ') : ''}</span></span><span class="chev"></span></button>`;
@@ -869,8 +869,8 @@ function peopleHTML(c, people, about, seg, admin, noDone) {
       ${c.partner ? block(sideName(c, 'p2') + '’s side', s2, { grp: 'party', side: 'p2', label: 'Add to ' + sideName(c, 'p2') + '’s side' }) : ''}
       ${block('Flower girls & ring bearers', lit, { grp: 'little', label: PEOPLE_GROUPS.little.add })}
       ${block('Officiant, ushers & readers', of('ceremony'), { grp: 'ceremony', label: PEOPLE_GROUPS.ceremony.add })}
-      <div class="section-title">Getting-ready spots</div>
-      <div class="qcard">${coupleNames(c).map((n, i) => qInput('ready', [i ? 'p2' : 'p1', `Where is ${n} getting ready?`, 'Bridal suite, a hotel room, home…'], (a.ready || {})[i ? 'p2' : 'p1'])).join('')}</div>
+      ${opts.reh ? '' : `<div class="section-title">Getting-ready spots</div>
+      <div class="qcard">${coupleNames(c).map((n, i) => qInput('ready', [i ? 'p2' : 'p1', `Where is ${n} getting ready?`, 'Bridal suite, a hotel room, home…'], (a.ready || {})[i ? 'p2' : 'p1'])).join('')}</div>`}
       ${doneBtn}`;
   }
   if (seg === 'vip') return `${bar}${block('Your VIPs', of('vip'), { grp: 'vip', label: 'Add a VIP' }, 'The guest of honor, family or key people, so I know who’s who.')}${doneBtn}`;
@@ -1376,9 +1376,10 @@ const overdueSteps = (ms, payments) => ms.filter(m => !m.done && m.owner === 'cl
 /* =====================================================================
    CLIENT VIEW
    ===================================================================== */
-// A little celebration each time a client opens their portal: confetti pops up from both bottom corners and
-// petals drift down, in the brand's black, white and turquoise. About 3 seconds, never blocks a tap, and it's
-// skipped for anyone whose phone or computer asks for reduced motion.
+// A little celebration each time a client opens their portal: confetti pops up from both bottom corners, floats
+// up slowly and flutters back down, in the brand's black, white and turquoise. About 6 seconds, never blocks a tap,
+// and it's skipped for anyone whose phone or computer asks for reduced motion. Timed in seconds, not frames, so it
+// runs at the same gentle speed on 60 Hz and 120 Hz screens.
 function celebrate() {
   try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
   const cv = document.createElement('canvas'); cv.className = 'celebrate'; cv.setAttribute('aria-hidden', 'true');
@@ -1388,28 +1389,37 @@ function celebrate() {
   let W = 0, H = 0;
   const size = () => { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); };
   size(); addEventListener('resize', size);
-  const COLORS = ['#4FC9C0', '#2A9D93', '#111111', '#FFFFFF', '#9FE3DD', '#111111'];
+  const COLORS = ['#4FC9C0', '#2A9D93', '#111111', '#FFFFFF', '#9FE3DD', '#111111', '#4FC9C0'];
   const pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a);
-  const n = Math.round(Math.min(150, Math.max(70, W / 6))), parts = [];
+  const G = 240;                                     // gravity, px/s²: low, so it floats
+  const sx = Math.min(2, Math.max(0.8, W / 420));    // wider screens throw a little farther sideways
+  const n = Math.round(Math.min(160, Math.max(70, W / 5))), parts = [];
   for (let i = 0; i < n; i++) {
-    const left = i % 2 === 0, petal = i % 3 === 0;
-    if (petal) parts.push({ kind: 'petal', x: rnd(0, W), y: rnd(-H * 0.6, -20), vx: rnd(-0.3, 0.3), vy: rnd(1.2, 2.4), r: rnd(6, 11), rot: rnd(0, 6.28), vr: rnd(-0.05, 0.05), sway: rnd(0.6, 1.6), ph: rnd(0, 6.28), c: pick(['#FFFFFF', '#4FC9C0', '#9FE3DD', '#FFFFFF']) });
-    else parts.push({ kind: Math.random() < 0.35 ? 'dot' : 'bit', x: left ? rnd(-10, 20) : rnd(W - 20, W + 10), y: H + rnd(0, 30), vx: (left ? 1 : -1) * rnd(2, 6.5) * Math.max(0.6, W / 900), vy: -rnd(9, 15) * Math.max(0.75, H / 800), r: rnd(3, 6), rot: rnd(0, 6.28), vr: rnd(-0.3, 0.3), c: pick(COLORS), delay: rnd(0, 18) });
+    const left = i % 2 === 0, rise = rnd(0.32, 0.72) * H;   // how high this piece gets, from the bottom
+    parts.push({ kind: Math.random() < 0.3 ? 'dot' : 'bit', c: pick(COLORS),
+      x: left ? rnd(-12, 28) : rnd(W - 28, W + 12), y: H + rnd(4, 24),
+      vx: (left ? 1 : -1) * rnd(40, 200) * sx, vy: -Math.sqrt(2 * G * rise),
+      term: rnd(55, 105),                              // slow, papery fall speed
+      r: rnd(3.5, 6.5), rot: rnd(0, 6.28), vr: rnd(-3, 3), ph: rnd(0, 6.28), fr: rnd(2.5, 5), sw: rnd(6, 18),
+      wait: i < n / 2 ? rnd(0, 0.25) : rnd(0.45, 0.8) });    // two gentle waves
   }
-  const start = performance.now(), LIFE = 3200;
+  const start = performance.now(), LIFE = 6.5, FADE = 1.5;
+  let last = start;
   const draw = now => {
-    const t = now - start, fade = t > LIFE - 800 ? Math.max(0, (LIFE - t) / 800) : 1;
+    const t = (now - start) / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const fade = t > LIFE - FADE ? Math.max(0, (LIFE - t) / FADE) : 1;
     cx.clearRect(0, 0, W, H);
     parts.forEach(p => {
-      if (p.delay && p.delay-- > 0) return;
-      if (p.kind === 'petal') { p.ph += 0.03; p.x += p.vx + Math.sin(p.ph) * p.sway; p.y += p.vy; }
-      else { p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; }
-      p.rot += p.vr;
-      cx.save(); cx.globalAlpha = fade; cx.translate(p.x, p.y); cx.rotate(p.rot); cx.fillStyle = p.c;
-      if (p.c === '#FFFFFF') { cx.shadowColor = 'rgba(0,0,0,.18)'; cx.shadowBlur = 3; }
-      if (p.kind === 'petal') { cx.beginPath(); cx.moveTo(0, -p.r); cx.quadraticCurveTo(p.r * 0.9, -p.r * 0.2, 0, p.r); cx.quadraticCurveTo(-p.r * 0.9, -p.r * 0.2, 0, -p.r); cx.fill(); }
-      else if (p.kind === 'dot') { cx.beginPath(); cx.arc(0, 0, p.r * 0.6, 0, 6.28); cx.fill(); }
-      else cx.fillRect(-p.r, -p.r * 0.45, p.r * 2, p.r * 0.9);
+      if (t < p.wait) return;
+      p.vy = p.vy < 0 ? p.vy + G * dt : Math.min(p.vy + G * dt, p.term);
+      p.vx *= Math.pow(0.45, dt);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.ph += p.fr * dt; p.rot += p.vr * dt;
+      if (p.y > H + 30 && p.vy > 0) return;
+      const sway = p.vy > 0 ? Math.sin(p.ph) * p.sw : 0;
+      cx.save(); cx.globalAlpha = fade; cx.translate(p.x + sway, p.y); cx.rotate(p.rot); cx.fillStyle = p.c;
+      if (p.c === '#FFFFFF') { cx.shadowColor = 'rgba(0,0,0,.2)'; cx.shadowBlur = 3; }
+      if (p.kind === 'dot') { cx.beginPath(); cx.arc(0, 0, p.r * 0.6, 0, 6.28); cx.fill(); }
+      else { const w = p.r * 2 * Math.max(0.15, Math.abs(Math.cos(p.ph))); cx.fillRect(-w / 2, -p.r * 0.45, w, p.r * 0.9); }
       cx.restore();
     });
     if (t < LIFE) requestAnimationFrame(draw); else { removeEventListener('resize', size); cv.remove(); }
@@ -1603,15 +1613,23 @@ function renderClient(root, c, d, reload, preview) {
       const st = ms.find(m => /^rehearsal\b/i.test(m.title || '') && m.due_date);
       const when = mt && mt.starts_at ? fmtDateTime(mt.starts_at) : [st ? fmtDate(st.due_date, { weekday: 'long', month: 'long', day: 'numeric' }) : '', b.start ? 'starts at ' + b.start : ''].filter(Boolean).join(' · ');
       const party = d.people.filter(p => ['party', 'little', 'ceremony'].includes(p.grp));
+      // The wedding party is the same list as Team → Wedding party: adding or editing someone here or there updates both.
+      const paired = new Set(((plan && plan.body && plan.body.pairs) || []).flatMap(x => [x.a, x.b]).filter(Boolean));
+      const notPaired = plan && (plan.body || {}).pairs ? d.people.filter(p => p.grp === 'party' && !paired.has(p.id)) : [];
+      const partyHTML = `<div class="section-title" id="rehParty">Your wedding party${party.length ? ' · ' + party.length : ''}</div>
+          <p class="hub-note" style="margin-top:0">The same list as your Team tab: add or change someone here or there and it updates in both places.${plan ? '' : ' Mak pairs everyone up from this list.'}</p>
+          ${notPaired.length ? `<div class="tip-card"><b>Not in your pairs yet: ${esc(notPaired.map(p => p.name).join(', '))}</b><span class="dim">Mak sees this and will add ${notPaired.length === 1 ? 'them' : 'everyone'} to an updated plan for you to approve.</span></div>` : ''}
+          ${peopleHTML(c, d.people, d.about, 'party', false, true, { reh: true })}`;
       const whenHTML = when || (mt && mt.location) ? `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.cal}</span><span class="grow"><b>${esc(when || 'Rehearsal')}</b><span class="sub">${esc((mt && mt.location) || c.venue || '')}${mt && mt.notes ? '<br>' + esc(mt.notes) : ''}</span></span></div></div>` : '';
       const body = plan ? `${whenHTML}
           <div class="section-title">${esc(plan.title || 'Your rehearsal plan')} ${statusPill(plan.status)}${plan.version > 1 ? ` <span class="pill dim">Version ${esc(plan.version)}</span>` : ''}</div>
           ${b.text ? `<div class="tip-card"><p class="eyebrow" style="margin:0">A note from Mak</p>${String(b.text).split(/\n{2,}/).map(p => `<p style="margin:0">${esc(p)}</p>`).join('')}</div>` : ''}
           <div class="reh-plan">${sectionsHTML(rehearsalSections(plan, d.people), x => `<div class="row" style="align-items:flex-start">${x.html}</div>`) || '<div class="list"><div class="row"><span class="grow muted">Mak is filling in the plan.</span></div></div>'}</div>
-          <button class="btn ${plan.status === 'pending' ? 'primary' : ''} block" data-review="${esc(plan.id)}" style="margin-top:14px">${plan.status === 'pending' ? 'Review and approve your rehearsal' : plan.status === 'changes' ? 'See your requested changes' : 'Open your rehearsal plan and comments'}</button>`
+          <button class="btn ${plan.status === 'pending' ? 'primary' : ''} block" data-review="${esc(plan.id)}" style="margin-top:14px">${plan.status === 'pending' ? 'Review and approve your rehearsal' : plan.status === 'changes' ? 'See your requested changes' : 'Open your rehearsal plan and comments'}</button>
+          ${partyHTML}`
         : `${whenHTML}<div class="section-title">Your rehearsal plan</div>
-          <div class="list"><div class="row with-icon"><span class="ico">${ICONS.reh}</span><span class="grow"><b>Your rehearsal plan goes here</b><span class="sub">Who walks with who (with their photos), the order everyone walks in and out, and how the rehearsal runs, minute by minute. Once your wedding party is on your Team tab, Mak pairs everyone up and shares the plan here for you to approve. Want certain people to walk together? Note it on their card and Mak will keep them paired.</span></span></div></div>
-          <button class="btn block" data-go="vendors" data-seg="party" style="margin-top:14px">${party.length ? `Your wedding party · ${party.length} ${party.length === 1 ? 'person' : 'people'}` : 'Add your wedding party'}</button>`;
+          <div class="list"><div class="row with-icon"><span class="ico">${ICONS.reh}</span><span class="grow"><b>Your rehearsal plan goes here</b><span class="sub">Who walks with who (with their photos), the order everyone walks in and out, and how the rehearsal runs, minute by minute. ${party.length ? 'Your wedding party is below, and Mak pairs everyone up from it' : 'Add your wedding party below, and Mak pairs everyone up'} and shares the plan here for you to approve. Want certain people to walk together? Note it on their card and Mak will keep them paired.</span></span></div></div>
+          ${partyHTML}`;
       return `${title('Your <em>rehearsal</em>', 'Who walks with who, the order in and out, and how the night before goes.', 'The night before')}
         ${body}`;
     },
@@ -1725,7 +1743,7 @@ function renderClient(root, c, d, reload, preview) {
     try { const [people, about, files] = await Promise.all([DB.list('client_people', c.id), DB.getAbout(c.id), DB.list('files', c.id)]); Object.assign(d, { people, about, files }); } catch (e) {}
     renderClient(root, c, d, reload, preview); window.scrollTo(0, y);
   };
-  if (clientTab === 'about' || (clientTab === 'vendors' && teamSeg !== 'vendors')) wireAbout(root, c, d, { admin: false, preview, onSaved: softReload });
+  if (clientTab === 'about' || clientTab === 'reh' || (clientTab === 'vendors' && teamSeg !== 'vendors')) wireAbout(root, c, d, { admin: false, preview, onSaved: softReload });
   root.querySelectorAll('[data-paynow]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openPayNow(d.payments.find(p => p.id === b.dataset.paynow), c); }));
   root.querySelectorAll('[data-receipt]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openFile(d.files.find(f => f.id === b.dataset.receipt)); }));
   const pv = $('#pvPick'); if (pv) pv.addEventListener('change', () => { sessionStorage.setItem('mak-preview-client', pv.value); reload(); });
@@ -2240,6 +2258,11 @@ async function startAdmin() {
         <p class="dim" style="margin:0 0 14px;font-size:13px">Add to my calendar: their to-dos (so you can check they’re done), payments due to you, meetings and your own wedding-week checklist (license, rings, coordinator kit), each with a reminder. Add new template steps: adds any steps from the package template they don’t have yet, without touching the rest.</p>`
         + crudHTML('milestones', [...d.milestones].sort(byDate('due_date'))) + `<div class="actions" style="margin-top:12px"><button class="btn" id="rebuild">Rebuild from package template</button></div>`,
       reviews: () => `<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="newR">Share something for review</button>${isWedding(c) ? '<button class="btn" id="newReh">Plan the rehearsal</button>' : ''}</div>
+        ${(() => { const plan = [...d.reviews].filter(r => r.kind === 'rehearsal').sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))[0];
+          if (!plan || !(plan.body || {}).pairs) return '';
+          const paired = new Set(plan.body.pairs.flatMap(x => [x.a, x.b]).filter(Boolean)), ids = new Set((d.people || []).map(p => p.id));
+          const added = (d.people || []).filter(p => p.grp === 'party' && !paired.has(p.id)), gone = plan.body.pairs.flatMap(x => [[x.a, x.an], [x.b, x.bn]]).filter(([id]) => id && !ids.has(id)).map(([, n]) => n).filter(Boolean);
+          return added.length || gone.length ? `<div class="tip-card" style="margin-bottom:12px"><b>Their wedding party changed since “${esc(plan.title)}”</b><span class="dim">${added.length ? 'Not paired yet: ' + esc(added.map(p => p.name).join(', ')) + '. ' : ''}${gone.length ? 'Removed from their party: ' + esc(gone.join(', ')) + '. ' : ''}Open the plan, tap Edit and share a new version, then Pair them up for me.</span></div>` : ''; })()}
         <div class="items">${[...d.reviews].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="item" data-r="${esc(r.id)}"><span class="t"><b>${esc(r.title)}</b><span>${reviewKindLabel(r)} · v${esc(r.version || 1)} · ${d.comments.filter(x => x.review_id === r.id).length} message(s)</span></span>${statusPill(r.status, true)}</button>`).join('') || '<p class="empty">Nothing shared yet.</p>'}</div>`,
       // Everything they've shared about themselves, their family and their wedding party. Mak can fill in or fix anything.
       about: () => `${aboutPageHTML(c, d.about, true, d.files)}
