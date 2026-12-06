@@ -1613,14 +1613,16 @@ function vendorFilesHTML(v, files, who) {
     <label class="btn block" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="20" height="20"')} ${fs.length ? 'Upload another file' : 'Upload their contract'}<input type="file" data-vup multiple hidden accept="image/*,application/pdf,.doc,.docx"></label>`;
 }
 /* Vendor confirmations (Dec 2026): Mak's reach-out to each vendor, kept in vendors.details:
-   reach (the day Mak reaches out to confirm everything; blank = the "Vendor confirmations" step on their timeline,
-   else 7 days before), reached (the day she checked it off) and reachNote (her notes from the call).
+   reach (the day Mak reaches out to confirm everything; blank = 2 weeks before the event, or a month before for the venue), reached (the day she checked it off) and reachNote (her notes from the call).
    The client sees the date, the check and the notes, and gets a "Done by Mak" note on Home; only Mak can change them. */
-function vendorReachDefault(c, ms) {
-  const vc = (ms || []).find(m => /vendor confirmations/i.test(m.title || '') && m.due_date);
-  return vc ? String(vc.due_date).slice(0, 10) : c && c.event_date ? addDays(String(c.event_date).slice(0, 10), -7) : '';
+// Mak (Dec 6, 2026): she calls every vendor about 2 weeks before the event, and the venue a month before
+// (confirm everything and ask about on-site insurance). Mak can still change any one vendor's date.
+function vendorReachDefault(c, ms, v) {
+  const ev = c && c.event_date ? String(c.event_date).slice(0, 10) : '';
+  if (!ev) return '';
+  return addDays(ev, v && /venue/i.test(v.category || '') ? -30 : -14);
 }
-const vendorReach = (v, c, ms) => (v.details || {}).reach || vendorReachDefault(c, ms);
+const vendorReach = (v, c, ms) => (v.details || {}).reach || vendorReachDefault(c, ms, v);
 const vendorReached = v => !!(v && (v.details || {}).reached);
 const shortDay = iso => fmtDate(iso, { weekday: 'short', month: 'short', day: 'numeric' });
 function vendorReachHTML(v, c, ms, admin) {
@@ -2480,7 +2482,7 @@ async function startAdmin() {
       if (f) {
         const cur = d.vendors.find(v => v.id === state.vend) || d.vendors[0];
         const rb = f.querySelector('#vReach');
-        const readReach = () => { if (!rb) return {}; const w = rb.querySelector('[data-r="reach"]').value; return { reach: w && w !== vendorReachDefault(c, d.milestones) ? w : '', reachNote: rb.querySelector('[data-r="reachNote"]').value.trim() }; };
+        const readReach = () => { if (!rb) return {}; const w = rb.querySelector('[data-r="reach"]').value; return { reach: w && w !== vendorReachDefault(c, d.milestones, cur) ? w : '', reachNote: rb.querySelector('[data-r="reachNote"]').value.trim() }; };
         if (rb) rb.querySelector('[data-r="reached"]').addEventListener('change', async e => {
           const on = e.target.checked, details = Object.assign({}, cur.details, readReach(), { reached: on ? todayISO() : '' });
           try { await DB.update('vendors', cur.id, { details }); toast(on ? `Done! ${firstName(c.name) || 'Your client'} can see you reached out to ${String(cur.name || 'this vendor').replace(/\.+$/, '')}.` : 'Unchecked. It shows as not done yet.'); await loadData(); draw(); }
