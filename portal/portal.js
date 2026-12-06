@@ -1210,6 +1210,8 @@ function clientCalendar(c, d) {
     title: `Payment due to Mak: ${p.label} (${money(p.amount)})`, desc: 'Tap Pay now in your portal: ' + home + '#pay', url: home + '#pay', alarms: [3 * 1440 + 900, -540] }));
   vendorDues(d.vendors).filter(x => x.due >= today).forEach(x => ev.push({ uid: 'vb-' + x.v.id, date: x.due, title: `Pay ${x.v.name || 'vendor'}’s balance${x.bal ? ' (' + x.bal + ')' : ''}`, alarms: [3 * 1440 + 900, -540] }));
   d.meetings.filter(m => m.starts_at && new Date(m.starts_at) >= new Date(Date.now() - DAY)).forEach(m => ev.push({ uid: 'mt-' + m.id, at: m.starts_at, mins: 45, title: m.title + ' (MAK(e) It Happen)', location: m.location || '', desc: m.notes || '' }));
+  // Confirmed events from their wedding website, as all-day reminders with the time in the title.
+  wEvents(d.about).filter(x => x.ok && x.date >= today).forEach(x => ev.push({ uid: 'we-' + x.id, date: x.date, title: x.title + (x.time ? ' · ' + x.time : ''), location: x.place || '', desc: x.notes || '' }));
   return ev;
 }
 function makCalendar(c, d) {
@@ -1222,8 +1224,56 @@ function makCalendar(c, d) {
   return ev;
 }
 /* ---------- Calendar tab: everything with a date, on a month calendar ---------- */
+/* Events from the couple's wedding website (Zola, The Knot, WeddingWire…): rehearsal dinner, welcome party, brunch.
+   Their accounts can't be connected, so Mak (or Claude for her) copies the public schedule in here, and the couple
+   confirms each one. They're kept in client_about.answers.events: { id, title, date, time, place, notes, ok }. */
+const wEvents = about => (Array.isArray(ans(about).events) ? ans(about).events : []).filter(x => x && x.title && x.date);
+const wToConfirm = about => wEvents(about).filter(x => !x.ok);
+const wSub = x => [x.time, x.place, x.notes].filter(Boolean).join(' · ');
+function openWeddingEvents(c, about, { admin, preview, onSaved } = {}) {
+  const site = (ans(about).vision || {}).website || '';
+  let list = wEvents(about).map(x => Object.assign({}, x)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const blank = () => ({ id: uid(), title: '', date: '', time: '', place: '', notes: '', ok: !admin });
+  if (!list.length) list.push(blank());
+  const who = admin ? 'their' : 'your';
+  const m = modal(`<header><div><div class="eyebrow">From ${who} wedding website</div><h2>${admin ? 'Wedding events for ' + esc(coupleNames(c).join(' & ')) : 'Your wedding events'}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+    <p class="dim" style="margin:0">${admin
+      ? 'Copy the schedule from their wedding website: rehearsal dinner, welcome party, brunch, anything with a date. They’ll get a “Please confirm” on their portal, and confirmed events show on their calendar.'
+      : 'Mak added these from your wedding website so everything lives on one calendar. Check each date, time and place, fix anything that’s off, then tap <b>Looks right</b>.'}</p>
+    ${site ? `<a class="btn sm" href="${esc(/^https?:\/\//i.test(site) ? site : 'https://' + site)}" target="_blank" rel="noopener" style="align-self:flex-start">${ICONS.link.replace('<svg', '<svg width="18" height="18"')} Open ${who} wedding website</a>` : admin ? '<p class="dim" style="margin:0;font-size:14px">No wedding website link yet. It’s on their About page under Your colors, vision &amp; venue.</p>' : ''}
+    <div id="wevList" class="wev-list"></div>
+    <button class="btn sm" id="wevAdd" style="align-self:flex-start">+ Add an event</button>
+    <div class="actions"><button class="btn primary block" id="wevGo" style="white-space:normal">${admin ? 'Save and ask them to confirm' : 'Looks right'}</button></div>`);
+  const draw = () => {
+    m.querySelector('#wevList').innerHTML = list.map((x, i) => `<div class="wev" data-i="${i}">
+      <div class="wev-top"><span class="pill ${x.ok ? 'ok' : 'amber'}">${x.ok ? 'Confirmed' : 'To confirm'}</span><button class="btn ghost sm" data-wdel="${i}" aria-label="Remove this event">Remove</button></div>
+      <div class="form-grid">
+        <label class="f">Event<input type="text" data-wk="title" value="${esc(x.title)}" placeholder="Rehearsal dinner"></label>
+        <label class="f">Date<input type="date" data-wk="date" value="${esc(String(x.date || '').slice(0, 10))}"></label>
+        <label class="f">Time<input type="text" data-wk="time" value="${esc(x.time)}" placeholder="6:30 PM"></label>
+        <label class="f">Where<input type="text" data-wk="place" value="${esc(x.place)}" placeholder="Place and city"></label>
+      </div>
+      <label class="f">Notes<input type="text" data-wk="notes" value="${esc(x.notes)}" placeholder="Dress code, who's invited…"></label>
+    </div>`).join('') || '<p class="dim" style="margin:0">No events yet.</p>';
+    m.querySelectorAll('[data-wk]').forEach(inp => inp.addEventListener('input', () => { const x = list[+inp.closest('.wev').dataset.i]; x[inp.dataset.wk] = inp.value; if (admin) x.ok = false; }));
+    m.querySelectorAll('[data-wdel]').forEach(b => b.addEventListener('click', () => { list.splice(+b.dataset.wdel, 1); draw(); }));
+  };
+  draw();
+  m.querySelector('#wevAdd').addEventListener('click', () => { list.push(blank()); draw(); const ins = m.querySelectorAll('.wev:last-child input'); if (ins[0]) ins[0].focus(); });
+  m.querySelector('#wevGo').addEventListener('click', async () => {
+    if (preview) { toast('Preview only: your client confirms these from their own login.'); return; }
+    const clean = list.map(x => ({ id: x.id || uid(), title: String(x.title || '').trim(), date: String(x.date || '').slice(0, 10), time: String(x.time || '').trim(), place: String(x.place || '').trim(), notes: String(x.notes || '').trim(), ok: admin ? !!x.ok : true }))
+      .filter(x => x.title || x.date);
+    if (clean.some(x => !x.title || !x.date)) { toast('Each event needs a name and a date.'); return; }
+    const a = JSON.parse(JSON.stringify(ans(about))); a.events = clean;
+    const row = Object.assign({ client_id: c.id, answers: a, updated_at: new Date().toISOString(), updated_by: admin ? 'mak' : 'client' }, about ? { photo: about.photo, photo_thumb: about.photo_thumb } : {});
+    try { const saved = await DB.saveAbout(row); pingNotify(); closeModal(); toast(admin ? 'Saved. They’ll see “Please confirm” in their portal.' : 'Thank you! They’re on your calendar now.'); if (onSaved) onSaved(saved); }
+    catch (e) { toast(aboutErr(e, admin)); }
+  });
+}
+
 let calMonth = null, calDay = null;   // 'YYYY-MM' showing, and the day tapped
-const CAL_KIND = { big: ['red', 'The big day'], meet: ['ok', 'Meeting'], pay: ['amber', 'Payment'], todo: ['', 'Your to-do'], mak: ['dim', 'Mak’s handling this'] };
+const CAL_KIND = { big: ['red', 'The big day'], meet: ['ok', 'Meeting'], pay: ['amber', 'Payment'], todo: ['', 'Your to-do'], mak: ['dim', 'Mak’s handling this'], wevt: ['wev', 'Wedding event'] };
 function calendarItems(c, d, stepGo) {
   const items = [], ev = c.event_date ? String(c.event_date).slice(0, 10) : '';
   (d.milestones || []).filter(m => m.due_date && !bookPending(m)).forEach(m => {
@@ -1237,8 +1287,9 @@ function calendarItems(c, d, stepGo) {
   vendorDues(d.vendors).forEach(x => items.push({ date: x.due.slice(0, 10), kind: 'pay', title: `Pay ${x.v.name || 'your vendor'}’s balance${x.bal ? ' · ' + x.bal : ''}`, sub: 'Paid straight to them', late: daysUntil(x.due.slice(0, 10)) < 0, go: ['vendors', 'vendors'] }));
   (d.meetings || []).filter(m => m.starts_at).forEach(m => items.push({ date: localISO(new Date(m.starts_at)), at: m.starts_at, kind: 'meet', title: m.title,
     sub: [new Date(m.starts_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), m.location, m.notes].filter(Boolean).join(' · '), done: new Date(m.starts_at) < new Date() }));
+  wEvents(d.about).forEach(x => items.push({ date: String(x.date).slice(0, 10), kind: 'wevt', title: x.title, sub: wSub(x), confirm: !x.ok, wev: true, done: false }));
   if (ev && !items.some(i => i.kind === 'big')) items.push({ date: ev, kind: 'big', title: isWedding(c) ? 'Your wedding day!' : 'Your big day!', sub: c.venue || '' });
-  const order = { big: 0, meet: 1, pay: 2, todo: 3, mak: 4 };
+  const order = { big: 0, wevt: 1, meet: 2, pay: 3, todo: 4, mak: 5 };
   return items.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind] || String(a.at || '').localeCompare(String(b.at || '')));
 }
 const monthKey = (y, m) => { const dt = new Date(y, m, 1); return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`; };
@@ -1484,7 +1535,8 @@ function renderClient(root, c, d, reload, preview) {
   const vDone = d.vendors.filter(v => vendorHasContact(v) && vendorHasContract(v, vendorFiles(v, d.files).length)).length;
   const vendorTodo = d.vendors.length && vDone < d.vendors.length ? { done: vDone, total: d.vendors.length } : null;
   const late = overdueSteps(ms, d.payments).filter(m => !(vendorTodo && /vendors' contacts/i.test(m.title)));
-  const attnN = () => late.length + vDue.length + payAlerts.length + (pending.length ? 1 : 0) + (vendorTodo ? 1 : 0);
+  const wConfirm = wToConfirm(d.about).length;
+  const attnN = () => late.length + vDue.length + payAlerts.length + (pending.length ? 1 : 0) + (vendorTodo ? 1 : 0) + (wConfirm ? 1 : 0);
   const vDue = vendorDues(d.vendors).map(x => Object.assign(x, { dd: daysUntil(x.due) })).filter(x => x.dd >= 0 && x.dd <= 14);
   const stepPay = m => { const p = paymentForStep(m, d.payments); return p ? `<span style="display:block;margin-top:8px">${payNowBtn(p)}</span>` : ''; };
   const total = d.payments.reduce((s, p) => s + (Number(p.amount) || 0), 0), paid = d.payments.filter(p => p.paid_on).reduce((s, p) => s + (Number(p.amount) || 0), 0);
@@ -1507,6 +1559,7 @@ function renderClient(root, c, d, reload, preview) {
         ${late.map(m => `<button class="row with-icon" ${goAttrs(stepGo(m))}><span class="ico red">${ICONS.timeline}</span><span class="grow"><b>${esc(m.title)}</b><span class="sub"><span class="pill red">Past due</span> Was due ${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}</span></span><span class="chev"></span></button>`).join('')}
         ${vDue.map(x => `<button class="row with-icon" data-go="vendors" data-seg="vendors"><span class="ico amber">${ICONS.pay}</span><span class="grow"><b>Pay ${esc(x.v.name || 'your vendor')}’s balance${x.bal ? ' · ' + esc(x.bal) : ''}</b><span class="sub">${payDueText(x.dd)} · paid straight to them</span></span><span class="chev"></span></button>`).join('')}
         ${payAlerts.map(({ p, d: dd }) => `<div class="row with-icon" data-go="pay" role="link" tabindex="0" style="cursor:pointer"><span class="ico ${dd !== null && dd < 0 ? 'red' : 'amber'}">${ICONS.pay}</span><span class="grow"><b>${esc(p.label)} · ${money(p.amount)}</b><span class="sub">${payDueText(dd)}</span></span>${payNowBtn(p)}</div>`).join('')}
+        ${wConfirm ? `<button class="row with-icon" data-wev><span class="ico">${ICONS.cal}</span><span class="grow"><b>Confirm ${wConfirm} event${wConfirm === 1 ? '' : 's'} from your wedding website</b><span class="sub">Mak added them to your calendar. Check the dates, times and places.</span></span><span class="chev"></span></button>` : ''}
         ${pending.length ? `<button class="row with-icon" data-go="review"><span class="ico">${ICONS.review}</span><span class="grow"><b>${pending.length} thing${pending.length === 1 ? '' : 's'} to review</b><span class="sub">Tap to look and approve</span></span><span class="chev"></span></button>` : ''}
         ${vendorTodo ? `<button class="row with-icon" data-go="vendors" data-seg="vendors"><span class="ico amber">${ICONS.vendors}</span><span class="grow"><b>Add your vendors' contacts and contracts</b><span class="sub">${vendorTodo.done} of ${vendorTodo.total} vendors done · tap a vendor to add their contact and upload their contract</span></span><span class="chev"></span></button>` : ''}
       ${ATTN_BURST}</div></section>` : ''}
@@ -1578,18 +1631,20 @@ function renderClient(root, c, d, reload, preview) {
       }
       const row = (i, withDate) => {
         const [pc, pl] = CAL_KIND[i.kind];
-        const tag = i.done ? `<span class="pill ok">${i.kind === 'pay' ? 'Paid ✓' : i.kind === 'meet' ? 'Done ✓' : 'Done ✓'}</span>` : i.late ? `<span class="pill red">Past due</span> <span class="pill ${pc}">${pl}</span>` : `<span class="pill ${pc}">${pl}</span>`;
-        return `<div class="row cal-item k-${i.kind}${i.done ? ' is-done' : ''}" ${i.go ? `${goAttrs(i.go)} role="link" tabindex="0" style="cursor:pointer"` : ''}>${withDate ? chip(i.date) : `<span class="kbar"></span>`}<span class="grow"><b>${esc(i.title)}</b><span class="sub">${tag}${i.sub ? '<br>' + esc(i.sub) : ''}</span>${i.pay && !i.done ? `<span style="display:block;margin-top:8px">${payNowBtn(i.pay)}</span>` : ''}</span>${i.go ? '<span class="chev"></span>' : ''}</div>`;
+        const tag = i.confirm ? `<span class="pill amber">Please confirm</span> <span class="pill ${pc}">${pl}</span>` : i.done ? `<span class="pill ok">${i.kind === 'pay' ? 'Paid ✓' : i.kind === 'meet' ? 'Done ✓' : 'Done ✓'}</span>` : i.late ? `<span class="pill red">Past due</span> <span class="pill ${pc}">${pl}</span>` : `<span class="pill ${pc}">${pl}</span>`;
+        return `<div class="row cal-item k-${i.kind}${i.done ? ' is-done' : ''}" ${i.wev ? 'data-wev role="button" tabindex="0" style="cursor:pointer"' : i.go ? `${goAttrs(i.go)} role="link" tabindex="0" style="cursor:pointer"` : ''}>${withDate ? chip(i.date) : `<span class="kbar"></span>`}<span class="grow"><b>${esc(i.title)}</b><span class="sub">${tag}${i.sub ? '<br>' + esc(i.sub) : ''}</span>${i.pay && !i.done ? `<span style="display:block;margin-top:8px">${payNowBtn(i.pay)}</span>` : ''}</span>${i.go ? '<span class="chev"></span>' : ''}</div>`;
       };
       const dayList = byDay.get(calDay) || [], monthList = items.filter(i => i.date.slice(0, 7) === calMonth);
+      const wl = wEvents(d.about), wn = wToConfirm(d.about).length;
       return `${title('Your <em>calendar</em>', 'Every to-do, payment, meeting and your big day, all in one place.', 'Every date')}
         ${calCTA()}
+        ${wed ? `<div class="list wev-card${wn ? ' attn-soft' : ''}"><button class="row with-icon" data-wev><span class="ico">${ICONS.cal}</span><span class="grow"><b>${wl.length ? `Your wedding events · ${wl.length}` : 'Events from your wedding website'}</b><span class="sub">${wn ? `<span class="pill amber">${wn} to confirm</span> ` : ''}${wl.length ? esc(wl.slice(0, 3).map(x => x.title).join(', ')) + (wl.length > 3 ? '…' : '') : 'Rehearsal dinner, welcome party, brunch: Mak adds them from your Zola or The Knot website so everything’s on one calendar.'}</span></span><span class="chev"></span></button></div>` : ''}
         <p class="hub-note">Works with iPhone, Android, Mac and Windows: Apple Calendar, Google Calendar and Outlook. Every to-do, payment, meeting and your big day, with reminders.</p>
         <div class="cal-card">
           <div class="cal-head"><button class="cal-nav" data-calm="-1" aria-label="Previous month">‹</button><b>${esc(monthName)}</b><button class="cal-nav" data-calm="1" aria-label="Next month">›</button></div>
           <div class="cal-week" aria-hidden="true">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<span>${x}</span>`).join('')}</div>
           <div class="cal-grid">${cells.join('')}</div>
-          <div class="cal-legend"><span><i class="k-todo"></i>Your to-dos</span><span><i class="k-mak"></i>Mak</span><span><i class="k-pay"></i>Payments</span><span><i class="k-meet"></i>Meetings</span><span><i class="k-done"></i>Done</span>${ev ? `<span>${wed ? '💍' : '🎉'} Big day</span>` : ''}</div>
+          <div class="cal-legend"><span><i class="k-todo"></i>Your to-dos</span><span><i class="k-mak"></i>Mak</span><span><i class="k-pay"></i>Payments</span><span><i class="k-meet"></i>Meetings</span>${wed ? '<span><i class="k-wevt"></i>Wedding events</span>' : ''}<span><i class="k-done"></i>Done</span>${ev ? `<span>${wed ? '💍' : '🎉'} Big day</span>` : ''}</div>
           ${calMonth !== today.slice(0, 7) || (ev && calMonth !== ev.slice(0, 7)) ? `<div class="cal-jump">${calMonth !== today.slice(0, 7) ? '<button class="btn sm" data-calm="today">Back to today</button>' : ''}${ev && calMonth !== ev.slice(0, 7) ? `<button class="btn sm" data-calm="big">${wed ? '💍 Jump to your wedding day' : '🎉 Jump to your big day'}</button>` : ''}</div>` : ''}
         </div>
         <div class="section-title">${esc(fmtDate(calDay, { weekday: 'long', month: 'long', day: 'numeric' }))}${calDay === today ? ' · Today' : ''}</div>
@@ -1674,6 +1729,7 @@ function renderClient(root, c, d, reload, preview) {
   root.querySelectorAll('[data-paynow]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openPayNow(d.payments.find(p => p.id === b.dataset.paynow), c); }));
   root.querySelectorAll('[data-receipt]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openFile(d.files.find(f => f.id === b.dataset.receipt)); }));
   const pv = $('#pvPick'); if (pv) pv.addEventListener('change', () => { sessionStorage.setItem('mak-preview-client', pv.value); reload(); });
+  root.querySelectorAll('[data-wev]').forEach(b => b.addEventListener('click', () => openWeddingEvents(c, d.about, { preview, onSaved: saved => { d.about = saved; renderClient(root, c, d, reload, preview); } })));
   root.querySelectorAll('[data-review]').forEach(b => b.addEventListener('click', () => preview ? toast('Preview only: your client approves this from their own login.') : openClientReview(d.reviews.find(r => r.id === b.dataset.review), c, d, reload)));
   root.querySelectorAll('[data-file]').forEach(b => b.addEventListener('click', () => openFile(d.files.find(f => f.id === b.dataset.file))));
   if (clientTab === 'plan') wirePlan(root, c, d, reload, preview);
@@ -2191,7 +2247,11 @@ async function startAdmin() {
           <h3 style="margin:30px 0 0;font-size:22px">Wedding party</h3>${peopleHTML(c, d.people, d.about, 'party', true)}`
         : `<h3 style="margin:30px 0 0;font-size:22px">VIPs</h3>${peopleHTML(c, d.people, d.about, 'vip', true)}`}`,
       payments: () => crudHTML('payments', [...d.payments].sort(byDate('due_date'))),
-      meetings: () => crudHTML('meetings', [...d.meetings].sort(byDate('starts_at'))),
+      meetings: () => `${isWedding(c) ? (() => { const wl = wEvents(d.about), wn = wToConfirm(d.about).length, site = (ans(d.about).vision || {}).website;
+          return `<div class="panel-sub wev-admin"><div><b>Wedding website events</b><span class="dim">${wl.length ? `${wl.length} on their calendar${wn ? ` · ${wn} waiting for them to confirm` : ' · all confirmed'}` : 'None yet.'}${site ? ` · <a href="${esc(/^https?:\/\//i.test(site) ? site : 'https://' + site)}" target="_blank" rel="noopener">their website</a>` : ' · no website link yet'}</span>
+            ${wl.length ? `<ul>${wl.sort((a, b) => String(a.date).localeCompare(String(b.date))).map(x => `<li>${esc(fmtDate(x.date, { weekday: 'short', month: 'short', day: 'numeric' }))} · <b>${esc(x.title)}</b>${wSub(x) ? ' · ' + esc(wSub(x)) : ''} <span class="pill ${x.ok ? 'ok' : 'amber'}">${x.ok ? 'Confirmed' : 'To confirm'}</span></li>`).join('')}</ul>` : ''}</div>
+            <button class="btn" id="wevEdit">${wl.length ? 'Edit wedding events' : 'Add events from their wedding website'}</button></div>`; })() : ''}
+        ${crudHTML('meetings', [...d.meetings].sort(byDate('starts_at')))}`,
       vendors: () => {
         const vs = d.vendors, cur = vs.find(v => v.id === state.vend) || vs[0];
         return `<div class="actions" style="margin-bottom:12px;flex-wrap:wrap">${vs.map(v => `<button class="btn sm ${cur && v.id === cur.id ? 'primary' : ''}" data-vt="${esc(v.id)}">${esc(v.name || 'Vendor')}${v.added_by === 'client' ? ' · from client' : ''}</button>`).join('')}<button class="btn sm" id="vAdd">+ Add vendor</button></div>
@@ -2284,6 +2344,7 @@ async function startAdmin() {
       if (state.data.flush) state.data.flush();
       wireAbout(tb, c, d, { admin: true, onSaved: async () => { const y = window.scrollY; await loadData(); draw(); window.scrollTo(0, y); } });
     }
+    if (state.tab === 'meetings' && $('#wevEdit')) $('#wevEdit').addEventListener('click', () => openWeddingEvents(c, d.about, { admin: true, onSaved: async () => { await loadData(); draw(); } }));
     if (state.tab === 'reviews') {
       $('#newR').addEventListener('click', () => editReview(null));
       if ($('#newReh')) $('#newReh').addEventListener('click', () => editRehearsal(null));

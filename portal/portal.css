@@ -667,3 +667,16 @@ a.soc { display: inline-block; padding: 6px 12px; border: 1px solid var(--frame,
 /* Rehearsal tab: the plan's parts sit a little apart */
 .reh-plan .rn-head { margin-top: 22px; }
 .reh-plan .rn-head:first-child { margin-top: 14px; }
+
+/* Wedding website events (Zola, The Knot…): blush color on the calendar, editable cards in the sheet */
+.k-wevt { --k: #C98B9B; } .client .k-wevt { --k: #C98B9B; }
+.pill.wev { background: #F8E9EC; color: #9A4F60; }
+.wev-list { display: flex; flex-direction: column; gap: 12px; }
+.wev { background: var(--card); border: 1px solid var(--sep); border-radius: 14px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.client .wev { border-radius: 0; border-color: var(--frame); }
+.wev-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wev-card { margin-top: 14px; }
+.wev-card.attn-soft { border-color: var(--brand); box-shadow: 0 0 16px rgba(63, 191, 181, 0.28); }
+.panel-sub.wev-admin { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--sep); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+.wev-admin > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 320px; }
+.wev-admin ul { margin: 6px 0 0; padding-left: 18px; font-size: 15px; line-height: 1.5; }
