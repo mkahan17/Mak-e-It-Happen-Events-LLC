@@ -243,8 +243,8 @@ const Demo = (() => {
       comments: [{ id: uid(), review_id: ros, author: 'mak', body: "Here's the first draft! Let me know if the timing for the first look works for you two.", created_at: new Date().toISOString() }],
       meetings: [{ id: uid(), client_id: id, title: 'Planning call', starts_at: addDays(todayISO(), 5) + 'T18:00', location: 'Phone', notes: '' }],
       vendors: [
-        { id: uid(), client_id: id, category: 'Florist', name: 'Petal & Party Co.', contact: 'Jenna', phone: '817-555-0190', email: '', arrival: '12:00 PM' },
-        { id: uid(), client_id: id, category: 'Catering', name: 'Devivo Bros', contact: 'Marco', phone: '817-555-0133', email: '', arrival: '3:00 PM' }],
+        { id: uid(), client_id: id, category: 'Florist', name: 'Petal & Party Co.', contact: 'Jenna', phone: '817-555-0190', email: '', arrival: '12:00 PM', details: {} },
+        { id: uid(), client_id: id, category: 'Catering', name: 'Devivo Bros', contact: 'Marco', phone: '817-555-0133', email: '', arrival: '3:00 PM', details: {} }],
       files: [], admin_notes: [],
       hub_items: HUB_SAMPLE.map(x => Object.assign({ id: uid() }, x)),
       client_links: [{ id: uid(), client_id: id, title: 'Our Pinterest board', url: 'https://www.pinterest.com/ideas/wedding/', note: 'Garden ceremony, soft greenery', added_by: 'client', created_at: new Date().toISOString() }],
@@ -320,7 +320,10 @@ function exampleExtras(db) {
     body: { text: 'Here’s how your rehearsal will go and who walks with who. Tap “Add a note” on anything you want changed, then approve.', start: '5:00 PM',
       pairs, proc: defaultProcessional(c, people), rec: defaultRecessional(c, people, pairs), rows: defaultRehearsalRows('5:00 PM') },
     created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+  const fl = db.vendors.find(v => /florist/i.test(v.category || ''));
+  if (fl) fl.details = Object.assign({}, fl.details, { reached: todayISO(), reachNote: 'Arriving at 12:00 PM with the arch flowers and centerpieces. Boutonnieres go to the groom’s suite.' });
   const about = db.client_about[0];
+  about.answers = Object.assign({}, about.answers, { venue: Object.assign({}, about.answers.venue, { dayIn: '10:00 AM', guestsOut: '11:00 PM', allOut: '12:00 AM (midnight)', rehStart: '5:00 PM' }) });
   about.answers = Object.assign({}, about.answers, { events: [
     { id: uid(), title: 'Rehearsal dinner', date: addDays(ev, -1), time: '7:00 PM', place: 'Reata, Fort Worth', notes: 'Wedding party and family', ok: true },
     { id: uid(), title: 'Farewell brunch', date: addDays(ev, 1), time: '10:00 AM', place: 'The Springs, Aledo', notes: 'All guests welcome', ok: true }] });
@@ -738,7 +741,7 @@ function aboutStatus(c, about, people, files) {
     { key: 'know', go: 'about', title: 'Answer 5 fun questions', sub: know.map(x => `${x.count} of 5 answered`).join(' · '), done: know.every(x => x.count >= 5) },
     wedding ? { key: 'people', go: 'vendors', seg: 'family', title: 'Add your family & wedding party', sub: [fam.length && `${fam.length} family & VIPs`, ...['p1', 'p2'].map(s => { const l = party.filter(p => (p.side || 'p1') === s); return l.length ? l.length + ' ' + partyWord(c, s, l) : ''; })].filter(Boolean).join(' · ') || 'Parents, grandparents, bridesmaids and groomsmen', done: !!done.people }
       : { key: 'people', go: 'vendors', seg: 'vip', title: 'Add your VIPs', sub: fam.length ? `${fam.length} added` : 'The guest of honor and key people', done: !!done.people },
-    { key: 'vision', go: 'about', anchor: 'vision', title: 'Your colors, vision & venue', sub: (() => { const pl = palette(a), n = inspoFiles(files).length, vn = inspoFiles(files, 'venue').length, pin = filled((a.vision || {}).pinterest), web = filled((a.vision || {}).website), vc = filled((a.venue || {}).name); return [pl.length && pl.map(x => x.name).join(', '), n && `${n} inspiration photo${n === 1 ? '' : 's'}`, pin && 'Pinterest board ✓', web && (wedding ? 'Wedding website ✓' : 'Event website ✓'), vc && 'Venue contact ✓', vn && `${vn} venue photo${vn === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || `Your colors, Pinterest board, ${wedding ? 'wedding' : 'event'} website, inspiration photos and your venue contact`; })(), done: palette(a).length > 0 || filled((a.vision || {}).describe) },
+    { key: 'vision', go: 'about', anchor: 'vision', title: 'Your colors, vision & venue', sub: (() => { const pl = palette(a), n = inspoFiles(files).length, vn = inspoFiles(files, 'venue').length, pin = filled((a.vision || {}).pinterest), web = filled((a.vision || {}).website), vc = filled((a.venue || {}).name), vt = filled((a.venue || {}).dayIn) || filled((a.venue || {}).guestsOut); return [pl.length && pl.map(x => x.name).join(', '), n && `${n} inspiration photo${n === 1 ? '' : 's'}`, pin && 'Pinterest board ✓', web && (wedding ? 'Wedding website ✓' : 'Event website ✓'), vc && 'Venue contact ✓', vt && 'Venue times ✓', vn && `${vn} venue photo${vn === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || `Your colors, Pinterest board, ${wedding ? 'wedding' : 'event'} website, inspiration photos, your venue contact and venue times`; })(), done: palette(a).length > 0 || filled((a.vision || {}).describe) },
     wedding ? { key: 'honeymoon', go: 'about', anchor: 'honeymoon', title: 'Your honeymoon', sub: honeymoonSub(a.honeymoon || {}), done: filled((a.honeymoon || {}).where) || /^not taking/i.test((a.honeymoon || {}).plans || '') } : null,
     { key: 'moments', go: 'about', anchor: 'moments', title: wedding ? 'Special moments & your day-of point person' : 'Special moments & your point person', sub: filled((a.dayof || {}).name) ? 'Point person: ' + a.dayof.name : 'Grandparents, traditions, who Mak calls on the day', done: !!done.moments },
   ];
@@ -787,8 +790,63 @@ const aboutErr = (e, admin) => /client_about|client_people|schema cache|relation
 function qInput(path, [k, label, ph], val, area) {
   return `<label class="f">${esc(label)}${area ? `<textarea data-ans="${path}.${k}" rows="2" placeholder="${esc(ph)}">${esc(val || '')}</textarea>` : `<input type="text" data-ans="${path}.${k}" value="${esc(val || '')}" placeholder="${esc(ph)}">`}</label>`;
 }
+/* Venue times (Dec 2026): when we can get in and when everyone has to be out, kept in client_about.answers.venue
+   (dayIn, guestsOut, allOut on the day; setupIn, setupOut on a setup day; rehStart for the rehearsal).
+   The day before asks for setup-day times only when their timeline has a setup step in the 3 days before
+   (like "Friday decor setup"); otherwise that day is left for the rehearsal time. */
+const REH_STEP = /^(ceremony )?rehearsal\b/i;
+function setupStep(c, ms) {
+  const ev = c.event_date ? String(c.event_date).slice(0, 10) : '';
+  if (!ev) return null;
+  return (ms || []).filter(m => { const dt = String(m.due_date || '').slice(0, 10); return dt && dt < ev && dt >= addDays(ev, -3) && /\bset[ -]?up\b|\bload[ -]?in\b/i.test(m.title || ''); })
+    .sort(byDate('due_date')).pop() || null;
+}
+function venueBits(c, about, ms) {
+  const v = ans(about).venue || {}, ev = c.event_date ? String(c.event_date).slice(0, 10) : '', su = setupStep(c, ms);
+  const rs = (ms || []).find(m => REH_STEP.test(m.title || '') && m.due_date);
+  const setupDate = su ? String(su.due_date).slice(0, 10) : '';
+  const rehDate = !isWedding(c) || !ev ? '' : su ? setupDate : rs ? String(rs.due_date).slice(0, 10) : addDays(ev, -1);
+  return { v, ev, su, setupDate, rehDate,
+    day: [v.dayIn && 'in at ' + v.dayIn, v.guestsOut && 'guests out by ' + v.guestsOut, v.allOut && 'everything out by ' + v.allOut].filter(Boolean).join(' · '),
+    setup: [v.setupIn && 'in at ' + v.setupIn, v.setupOut && 'out by ' + v.setupOut].filter(Boolean).join(' · '),
+    reh: isWedding(c) && v.rehStart ? 'Rehearsal starts at ' + v.rehStart : '' };
+}
+// The venue-times line for one calendar step: the wedding day, the setup step or the rehearsal step.
+function venueNoteFor(vb, m, big) {
+  if (big) return vb.day ? 'Venue: ' + vb.day : '';
+  if (vb.su && m && m.id === vb.su.id) return [vb.setup && 'Venue for setup: ' + vb.setup, vb.reh].filter(Boolean).join(' · ');
+  if (m && REH_STEP.test(m.title || '') && !vb.su) return vb.reh;
+  return '';
+}
+const withNote = (note, text, sep) => [note, text].filter(Boolean).join(sep || ' · ');
+// A short list of the venue times they've filled in (or a nudge to add them), for the Timeline tabs.
+function venueTimesRows(c, about, ms, admin) {
+  const vb = venueBits(c, about, ms), day = iso => fmtDate(iso, { weekday: 'long', month: 'long', day: 'numeric' });
+  const before = [vb.setup && 'Setup: ' + vb.setup, vb.reh].filter(Boolean).join(' · ');
+  const rows = [before && [day(vb.su ? vb.setupDate : vb.rehDate), before], vb.day && [day(vb.ev), vb.day[0].toUpperCase() + vb.day.slice(1)]].filter(Boolean);
+  const go = admin ? 'data-tab="about" data-anchor="venueTimes"' : 'data-go="about" data-anchor="venueTimes"';
+  if (!rows.length) return `<div class="list"><button class="row with-icon" ${go}><span class="ico">${ICONS.cal}</span><span class="grow"><b>${admin ? 'No venue times yet' : 'Add your venue times'}</b><span class="sub">${admin ? 'When you can get in, when guests have to be out and when everything has to be out. They add them on Let Mak get to know you, or you can on About &amp; family.' : 'When can we get in, and when does everyone have to be out? I build your timeline around them.'}</span></span><span class="chev"></span></button></div>`;
+  return `<div class="list vt-list">${rows.map(([t, x]) => `<button class="row with-icon" ${go}><span class="ico">${ICONS.cal}</span><span class="grow"><b>${esc(t)}</b><span class="sub">${esc(x)}</span></span><span class="chev"></span></button>`).join('')}</div>`;
+}
+function venueTimesHTML(c, a, admin, ms) {
+  const vb = venueBits(c, { answers: a }, ms), v = vb.v, wedding = isWedding(c), who = admin ? 'Their' : 'Your';
+  const day = iso => iso ? fmtDate(iso, { weekday: 'long', month: 'long', day: 'numeric' }) : '';
+  const head = (t, s) => `<span class="f-label vt-day">${esc(t)}<span class="vt-tag">${esc(s)}</span></span>`;
+  const reh = wedding ? qInput('venue', ['rehStart', 'Rehearsal starts at (if you’re having one)', '5:00 PM'], v.rehStart) : '';
+  const before = vb.su
+    ? `${head(day(vb.setupDate), 'Setup day')}<div class="form-grid">${qInput('venue', ['setupIn', 'We can get in at', '10:00 AM'], v.setupIn)}${qInput('venue', ['setupOut', 'We have to be out by', '8:00 PM'], v.setupOut)}</div>${reh}`
+    : wedding ? `${head(day(vb.rehDate) || 'The day before', 'Rehearsal')}${reh}` : '';
+  const why = admin ? (vb.su ? `The setup day shows because their timeline has “${esc(vb.su.title)}”.` : wedding ? 'No setup step on their timeline, so the day before only asks for the rehearsal time. To ask for setup-day times, add a timeline step with “setup” in its name.' : '') : '';
+  return `<div class="section-title" id="venueTimes">${who} venue times</div>
+    <div class="qcard vt-card"><p class="dim" style="margin:0;font-size:15px">${admin ? 'When you can get in and when everyone has to be out. ' + why : 'When can we get in, and when does everyone have to be out? It’s in your venue contract, or just ask your venue coordinator. I build your whole timeline around these times.'}</p>
+      ${before}
+      ${head(day(vb.ev) || (wedding ? 'Your wedding day' : 'Your event day'), wedding ? 'Wedding day' : 'Event day')}
+      <div class="form-grid">${qInput('venue', ['dayIn', 'We can get in at', '9:00 AM'], v.dayIn)}${qInput('venue', ['guestsOut', 'Guests need to be out by', '11:00 PM'], v.guestsOut)}</div>
+      ${qInput('venue', ['allOut', 'Everything out by (vendors, decor, teardown)', '12:00 AM (midnight)'], v.allOut)}
+    </div>`;
+}
 // The "About you" page: photo, 5 fun questions (main client only), story, special moments, day-of point person, private note.
-function visionHTML(c, a, files, admin) {
+function visionHTML(c, a, files, admin, ms) {
   const wedding = isWedding(c);
   const v = a.vision || {}, pl = palette(a), on = new Set(pl.map(x => x.hex.toLowerCase()));
   const extra = pl.filter(x => !COLOR_PRESETS.some(p => p[1].toLowerCase() === x.hex.toLowerCase()));
@@ -818,6 +876,7 @@ function visionHTML(c, a, files, admin) {
       <label class="f">Email<input type="email" inputmode="email" data-ans="venue.email" value="${esc((a.venue || {}).email || '')}" placeholder="events@thevenue.com"></label>
       ${qInput('venue', ['dayof', 'Different person on the day? Name and phone', 'Venue manager on duty: Chris, 817-555-0199'], (a.venue || {}).dayof)}
     </div>
+    ${venueTimesHTML(c, a, admin, ms)}
     <div class="section-title">Venue photos${inspoFiles(files, 'venue').length ? ' · ' + inspoFiles(files, 'venue').length : ''}</div>
     <div class="qcard">
       <span class="dim" style="font-size:15px">${admin ? 'Photos they took at the venue.' : 'Took pictures at your venue? Add them here: the ceremony spot, the reception room, the getting-ready suites, even the parking lot. They help me plan the layout and the flow of your day.'}</span>
@@ -844,7 +903,7 @@ function honeymoonHTML(a, admin) {
       ${qInput('honeymoon', ['notes', 'Flight times or anything to plan around', 'Early flight the next morning…'], h.notes)}
     </div>`;
 }
-function aboutPageHTML(c, about, admin, files) {
+function aboutPageHTML(c, about, admin, files, ms) {
   const a = ans(about), ns = coupleNames(c), wedding = isWedding(c), done = a.done || {};
   const card = (n, k) => { const x = a[k] || {}, cnt = knowCount(c, a, k);
     return `<div class="section-title">${esc(n)} <span class="pill ${cnt >= 5 ? 'ok' : 'dim'}" style="text-transform:none;margin-left:6px">${cnt} of 5</span></div>
@@ -858,7 +917,7 @@ function aboutPageHTML(c, about, admin, files) {
       ${about && about.photo ? `<button class="btn sm ghost" data-aphoto-del>Remove photo</button>` : ''}
     </div>
     ${knowNames(c).map(n => card(n, 'p1')).join('')}
-    ${visionHTML(c, a, files, admin)}
+    ${visionHTML(c, a, files, admin, ms)}
     ${wedding && ns.length > 1 ? `<div class="section-title">Your story <span class="dim" style="text-transform:none">(optional)</span></div>
       <div class="qcard">${STORY_Q.map(q => qInput('story', q, (a.story || {})[q[0]], true)).join('')}
         <label class="c"><input type="checkbox" data-ans="story.share_ok" ${(a.story || {}).share_ok ? 'checked' : ''}>OK for Mak to share our story and wedding photos on her Instagram</label></div>` : ''}
@@ -1232,9 +1291,9 @@ const fileSafe = t => String(t || '').replace(/[^A-Za-z0-9 _.-]+/g, ' ').replace
 // Vendor balances the couple entered on their Team tab (balance + due date).
 const vendorDues = vendors => (vendors || []).map(v => ({ v, due: (v.details || {}).due, bal: (v.details || {}).balance })).filter(x => x.due && /^\d{4}-\d{2}-\d{2}/.test(x.due));
 function clientCalendar(c, d) {
-  const home = portalHome(), today = todayISO(), ev = [];
+  const home = portalHome(), today = todayISO(), ev = [], vb = venueBits(c, d.about, d.milestones);
   d.milestones.filter(m => !m.done && m.due_date && m.due_date >= today && !bookPending(m)).forEach(m => ev.push({ uid: 'm-' + m.id, date: m.due_date,
-    title: (m.owner === 'client' ? '' : 'Mak: ') + m.title, desc: (m.detail || '') + '\n\nYour portal: ' + home, url: home, alarms: /day!$/i.test(m.title) ? [7 * 1440 + 900, 900] : undefined }));
+    title: (m.owner === 'client' ? '' : 'Mak: ') + m.title, desc: withNote(venueNoteFor(vb, m, String(m.due_date).slice(0, 10) === vb.ev && /day!$/i.test(m.title)), m.detail || '', '\n\n') + '\n\nYour portal: ' + home, url: home, alarms: /day!$/i.test(m.title) ? [7 * 1440 + 900, 900] : undefined }));
   d.payments.filter(p => !p.paid_on && Number(p.amount) > 0 && p.due_date && p.due_date >= today).forEach(p => ev.push({ uid: 'p-' + p.id, date: p.due_date,
     title: `Payment due to Mak: ${p.label} (${money(p.amount)})`, desc: 'Tap Pay now in your portal: ' + home + '#pay', url: home + '#pay', alarms: [3 * 1440 + 900, -540] }));
   vendorDues(d.vendors).filter(x => x.due >= today).forEach(x => ev.push({ uid: 'vb-' + x.v.id, date: x.due, title: `Pay ${x.v.name || 'vendor'}’s balance${x.bal ? ' (' + x.bal + ')' : ''}`, alarms: [3 * 1440 + 900, -540] }));
@@ -1245,10 +1304,14 @@ function clientCalendar(c, d) {
 }
 function makCalendar(c, d) {
   const who = [firstName(c.name), firstName(c.partner)].filter(Boolean).join(' & ') || c.name, today = todayISO(), ev = [], admin = new URL('admin.html', portalHome()).href;
+  const vb = venueBits(c, d.about, d.milestones);
   d.milestones.filter(m => !m.done && m.due_date && m.due_date >= today && !bookPending(m)).forEach(m => ev.push({ uid: 'mk-m-' + m.id, date: m.due_date,
-    title: `${who}: ${m.owner === 'client' ? 'due: ' : ''}${m.title}`, desc: (m.owner === 'client' ? 'Their to-do. Check their portal, and nudge them if it isn’t done.\n\n' : '') + (m.detail || '') + '\n\nAdmin: ' + admin, url: admin }));
+    title: `${who}: ${m.owner === 'client' ? 'due: ' : ''}${m.title}`, desc: (m.owner === 'client' ? 'Their to-do. Check their portal, and nudge them if it isn’t done.\n\n' : '') + withNote(venueNoteFor(vb, m, String(m.due_date).slice(0, 10) === vb.ev && /day!$/i.test(m.title)), m.detail || '', '\n\n') + '\n\nAdmin: ' + admin, url: admin }));
   d.payments.filter(p => !p.paid_on && Number(p.amount) > 0 && p.due_date && p.due_date >= today).forEach(p => ev.push({ uid: 'mk-p-' + p.id, date: p.due_date, title: `${who}: ${p.label} due (${money(p.amount)})`, desc: 'Mark it paid on the Payments tab once it comes in.', alarms: [900, -540] }));
-  if (c.event_date && isWedding(c)) MAK_WEEK.forEach(([w, t, x], i) => { const dt = addDays(c.event_date, w); if (dt >= today) ev.push({ uid: 'mk-w' + i + '-' + c.id, date: dt, title: `${who}: ${t}`, desc: x + (c.venue ? '\n\nVenue: ' + c.venue : '') }); });
+  if (c.event_date && isWedding(c)) MAK_WEEK.forEach(([w, t, x], i) => { const dt = addDays(c.event_date, w); if (dt >= today) ev.push({ uid: 'mk-w' + i + '-' + c.id, date: dt, title: `${who}: ${t}`, desc: x + (c.venue ? '\n\nVenue: ' + c.venue : '')
+    + (w === 0 && vb.day ? '\nVenue times: ' + vb.day : '') + (dt === vb.setupDate && vb.setup ? '\nSetup day venue times: ' + vb.setup : '') + (dt === vb.rehDate && vb.reh ? '\n' + vb.reh : '') }); });
+  (d.vendors || []).filter(v => !vendorReached(v) && vendorReach(v, c, d.milestones) >= today).forEach(v => ev.push({ uid: 'mk-vr-' + v.id, date: vendorReach(v, c, d.milestones),
+    title: `${who}: reach out to ${v.name || 'vendor'}${v.category ? ' (' + v.category + ')' : ''}`, desc: 'Confirm arrival time, details and the timeline, then check it off on their Vendors tab so they see it.\n\n' + [v.contact, v.phone, v.email].filter(Boolean).join(' · ') + (v.arrival ? '\nArrives: ' + v.arrival : '') + '\n\nAdmin: ' + admin, url: admin }));
   d.meetings.filter(m => m.starts_at && new Date(m.starts_at) >= new Date(Date.now() - DAY)).forEach(m => ev.push({ uid: 'mk-mt-' + m.id, at: m.starts_at, mins: 45, title: `${who}: ${m.title}`, location: m.location || '', desc: m.notes || '' }));
   return ev;
 }
@@ -1304,10 +1367,10 @@ function openWeddingEvents(c, about, { admin, preview, onSaved } = {}) {
 let calMonth = null, calDay = null;   // 'YYYY-MM' showing, and the day tapped
 const CAL_KIND = { big: ['red', 'The big day'], meet: ['ok', 'Meeting'], pay: ['amber', 'Payment'], todo: ['', 'Your to-do'], mak: ['dim', 'Mak’s handling this'], wevt: ['wev', 'Wedding event'] };
 function calendarItems(c, d, stepGo) {
-  const items = [], ev = c.event_date ? String(c.event_date).slice(0, 10) : '';
+  const items = [], ev = c.event_date ? String(c.event_date).slice(0, 10) : '', vb = venueBits(c, d.about, d.milestones);
   (d.milestones || []).filter(m => m.due_date && !bookPending(m)).forEach(m => {
     const date = String(m.due_date).slice(0, 10), big = ev && date === ev && /day!/i.test(m.title || '');
-    items.push({ date, kind: big ? 'big' : m.owner === 'client' ? 'todo' : 'mak', title: m.title, sub: m.detail || '', done: !!m.done, late: stepState(m) === 'late', go: (g => g && g[0] === 'cal' ? null : g)(stepGo(m)), pay: paymentForStep(m, d.payments) });
+    items.push({ date, kind: big ? 'big' : m.owner === 'client' ? 'todo' : 'mak', title: m.title, sub: withNote(venueNoteFor(vb, m, big), m.detail || ''), done: !!m.done, late: stepState(m) === 'late', go: (g => g && g[0] === 'cal' ? null : g)(stepGo(m)), pay: paymentForStep(m, d.payments) });
   });
   (d.payments || []).filter(p => p.due_date && Number(p.amount) > 0).forEach(p => {
     const date = String(p.due_date).slice(0, 10);
@@ -1317,7 +1380,8 @@ function calendarItems(c, d, stepGo) {
   (d.meetings || []).filter(m => m.starts_at).forEach(m => items.push({ date: localISO(new Date(m.starts_at)), at: m.starts_at, kind: 'meet', title: m.title,
     sub: [new Date(m.starts_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), m.location, m.notes].filter(Boolean).join(' · '), done: new Date(m.starts_at) < new Date() }));
   wEvents(d.about).forEach(x => items.push({ date: String(x.date).slice(0, 10), kind: 'wevt', title: x.title, sub: wSub(x), confirm: !x.ok, wev: true, done: false }));
-  if (ev && !items.some(i => i.kind === 'big')) items.push({ date: ev, kind: 'big', title: isWedding(c) ? 'Your wedding day!' : 'Your big day!', sub: c.venue || '' });
+  (d.vendors || []).forEach(v => { const w = vendorReach(v, c, d.milestones), dn = vendorReached(v); if (w) items.push({ date: w, kind: 'mak', title: `Mak confirms everything with ${v.name || 'your vendor'}`, sub: dn ? '✓ Reached out ' + shortDay(v.details.reached) + (v.details.reachNote ? ' · ' + v.details.reachNote : '') : [v.category, v.contact].filter(Boolean).join(' · '), done: dn, go: ['vendors', 'vendors'] }); });
+  if (ev && !items.some(i => i.kind === 'big')) items.push({ date: ev, kind: 'big', title: isWedding(c) ? 'Your wedding day!' : 'Your big day!', sub: withNote(c.venue || '', venueNoteFor(vb, null, true)) });
   const order = { big: 0, wevt: 1, meet: 2, pay: 3, todo: 4, mak: 5 };
   return items.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind] || String(a.at || '').localeCompare(String(b.at || '')));
 }
@@ -1539,9 +1603,34 @@ function vendorFilesHTML(v, files, who) {
     ${fs.length ? `<div class="list" style="margin-bottom:10px">${fs.map(f => `<button class="row" data-vfo="${esc(f.id)}"><span class="grow"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span class="sub">From ${f.uploaded_by === 'client' ? (who === 'client' ? 'you' : 'client') : (who === 'client' ? 'Mak' : 'you')} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}</span></span><span class="chev"></span></button>`).join('')}</div>` : ''}
     <label class="btn block" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="20" height="20"')} ${fs.length ? 'Upload another file' : 'Upload their contract'}<input type="file" data-vup multiple hidden accept="image/*,application/pdf,.doc,.docx"></label>`;
 }
-function vendorFormHTML(v, mid = '') {
+/* Vendor confirmations (Dec 2026): Mak's reach-out to each vendor, kept in vendors.details:
+   reach (the day Mak reaches out to confirm everything; blank = the "Vendor confirmations" step on their timeline,
+   else 7 days before), reached (the day she checked it off) and reachNote (her notes from the call).
+   The client sees the date, the check and the notes, and gets a "Done by Mak" note on Home; only Mak can change them. */
+function vendorReachDefault(c, ms) {
+  const vc = (ms || []).find(m => /vendor confirmations/i.test(m.title || '') && m.due_date);
+  return vc ? String(vc.due_date).slice(0, 10) : c && c.event_date ? addDays(String(c.event_date).slice(0, 10), -7) : '';
+}
+const vendorReach = (v, c, ms) => (v.details || {}).reach || vendorReachDefault(c, ms);
+const vendorReached = v => !!(v && (v.details || {}).reached);
+const shortDay = iso => fmtDate(iso, { weekday: 'short', month: 'short', day: 'numeric' });
+function vendorReachHTML(v, c, ms, admin) {
+  if (!v || !v.id) return '';
+  const x = v.details || {}, when = vendorReach(v, c, ms), done = vendorReached(v);
+  if (admin) return `<div class="vreach${done ? ' done' : ''}" id="vReach">
+      <div class="vreach-top"><b>Confirm with this vendor</b>${done ? `<span class="pill ok">✓ Reached out ${esc(shortDay(x.reached))}</span>` : when ? `<span class="pill ${daysUntil(when) < 0 ? 'red' : 'amber'}">${daysUntil(when) < 0 ? 'Past due' : 'Due'} ${esc(shortDay(when))}</span>` : ''}</div>
+      <label class="f">Reach out to confirm everything on<input type="date" data-r="reach" value="${esc(when)}"></label>
+      <label class="c vreach-check"><input type="checkbox" data-r="reached" ${done ? 'checked' : ''}>I reached out and confirmed everything</label>
+      <label class="f">Notes from the call <span class="dim">(${esc(firstName(c.name) || 'your client')} sees these)</span><textarea data-r="reachNote" rows="2" placeholder="Arriving at 2:00 PM, needs an outlet by the DJ table">${esc(x.reachNote || '')}</textarea></label>
+      <span class="dim" style="font-size:13px">Checking the box saves right away and tells ${esc(firstName(c.name) || 'your client')} in their portal that you reached out.</span></div>`;
+  return `<div class="vreach${done ? ' done' : ''}">
+      <div class="vreach-top"><b>${done ? `✓ Mak reached out on ${esc(shortDay(x.reached))}` : when ? `Mak confirms everything with them on ${esc(shortDay(when))}` : 'Mak confirms everything with them before your day'}</b></div>
+      <span class="dim" style="font-size:14px">${done ? 'She confirmed everything with them, so you don’t have to.' : 'Arrival time, details and your timeline. You don’t have to do a thing.'}</span>
+      ${x.reachNote ? `<div class="vreach-note"><span class="eyebrow">Mak’s notes</span><p>${esc(x.reachNote)}</p></div>` : ''}</div>`;
+}
+function vendorFormHTML(v, mid = '', reach = '') {
   const det = v.details || {};
-  return `<div class="form-grid">${VENDOR_BASE.map(f => inputHTML(f, v[f[0]], 'data-f')).join('')}</div>${mid}
+  return `<div class="form-grid">${VENDOR_BASE.map(f => inputHTML(f, v[f[0]], 'data-f')).join('')}</div>${reach}${mid}
     <div class="eyebrow" style="margin:16px 0 6px">Contract details</div>
     <div class="form-grid">${VENDOR_DETAILS.map(f => inputHTML(f, det[f[0]], 'data-d')).join('')}</div>`;
 }
@@ -1603,6 +1692,8 @@ function renderClient(root, c, d, reload, preview) {
         ${pending.length ? `<button class="row with-icon" data-go="review"><span class="ico">${ICONS.review}</span><span class="grow"><b>${pending.length} thing${pending.length === 1 ? '' : 's'} to review</b><span class="sub">Tap to look and approve</span></span><span class="chev"></span></button>` : ''}
         ${vendorTodo ? `<button class="row with-icon" data-go="vendors" data-seg="vendors"><span class="ico amber">${ICONS.vendors}</span><span class="grow"><b>Add your vendors' contacts and contracts</b><span class="sub">${vendorTodo.done} of ${vendorTodo.total} vendors done · tap a vendor to add their contact and upload their contract</span></span><span class="chev"></span></button>` : ''}
       ${ATTN_BURST}</div></section>` : ''}
+      ${(() => { const done = (d.vendors || []).filter(v => vendorReached(v) && daysUntil(v.details.reached) >= -21).sort((a, b) => String(b.details.reached).localeCompare(String(a.details.reached)));
+        return done.length ? `<div class="section-title">Done by Mak</div><div class="list mak-done">${done.map(v => `<button class="row with-icon" data-go="vendors" data-seg="vendors"><span class="check done"></span><span class="grow"><b>Mak reached out to ${esc(v.name || 'your vendor')}</b><span class="sub">${esc(shortDay(v.details.reached))}${v.category ? ' · ' + esc(v.category) : ''} · She confirmed everything, so you don’t have to.${v.details.reachNote ? `<br><i>“${esc(v.details.reachNote)}”</i>` : ''}</span></span><span class="chev"></span></button>`).join('')}</div>` : ''; })()}
       ${know.left ? `<div class="section-title">Let Mak get to know you · ${know.rows.length - know.left} of ${know.rows.length} done</div>
         <div class="list">${know.rows.map(r => `<button class="row with-icon" ${goAttrs([r.go, r.seg, r.anchor])}><span class="check ${r.done ? 'done' : ''}"></span><span class="grow"><b style="${r.done ? 'color:var(--muted);font-weight:500' : ''}">${esc(r.title)}</b><span class="sub">${esc(r.sub)}</span></span><span class="chev"></span></button>`).join('')}</div>
         <p class="hub-note">Your coffee order, favorite flowers, your people: the little things, so I can take care of you on the big day.</p>` : ''}
@@ -1633,7 +1724,9 @@ function renderClient(root, c, d, reload, preview) {
         : `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.timeline}</span><span class="grow"><b>Your ${dayWord} timeline goes here</b><span class="sub">This is your run of show: every moment of your ${dayWord}, hour by hour, from ${wed ? 'hair and makeup to your send-off' : 'setup to the last guest out'}. Once you’ve added your details on Home (Let Mak get to know you) and your Team tab, Mak builds it and shares it here for you to review and approve.</span></span></div></div>`;
       return `${title('Your <em>timeline</em>', `Your ${dayWord}, hour by hour.`, 'The big day')}
         <div class="section-title">Your ${dayWord} timeline</div>
-        ${rosHTML}`;
+        ${rosHTML}
+        <div class="section-title">Your venue times</div>
+        ${venueTimesRows(c, d.about, d.milestones, false)}`;
     },
     reh: () => {
       const plan = [...d.reviews].filter(r => r.kind === 'rehearsal').sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];
@@ -1641,7 +1734,7 @@ function renderClient(root, c, d, reload, preview) {
       // When and where: a meeting called "Rehearsal", else the rehearsal step on their timeline, plus the start time from the plan.
       const mt = d.meetings.filter(m => /rehears/i.test(m.title || '') && !/dinner/i.test(m.title || '')).sort(byDate('starts_at'))[0];
       const st = ms.find(m => /^(ceremony )?rehearsal\b/i.test(m.title || '') && m.due_date);
-      const when = mt && mt.starts_at ? fmtDateTime(mt.starts_at) : [st ? fmtDate(st.due_date, { weekday: 'long', month: 'long', day: 'numeric' }) : '', b.start ? 'starts at ' + b.start : ''].filter(Boolean).join(' · ');
+      const when = mt && mt.starts_at ? fmtDateTime(mt.starts_at) : [st ? fmtDate(st.due_date, { weekday: 'long', month: 'long', day: 'numeric' }) : '', (b.start || (ans(d.about).venue || {}).rehStart) ? 'starts at ' + (b.start || ans(d.about).venue.rehStart) : ''].filter(Boolean).join(' · ');
       const party = d.people.filter(p => ['party', 'little', 'ceremony'].includes(p.grp));
       // The wedding party is the same list as Team → Wedding party: adding or editing someone here or there updates both.
       const paired = new Set(((plan && plan.body && plan.body.pairs) || []).flatMap(x => [x.a, x.b]).filter(Boolean));
@@ -1707,11 +1800,11 @@ function renderClient(root, c, d, reload, preview) {
       <div class="seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" data-seg-tab="${k}" aria-selected="${teamSeg === k}">${l}</button>`).join('')}</div>
       ${teamSeg !== 'vendors' ? peopleHTML(c, d.people, d.about, teamSeg, false) : `
       <div class="section-title">${d.vendors.length ? d.vendors.length + ' vendor' + (d.vendors.length === 1 ? '' : 's') : '&nbsp;'}</div>
-      <div class="list">${d.vendors.map(v => `<button class="row" data-vend="${esc(v.id)}"><span class="grow"><b>${esc(v.name || 'Vendor')}</b><span class="sub">${[v.category, v.contact, v.phone].filter(Boolean).map(esc).join(' · ') || 'Tap to add their contact'}<br>${vendorHasContact(v) && vendorHasContract(v, vendorFiles(v, d.files).length) ? '<span class="pill ok">Done</span> ' : '<span class="pill amber">To do</span> '}${esc(vendorStatus(v, vendorFiles(v, d.files).length))}</span></span><span class="chev"></span></button>`).join('') || '<div class="row"><span class="grow muted">Add the vendors you’ve booked: photographer, DJ, bar, hair and makeup, caterer and anyone else.</span></div>'}</div>
+      <div class="list">${d.vendors.map(v => `<button class="row" data-vend="${esc(v.id)}"><span class="grow"><b>${esc(v.name || 'Vendor')}</b><span class="sub">${[v.category, v.contact, v.phone].filter(Boolean).map(esc).join(' · ') || 'Tap to add their contact'}<br>${vendorReached(v) ? `<span class="vr-mini ok">✓ Mak reached out ${esc(shortDay(v.details.reached))}</span><br>` : vendorReach(v, c, d.milestones) ? `<span class="vr-mini">Mak confirms with them ${esc(shortDay(vendorReach(v, c, d.milestones)))}</span><br>` : ''}${vendorHasContact(v) && vendorHasContract(v, vendorFiles(v, d.files).length) ? '<span class="pill ok">Done</span> ' : '<span class="pill amber">To do</span> '}${esc(vendorStatus(v, vendorFiles(v, d.files).length))}</span></span><span class="chev"></span></button>`).join('') || '<div class="row"><span class="grow muted">Add the vendors you’ve booked: photographer, DJ, bar, hair and makeup, caterer and anyone else.</span></div>'}</div>
       <button class="btn primary block" id="addVend" style="margin-top:12px">Add a vendor</button>
       <p class="hub-note">Tap each vendor to add their point of contact (name, phone and email) and upload their signed contract. Mak sees everything you add.</p>`}`;
     },
-    about: () => aboutPageHTML(c, d.about, false, d.files),
+    about: () => aboutPageHTML(c, d.about, false, d.files, d.milestones),
     review: () => `${title('Ready for <em>review</em>', 'Approve what Mak shares, or ask for changes.', 'For your OK')}
       <div class="section-title">${pending.length ? `${pending.length} waiting on you` : 'All caught up'}</div>
       ${d.reviews.length ? `<div class="list">${[...d.reviews].sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="row" data-review="${esc(r.id)}"><span class="grow"><b>${esc(r.title)}</b><span class="sub">${reviewKindLabel(r)}${r.version > 1 ? ' · version ' + esc(r.version) : ''}</span></span>${statusPill(r.status)}<span class="chev"></span></button>`).join('')}</div>` : `<div class="list"><div class="row"><span class="grow muted">When Mak shares your run of show or other plans, they'll show up here.</span></div></div>`}`,
@@ -1798,7 +1891,7 @@ function renderClient(root, c, d, reload, preview) {
   }
   if (clientTab === 'vendors' && teamSeg === 'vendors') {
     const open = v => {
-      const m = modal(`<header><div><div class="eyebrow">${v ? 'Vendor' : 'New vendor'}</div><h2>${esc(v ? v.name : 'Add a vendor')}</h2></div><button class="btn ghost sm" data-close>Close</button></header>${vendorFormHTML(v || { details: {} }, vendorFilesHTML(v || {}, d.files, 'client'))}
+      const m = modal(`<header><div><div class="eyebrow">${v ? 'Vendor' : 'New vendor'}</div><h2>${esc(v ? v.name : 'Add a vendor')}</h2></div><button class="btn ghost sm" data-close>Close</button></header>${vendorFormHTML(v || { details: {} }, vendorFilesHTML(v || {}, d.files, 'client'), vendorReachHTML(v, c, d.milestones, false))}
         <div class="actions"><button class="btn primary" id="vSave">Save</button>${v && v.added_by === 'client' ? '<button class="btn danger" id="vDel">Remove</button>' : ''}</div>`);
       const saveVendor = async () => {
         const row = readInputs(m, 'data-f'); row.details = Object.assign({}, v && v.details, readInputs(m, 'data-d'));
@@ -2284,7 +2377,8 @@ async function startAdmin() {
         <p class="dim" style="margin:10px 0 0;font-size:13px">${bookingLine(c, d.payments)}</p>
         <p class="dim" style="margin:6px 0 0;font-size:13px">Portal welcome email: ${esc(inviteStatus(c))}</p>
         <div class="copybox" style="margin-top:14px" id="inviteText">Hi ${esc(firstName(c.name))}! Your MAK(e) It Happen client portal is ready. This is where you'll see your timeline, review your run of show, and keep track of payments.\n\nCreate your account here with ${esc(c.email)}:\n${esc(portalURL)}?signup</div>`,
-      timeline: () => `<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="makCal">${ICONS.call.replace('<svg', '<svg width="20" height="20"')} Add to my calendar</button><button class="btn" id="addMissing">Add new template steps</button></div>
+      timeline: () => `<div class="section-title" style="margin-top:0">Venue times</div>${venueTimesRows(c, d.about, d.milestones, true)}
+        <div class="actions" style="margin:14px 0 12px"><button class="btn primary" id="makCal">${ICONS.call.replace('<svg', '<svg width="20" height="20"')} Add to my calendar</button><button class="btn" id="addMissing">Add new template steps</button></div>
         <p class="dim" style="margin:0 0 14px;font-size:13px">Add to my calendar: their to-dos (so you can check they’re done), payments due to you, meetings and your own wedding-week checklist (license, rings, coordinator kit), each with a reminder. Add new template steps: adds any steps from the package template they don’t have yet, without touching the rest.</p>`
         + crudHTML('milestones', [...d.milestones].sort(byDate('due_date'))) + `<div class="actions" style="margin-top:12px"><button class="btn" id="rebuild">Rebuild from package template</button></div>`,
       reviews: () => `<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="newR">Share something for review</button>${isWedding(c) ? '<button class="btn" id="newReh">Plan the rehearsal</button>' : ''}</div>
@@ -2295,7 +2389,7 @@ async function startAdmin() {
           return added.length || gone.length ? `<div class="tip-card" style="margin-bottom:12px"><b>Their wedding party changed since “${esc(plan.title)}”</b><span class="dim">${added.length ? 'Not paired yet: ' + esc(added.map(p => p.name).join(', ')) + '. ' : ''}${gone.length ? 'Removed from their party: ' + esc(gone.join(', ')) + '. ' : ''}Open the plan, tap Edit and share a new version, then Pair them up for me.</span></div>` : ''; })()}
         <div class="items">${[...d.reviews].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).map(r => `<button class="item" data-r="${esc(r.id)}"><span class="t"><b>${esc(r.title)}</b><span>${reviewKindLabel(r)} · v${esc(r.version || 1)} · ${d.comments.filter(x => x.review_id === r.id).length} message(s)</span></span>${statusPill(r.status, true)}</button>`).join('') || '<p class="empty">Nothing shared yet.</p>'}</div>`,
       // Everything they've shared about themselves, their family and their wedding party. Mak can fill in or fix anything.
-      about: () => `${aboutPageHTML(c, d.about, true, d.files)}
+      about: () => `${aboutPageHTML(c, d.about, true, d.files, d.milestones)}
         ${isWedding(c) ? `<h3 style="margin:30px 0 0;font-size:22px">Family & VIPs</h3>${peopleHTML(c, d.people, d.about, 'family', true, true)}
           <h3 style="margin:30px 0 0;font-size:22px">Wedding party</h3>${peopleHTML(c, d.people, d.about, 'party', true)}`
         : `<h3 style="margin:30px 0 0;font-size:22px">VIPs</h3>${peopleHTML(c, d.people, d.about, 'vip', true)}`}`,
@@ -2307,8 +2401,12 @@ async function startAdmin() {
         ${crudHTML('meetings', [...d.meetings].sort(byDate('starts_at')))}`,
       vendors: () => {
         const vs = d.vendors, cur = vs.find(v => v.id === state.vend) || vs[0];
-        return `<div class="actions" style="margin-bottom:12px;flex-wrap:wrap">${vs.map(v => `<button class="btn sm ${cur && v.id === cur.id ? 'primary' : ''}" data-vt="${esc(v.id)}">${esc(v.name || 'Vendor')}${v.added_by === 'client' ? ' · from client' : ''}</button>`).join('')}<button class="btn sm" id="vAdd">+ Add vendor</button></div>
-          ${cur ? `<div class="vform" id="vForm"><div class="dim" style="font-size:14px;margin-bottom:8px">${esc(vendorStatus(cur, vendorFiles(cur, d.files).length))} · your client can see and edit this vendor</div>${vendorFormHTML(cur, vendorFilesHTML(cur, d.files, 'mak'))}<div class="actions" style="margin-top:12px"><button class="btn sm primary" id="vSave">Save</button><button class="btn sm danger" id="vDel">Delete</button></div></div>` : '<p class="empty">No vendors yet. Add one, or your client can add them from her portal.</p>'}`;
+        const byReach = [...vs].sort((a, b) => (vendorReached(a) - vendorReached(b)) || String(vendorReach(a, c, d.milestones) || '9999').localeCompare(String(vendorReach(b, c, d.milestones) || '9999')));
+        return `${vs.length ? `<div class="section-title" style="margin-top:0">Vendor reach-outs · ${vs.filter(vendorReached).length} of ${vs.length} done</div>
+          <div class="list vreach-list" style="margin-bottom:16px">${byReach.map(v => { const w = vendorReach(v, c, d.milestones), dn = vendorReached(v);
+            return `<button class="row" data-vt="${esc(v.id)}"><span class="check ${dn ? 'done' : ''}"></span><span class="grow"><b>${esc(v.name || 'Vendor')}</b><span class="sub">${[v.category, v.contact, v.phone].filter(Boolean).map(esc).join(' · ')}</span></span>${dn ? `<span class="pill ok">✓ ${esc(shortDay(v.details.reached))}</span>` : w ? `<span class="pill ${daysUntil(w) < 0 ? 'red' : 'amber'}">${esc(shortDay(w))}</span>` : ''}</button>`; }).join('')}</div>` : ''}
+          <div class="actions" style="margin-bottom:12px;flex-wrap:wrap">${vs.map(v => `<button class="btn sm ${cur && v.id === cur.id ? 'primary' : ''}" data-vt="${esc(v.id)}">${esc(v.name || 'Vendor')}${vendorReached(v) ? ' ✓' : ''}${v.added_by === 'client' ? ' · from client' : ''}</button>`).join('')}<button class="btn sm" id="vAdd">+ Add vendor</button></div>
+          ${cur ? `<div class="vform" id="vForm"><div class="dim" style="font-size:14px;margin-bottom:8px">${esc(vendorStatus(cur, vendorFiles(cur, d.files).length))} · your client can see and edit this vendor</div>${vendorFormHTML(cur, vendorFilesHTML(cur, d.files, 'mak'), vendorReachHTML(cur, c, d.milestones, true))}<div class="actions" style="margin-top:12px"><button class="btn sm primary" id="vSave">Save</button><button class="btn sm danger" id="vDel">Delete</button></div></div>` : '<p class="empty">No vendors yet. Add one, or your client can add them from her portal.</p>'}`;
       },
       files: () => `<div class="actions" style="margin-bottom:12px"><label class="btn primary" style="cursor:pointer">Upload files<input type="file" id="afile" multiple hidden></label><span class="dim" style="font-size:13px">Photos, contracts, PDFs. Your client sees everything here.</span></div>
         <ul class="mini">${[...d.files].sort(byDate('created_at')).reverse().map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${f.tag === 'inspiration' ? 'Inspiration photo · ' : ''}${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || '<p class="empty">No files yet.</p>'}</ul>
@@ -2326,7 +2424,8 @@ async function startAdmin() {
   }
   function wireDetail() {
     const c = state.cur, d = state.data, tb = $('#tabBody');
-    root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (d.flush) d.flush(); state.tab = b.dataset.tab; draw(); }));
+    root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (d.flush) d.flush(); state.tab = b.dataset.tab; draw();
+      const el = b.dataset.anchor && document.getElementById(b.dataset.anchor); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }));
     const table = { timeline: 'milestones', payments: 'payments', meetings: 'meetings' }[state.tab];
     if (state.tab === 'vendors') {
       tb.querySelectorAll('[data-vt]').forEach(b => b.addEventListener('click', () => { state.vend = b.dataset.vt; draw(); }));
@@ -2334,9 +2433,16 @@ async function startAdmin() {
       const f = $('#vForm');
       if (f) {
         const cur = d.vendors.find(v => v.id === state.vend) || d.vendors[0];
+        const rb = f.querySelector('#vReach');
+        const readReach = () => { if (!rb) return {}; const w = rb.querySelector('[data-r="reach"]').value; return { reach: w && w !== vendorReachDefault(c, d.milestones) ? w : '', reachNote: rb.querySelector('[data-r="reachNote"]').value.trim() }; };
+        if (rb) rb.querySelector('[data-r="reached"]').addEventListener('change', async e => {
+          const on = e.target.checked, details = Object.assign({}, cur.details, readReach(), { reached: on ? todayISO() : '' });
+          try { await DB.update('vendors', cur.id, { details }); toast(on ? `Done! ${firstName(c.name) || 'Your client'} can see you reached out to ${String(cur.name || 'this vendor').replace(/\.+$/, '')}.` : 'Unchecked. It shows as not done yet.'); await loadData(); draw(); }
+          catch (err) { e.target.checked = !on; toast(errMsg(err)); }
+        });
         $('#vSave').addEventListener('click', async () => {
           const row = readInputs(f, 'data-f');
-          if ('details' in cur) row.details = Object.assign({}, cur.details, readInputs(f, 'data-d'));
+          if ('details' in cur) row.details = Object.assign({}, cur.details, readInputs(f, 'data-d'), readReach());
           try { await DB.update('vendors', cur.id, row); toast('details' in cur ? 'Saved' : 'Saved the contact. ' + DB_UPDATE_MSG); await loadData(); draw(); } catch (e) { toast(errMsg(e)); }
         });
         f.querySelectorAll('[data-vfo]').forEach(b => b.addEventListener('click', () => openFile(d.files.find(x => x.id === b.dataset.vfo))));
@@ -2431,14 +2537,16 @@ async function startAdmin() {
     let pairs = Array.isArray(b.pairs) ? b.pairs.map(x => Object.assign({}, x)) : autoPairs(c, people);
     let proc = Array.isArray(b.proc) ? b.proc.map(x => Object.assign({}, x)) : defaultProcessional(c, people);
     let rec = Array.isArray(b.rec) ? b.rec.map(x => Object.assign({}, x)) : defaultRecessional(c, people, pairs);
-    let rows = Array.isArray(b.rows) ? b.rows.map(x => Object.assign({}, x)) : defaultRehearsalRows(b.start || '5:00 PM');
+    const vStart = (ans(d.about).venue || {}).rehStart || '';
+    let rows = Array.isArray(b.rows) ? b.rows.map(x => Object.assign({}, x)) : defaultRehearsalRows(b.start || vStart || '5:00 PM');
     const byId = {}; people.forEach(p => { byId[p.id] = p; });
     const opt = (sel) => `<option value="">Walks solo</option>${party.map(p => `<option value="${esc(p.id)}" ${sel === p.id ? 'selected' : ''}>${esc(p.name)} (${esc(p.role || 'Wedding party')})</option>`).join('')}`;
     const requests = party.map(p => { const x = p.details || {}; return [x.walks && `${p.name} wants to walk with ${x.walks}`, x.together && `${p.name} is with ${x.together}`].filter(Boolean).join(' · '); }).filter(Boolean);
     const m = modal(`<header><div><div class="eyebrow">${isNew ? 'Plan the rehearsal' : 'New version'}</div><h2>${isNew ? 'Rehearsal for ' + esc(coupleNames(c).join(' & ')) : esc(r.title)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
       ${party.length ? '' : `<p class="dim" style="margin:0">No wedding party yet. Pairs fill in once ${esc(firstName(c.name))} adds bridesmaids and groomsmen on the Team tab (or you add them under About & family).</p>`}
       <div class="form-grid"><label class="f">Title<input type="text" id="rhT" value="${esc(r ? r.title : 'Rehearsal plan')}"></label>
-        <label class="f">Rehearsal starts at<input type="text" id="rhS" value="${esc(b.start || '5:00 PM')}" placeholder="5:00 PM"></label></div>
+        <label class="f">Rehearsal starts at<input type="text" id="rhS" value="${esc(b.start || vStart || '5:00 PM')}" placeholder="5:00 PM"></label></div>
+      ${vStart && !b.start ? `<p class="dim" style="margin:0;font-size:13px">From their venue times: rehearsal starts at ${esc(vStart)}.</p>` : ''}
       ${rehStep ? `<p class="dim" style="margin:0;font-size:13px">On their timeline: ${esc(rehStep.title)}${rehStep.due_date ? ' · ' + esc(fmtDate(rehStep.due_date, { weekday: 'long', month: 'long', day: 'numeric' })) : ''}</p>` : ''}
       <h3 class="rh-h">Walking together <span class="dim">(pair 1 walks first)</span></h3>
       ${requests.length ? `<p class="dim" style="margin:0;font-size:13px"><b>Their requests:</b> ${esc(requests.join(' · '))}</p>` : ''}

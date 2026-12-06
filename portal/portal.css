@@ -680,3 +680,21 @@ a.soc { display: inline-block; padding: 6px 12px; border: 1px solid var(--frame,
 .panel-sub.wev-admin { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--sep); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
 .wev-admin > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 320px; }
 .wev-admin ul { margin: 6px 0 0; padding-left: 18px; font-size: 15px; line-height: 1.5; }
+
+/* Venue times card (About page): a date heading for each day, with a small tag for what that day is. */
+.vt-card .vt-day { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 16px; color: var(--ink); padding-top: 12px; margin-bottom: -6px; border-top: 1px solid var(--sep); }
+.vt-card .vt-day:first-of-type { border-top: 0; padding-top: 0; }
+.vt-tag { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; background: var(--brand-soft); color: var(--tint); }
+
+/* Vendor reach-outs: Mak's "confirm with this vendor" box (admin edits, client sees it read only). */
+.vreach { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 4px; padding: 14px; border-radius: 14px; background: var(--amber-soft); }
+.vreach.done { background: var(--ok-soft); }
+.vreach-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.vreach-top b { font-size: 16px; }
+.vreach-check { font-weight: 600; }
+.vreach-note { background: var(--card); border-radius: 10px; padding: 10px 12px; }
+.vreach-note .eyebrow { display: block; margin-bottom: 4px; }
+.vreach-note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vr-mini { display: inline-block; font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+.vr-mini.ok { color: var(--ok); }
+.mak-done .sub i { color: var(--ink); }
