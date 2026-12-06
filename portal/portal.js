@@ -64,9 +64,10 @@ const COMMON_END = [[0, 'Event day!', 'mak', 'Enjoy every moment. I run the day.
 const dayName = (ev, n) => fmtDate(addDays(ev, n), { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' });
 const WEDDING_STEPS = [
   [-45, 'Get your marriage license', 'client', ev => `Any Texas county clerk can issue it, and it works anywhere in Texas. You both go in person with your photo IDs (many counties let you fill out the application online first). It’s good for 90 days and there’s a 72-hour wait, so get it ${ev ? `between ${dayName(ev, -89)} and ${dayName(ev, -4)}` : 'within 90 days of your wedding and at least 72 hours before'}. Taking the Twogether in Texas premarital course skips the wait and lowers the fee. Texas law doesn’t require witnesses, but ask your officiant whether your license has lines for them, and have two adults (18+) ready to sign just in case. Bring the license to your rehearsal and hand it to Mak.`],
-  [-21, 'Plan your vendor balances and tips', 'client', 'On your Team tab, add what you still owe each vendor and when it’s due. Put tips and any cash payments in labeled envelopes and hand them to Mak at the rehearsal. She hands them out on the day, so you don’t have to think about it.'],
+  [-21, 'Plan your vendor balances and tips', 'client', 'On your Team tab, add what you still owe each vendor and when it’s due. Put tips and any cash payments in labeled envelopes and bring them with you on the wedding day. Hand them to Mak when she arrives and she hands them out, so you don’t have to think about it.'],
   [-10, 'Make sure everyone’s outfits are ready', 'client', 'Suits and tuxes picked up, dresses altered and steamed, shoes broken in. Your Team tab shows who’s fitted and who isn’t.'],
-  [-7, 'Pack your wedding-day bag', 'client', 'Marriage license, both rings, vows, photo IDs, tip envelopes, anything for your getting-ready suite and phone chargers. Mak collects the license, rings and envelopes at the rehearsal and keeps them safe.'],
+  [-7, 'Pack your wedding-day bag', 'client', 'Marriage license, both rings, vows, photo IDs, tip envelopes, anything for your getting-ready suite and phone chargers. Bring it all with you on the wedding day (not to the rehearsal), and hand Mak the license, rings, vows and tip envelopes when she arrives.'],
+  [-1, 'Tomorrow: bring your license, rings, vows and tip envelopes', 'client', 'Keep them with you tonight (Mak doesn’t collect anything at the rehearsal). Tomorrow, bring your marriage license, both rings, your vows and the tip envelopes with you, and hand them to Mak when she arrives.'],
   [-4, 'Confirm rehearsal plans with your wedding party', 'client', 'Send everyone the rehearsal time and place (and dinner plans, if you’re having one). Everyone walking in the ceremony should be there.'],
   [-2, 'Get your decor packed and labeled', 'client', 'Box it up by area (ceremony, tables, welcome table, cake table) with a list of what goes where, ready for setup.'],
   [21, 'Make sure your officiant returned your license', 'client', 'Your officiant has 30 days after the wedding to return your signed license to the county clerk that issued it. Once it’s recorded, order certified copies from that county clerk. You’ll need one to change your name.'],
@@ -78,8 +79,8 @@ const MAK_WEEK = [
   [-10, 'Check: marriage license in hand', 'Confirm they picked it up and the date it was issued (good for 90 days, 72-hour wait). Line up two witnesses (18+) just in case.'],
   [-7, 'Wedding week kickoff', 'Send the final timeline to every vendor and the venue, confirm arrival times, print the run of show, the family photo list and the wedding party list with phone numbers from their portal.'],
   [-3, 'Pack your coordinator kit', 'Emergency kit, steamer, sewing kit, stain stick, safety pins, tape, scissors, zip ties, lighter, chargers, printed timelines, and the couple’s drink orders and snacks from their portal (check allergies).'],
-  [-1, 'Rehearsal: collect the essentials', 'Marriage license, both rings, vows, the officiant’s notes and vendor tip envelopes. Confirm who’s holding the rings.'],
-  [0, 'Wedding day: bring it all', 'Rings, license, vows, tip envelopes, timelines, coordinator kit and their coffee orders.'],
+  [-1, 'Rehearsal: remind them to bring the essentials tomorrow', 'Don’t collect anything tonight. Remind them to bring the marriage license, both rings, vows and vendor tip envelopes on the wedding day. Get the officiant’s notes and confirm who’s holding the rings.'],
+  [0, 'Wedding day: collect the essentials when you arrive', 'Get the marriage license, both rings, vows and tip envelopes from them (or their point person) as soon as you arrive. Bring timelines, your coordinator kit and their coffee orders.'],
   [1, 'Make sure the license goes back', 'Confirm the officiant has the signed license and will return it to the county clerk within 30 days.'],
 ];
 const PLANS = {
@@ -110,7 +111,7 @@ const PLANS = {
     [-7, 'I take over coordination', 'mak', 'From here, send vendor questions my way.'],
     [-7, 'Run of show ready for your review', 'mak', 'Approve it here or request changes.'],
     [-3, 'Vendor confirmations', 'mak', 'I confirm arrival times with every vendor.'],
-    [-1, 'Rehearsal (if booked)', 'mak', 'Bring your marriage license, both rings, your vows and the tip envelopes, and hand them to Mak.'],
+    [-1, 'Rehearsal (if booked)', 'mak', 'I run your ceremony rehearsal. Keep your marriage license, rings, vows and tip envelopes with you tonight, and bring them on the wedding day.'],
     ...WEDDING_STEPS,
     [0, 'Wedding day!', 'mak', 'Be fully present. I run the day.'], [1, 'Share your experience', 'client', 'If you loved it, a quick review means the world.']],
   'Month-of coordination': [
@@ -126,7 +127,7 @@ const PLANS = {
     [-14, 'Final guest count and timeline approval due', 'client', 'Due 14 days before your event.'],
     [-14, 'Final payment due', 'client', 'Your remaining balance is due 14 days before your event.'],
     [-10, 'Run of show ready for your review', 'mak', 'Approve it here or request changes.'],
-    [-1, 'Rehearsal (if booked)', 'mak', ''],
+    [-1, 'Rehearsal (if booked)', 'mak', 'Keep your marriage license, rings, vows and tip envelopes with you tonight, and bring them on the wedding day.'],
     ...WEDDING_STEPS,
     ...COMMON_END],
   'Full planning & design': [
@@ -144,7 +145,7 @@ const PLANS = {
     [-14, 'Final guest count and timeline approval due', 'client', 'Due 14 days before your event.'],
     [-14, 'Final payment due', 'client', 'Your remaining balance is due 14 days before your event.'],
     [-10, 'Run of show ready for your review', 'mak', 'Approve it here or request changes.'],
-    [-1, 'Rehearsal (if booked)', 'mak', ''],
+    [-1, 'Rehearsal (if booked)', 'mak', 'Keep your marriage license, rings, vows and tip envelopes with you tonight, and bring them on the wedding day.'],
     ...WEDDING_STEPS,
     ...COMMON_END],
   'Corporate & company events': [
@@ -542,7 +543,7 @@ function defaultRehearsalRows(start) {
     [30, 'Processional practice, round 1', 'From the top: family, officiant, wedding party pairs, flower girl and ring bearer, then the big entrance'],
     [40, 'Ceremony walk-through', 'Officiant runs the order: welcome, readings, vows, ring exchange, the kiss. Readers practice walking up.'],
     [50, 'Processional practice, round 2', 'One more time with the music cues'],
-    [55, 'Final notes for tomorrow', 'Arrival and photo times, hair and makeup order, who holds the rings, bouquets and boutonnieres'],
+    [55, 'Final notes for tomorrow', 'Arrival and photo times, hair and makeup order, who holds the rings, bouquets and boutonnieres. Reminder: bring the license, rings, vows and tip envelopes tomorrow.'],
     [60, 'Rehearsal wraps', 'Enjoy your rehearsal dinner!'],
   ].map(([m, title, notes]) => ({ time: at(m), title, notes }));
 }
