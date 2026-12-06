@@ -922,6 +922,8 @@ function aboutPageHTML(c, about, admin, files, ms) {
       ${about && about.photo ? `<button class="btn sm ghost" data-aphoto-del>Remove photo</button>` : ''}
     </div>
     ${knowNames(c).map(n => card(n, 'p1')).join('')}
+    ${wedding && c.partner ? `<div class="section-title" id="partnerContact">${esc(firstName(c.partner))}’s contact</div>
+      <div class="qcard"><p class="dim" style="margin:0;font-size:15px">So Mak can reach ${esc(firstName(c.partner))} too.</p>${qInput('p2', ['email', `${firstName(c.partner)}’s email`, 'name@example.com'], (a.p2 || {}).email)}${qInput('p2', ['phone', `${firstName(c.partner)}’s phone`, '817-555-0100'], (a.p2 || {}).phone)}</div>` : ''}
     ${visionHTML(c, a, files, admin, ms)}
     ${wedding && ns.length > 1 ? `<div class="section-title">Your story <span class="dim" style="text-transform:none">(optional)</span></div>
       <div class="qcard">${STORY_Q.map(q => qInput('story', q, (a.story || {})[q[0]], true)).join('')}
