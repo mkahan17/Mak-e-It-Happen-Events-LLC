@@ -1624,6 +1624,10 @@ function vendorReachDefault(c, ms, v) {
 }
 const vendorReach = (v, c, ms) => (v.details || {}).reach || vendorReachDefault(c, ms, v);
 const vendorReached = v => !!(v && (v.details || {}).reached);
+// Insurance (Mak, Dec 6, 2026): a second check under "Mak to confirm" for every vendor working on site
+// (venue, photo, DJ, bar, hair and makeup…), kept in details.insured. Dress and attire shops aren't on site, so they don't get one.
+const vendorNeedsInsurance = v => !!v && !/attire|dress|gown|bridal shop|tux|suit/i.test(v.category || '') && !/david'?s bridal/i.test(v.name || '');
+const vendorInsured = v => !!(v && (v.details || {}).insured);
 const shortDay = iso => fmtDate(iso, { weekday: 'short', month: 'short', day: 'numeric' });
 function vendorReachHTML(v, c, ms, admin) {
   if (!v || !v.id) return '';
@@ -1632,6 +1636,7 @@ function vendorReachHTML(v, c, ms, admin) {
       <div class="vreach-top"><b>Confirm with this vendor</b>${done ? `<span class="pill ok">✓ Reached out ${esc(shortDay(x.reached))}</span>` : when ? `<span class="pill ${daysUntil(when) < 0 ? 'red' : 'amber'}">${daysUntil(when) < 0 ? 'Past due' : 'Due'} ${esc(shortDay(when))}</span>` : ''}</div>
       <label class="f">Reach out to confirm everything on<input type="date" data-r="reach" value="${esc(when)}"></label>
       <label class="c vreach-check"><input type="checkbox" data-r="reached" ${done ? 'checked' : ''}>I reached out and confirmed everything</label>
+      ${vendorNeedsInsurance(v) ? `<label class="c vreach-check"><input type="checkbox" data-r="insured" ${vendorInsured(v) ? 'checked' : ''}>Insurance confirmed for working on site${vendorInsured(v) ? ` <span class="pill ok">✓ ${esc(shortDay(x.insured))}</span>` : ''}</label>` : ''}
       <label class="f">Notes from the call <span class="dim">(${esc(firstName(c.name) || 'your client')} sees these)</span><textarea data-r="reachNote" rows="2" placeholder="Arriving at 2:00 PM, needs an outlet by the DJ table">${esc(x.reachNote || '')}</textarea></label>
       <span class="dim" style="font-size:13px">Checking the box saves right away and tells ${esc(firstName(c.name) || 'your client')} in their portal that you reached out.</span></div>`;
   return `<div class="vreach${done ? ' done' : ''}">
@@ -1650,7 +1655,9 @@ function vendorCardHTML(v, c, d, mak) {
       <span class="sub">${vendorHasContact(v) && vendorHasContract(v, n) ? '<span class="pill ok">Done</span> ' : '<span class="pill amber">To do</span> '}${esc(vendorStatus(v, n))}</span></button>
     <div class="vc-mak"><span class="vc-lbl">Mak to confirm</span><span class="vc-date">${when ? esc(shortDay(when)) : 'Before your day'}</span>
       ${mak ? `<label class="vc-box"><input type="checkbox" data-reach="${esc(v.id)}" ${done ? 'checked' : ''} aria-label="Confirmed with ${esc(v.name || 'this vendor')}"><span>${done ? 'Confirmed' : 'Check it off'}</span></label>`
-        : `<span class="vc-box" role="img" aria-label="${done ? 'Mak confirmed everything' : 'Not confirmed yet'}"><span class="check${done ? ' done' : ''}"></span><span>${done ? 'Confirmed ' + esc(fmtDate(x.reached, { month: 'short', day: 'numeric' })) : 'Not yet'}</span></span>`}</div>
+        : `<span class="vc-box" role="img" aria-label="${done ? 'Mak confirmed everything' : 'Not confirmed yet'}"><span class="check${done ? ' done' : ''}"></span><span>${done ? 'Confirmed ' + esc(fmtDate(x.reached, { month: 'short', day: 'numeric' })) : 'Not yet'}</span></span>`}
+      ${vendorNeedsInsurance(v) ? `<span class="vc-ins${vendorInsured(v) ? ' done' : ''}"><span class="vc-lbl">Insurance</span>${mak ? `<label class="vc-box"><input type="checkbox" data-insure="${esc(v.id)}" ${vendorInsured(v) ? 'checked' : ''} aria-label="${esc(v.name || 'This vendor')}’s insurance confirmed"><span>${vendorInsured(v) ? 'Confirmed' : 'Check it off'}</span></label>`
+        : `<span class="vc-box" role="img" aria-label="${vendorInsured(v) ? 'Insurance confirmed' : 'Insurance not confirmed yet'}"><span class="check${vendorInsured(v) ? ' done' : ''}"></span><span>${vendorInsured(v) ? 'Confirmed' : 'Not yet'}</span></span>`}</span>` : ''}</div>
     ${note}</div>`;
 }
 function vendorFormHTML(v, mid = '', reach = '') {
@@ -1957,6 +1964,12 @@ function renderClient(root, c, d, reload, preview) {
       if (!preview || preview.example) { cb.checked = !cb.checked; return toast('Only Mak can check this off.'); }
       const nt = root.querySelector(`[data-reachnote="${cb.dataset.reach}"]`);
       try { await saveReach(v, { reached: cb.checked ? todayISO() : '', reachNote: nt ? nt.value.trim() : (v.details || {}).reachNote || '' }); toast(cb.checked ? `Checked off. ${firstName(c.name) || 'They'} can see you confirmed ${String(v.name || 'this vendor').replace(/\.+$/, '')}.` : 'Unchecked.'); const y = window.scrollY; renderClient(root, c, d, reload, preview); window.scrollTo(0, y); }
+      catch (err) { cb.checked = !cb.checked; toast(errMsg(err)); }
+    }));
+    root.querySelectorAll('[data-insure]').forEach(cb => cb.addEventListener('change', async () => {
+      const v = d.vendors.find(x => x.id === cb.dataset.insure); if (!v) return;
+      if (!preview || preview.example) { cb.checked = !cb.checked; return toast('Only Mak can check this off.'); }
+      try { await saveReach(v, { insured: cb.checked ? todayISO() : '' }); toast(cb.checked ? `Insurance checked off for ${String(v.name || 'this vendor').replace(/\.+$/, '')}.` : 'Unchecked.'); const y = window.scrollY; renderClient(root, c, d, reload, preview); window.scrollTo(0, y); }
       catch (err) { cb.checked = !cb.checked; toast(errMsg(err)); }
     }));
     root.querySelectorAll('[data-reachnote]').forEach(ta => { let t = 0;
@@ -2448,7 +2461,7 @@ async function startAdmin() {
         const byReach = [...vs].sort((a, b) => (vendorReached(a) - vendorReached(b)) || String(vendorReach(a, c, d.milestones) || '9999').localeCompare(String(vendorReach(b, c, d.milestones) || '9999')));
         return `${vs.length ? `<div class="section-title" style="margin-top:0">Vendor reach-outs · ${vs.filter(vendorReached).length} of ${vs.length} done</div>
           <div class="list vreach-list" style="margin-bottom:16px">${byReach.map(v => { const w = vendorReach(v, c, d.milestones), dn = vendorReached(v);
-            return `<button class="row" data-vt="${esc(v.id)}"><span class="check ${dn ? 'done' : ''}"></span><span class="grow"><b>${esc(v.name || 'Vendor')}</b><span class="sub">${[v.category, v.contact, v.phone].filter(Boolean).map(esc).join(' · ')}</span></span>${dn ? `<span class="pill ok">✓ ${esc(shortDay(v.details.reached))}</span>` : w ? `<span class="pill ${daysUntil(w) < 0 ? 'red' : 'amber'}">${esc(shortDay(w))}</span>` : ''}</button>`; }).join('')}</div>` : ''}
+            return `<button class="row" data-vt="${esc(v.id)}"><span class="check ${dn ? 'done' : ''}"></span><span class="grow"><b>${esc(v.name || 'Vendor')}</b><span class="sub">${[v.category, v.contact, v.phone].filter(Boolean).map(esc).join(' · ')}</span></span>${dn ? `<span class="pill ok">✓ ${esc(shortDay(v.details.reached))}</span>` : w ? `<span class="pill ${daysUntil(w) < 0 ? 'red' : 'amber'}">${esc(shortDay(w))}</span>` : ''}${vendorNeedsInsurance(v) ? ` <span class="pill ${vendorInsured(v) ? 'ok' : 'dim'}">${vendorInsured(v) ? '✓ Insurance' : 'Insurance'}</span>` : ''}</button>`; }).join('')}</div>` : ''}
           <div class="actions" style="margin-bottom:12px;flex-wrap:wrap">${vs.map(v => `<button class="btn sm ${cur && v.id === cur.id ? 'primary' : ''}" data-vt="${esc(v.id)}">${esc(v.name || 'Vendor')}${vendorReached(v) ? ' ✓' : ''}${v.added_by === 'client' ? ' · from client' : ''}</button>`).join('')}<button class="btn sm" id="vAdd">+ Add vendor</button></div>
           ${cur ? `<div class="vform" id="vForm"><div class="dim" style="font-size:14px;margin-bottom:8px">${esc(vendorStatus(cur, vendorFiles(cur, d.files).length))} · your client can see and edit this vendor</div>${vendorFormHTML(cur, vendorFilesHTML(cur, d.files, 'mak'), vendorReachHTML(cur, c, d.milestones, true))}<div class="actions" style="margin-top:12px"><button class="btn sm primary" id="vSave">Save</button><button class="btn sm danger" id="vDel">Delete</button></div></div>` : '<p class="empty">No vendors yet. Add one, or your client can add them from her portal.</p>'}`;
       },
@@ -2483,6 +2496,12 @@ async function startAdmin() {
         const cur = d.vendors.find(v => v.id === state.vend) || d.vendors[0];
         const rb = f.querySelector('#vReach');
         const readReach = () => { if (!rb) return {}; const w = rb.querySelector('[data-r="reach"]').value; return { reach: w && w !== vendorReachDefault(c, d.milestones, cur) ? w : '', reachNote: rb.querySelector('[data-r="reachNote"]').value.trim() }; };
+        const insCb = rb && rb.querySelector('[data-r="insured"]');
+        if (insCb) insCb.addEventListener('change', async e => {
+          const on = e.target.checked, details = Object.assign({}, cur.details, readReach(), { insured: on ? todayISO() : '' });
+          try { await DB.update('vendors', cur.id, { details }); toast(on ? `Insurance checked off for ${String(cur.name || 'this vendor').replace(/\.+$/, '')}.` : 'Unchecked.'); await loadData(); draw(); }
+          catch (err) { e.target.checked = !on; toast(errMsg(err)); }
+        });
         if (rb) rb.querySelector('[data-r="reached"]').addEventListener('change', async e => {
           const on = e.target.checked, details = Object.assign({}, cur.details, readReach(), { reached: on ? todayISO() : '' });
           try { await DB.update('vendors', cur.id, { details }); toast(on ? `Done! ${firstName(c.name) || 'Your client'} can see you reached out to ${String(cur.name || 'this vendor').replace(/\.+$/, '')}.` : 'Unchecked. It shows as not done yet.'); await loadData(); draw(); }
