@@ -1610,7 +1610,7 @@ function renderClient(root, c, d, reload, preview) {
       const b = (plan && plan.body) || {};
       // When and where: a meeting called "Rehearsal", else the rehearsal step on their timeline, plus the start time from the plan.
       const mt = d.meetings.filter(m => /rehears/i.test(m.title || '') && !/dinner/i.test(m.title || '')).sort(byDate('starts_at'))[0];
-      const st = ms.find(m => /^rehearsal\b/i.test(m.title || '') && m.due_date);
+      const st = ms.find(m => /^(ceremony )?rehearsal\b/i.test(m.title || '') && m.due_date);
       const when = mt && mt.starts_at ? fmtDateTime(mt.starts_at) : [st ? fmtDate(st.due_date, { weekday: 'long', month: 'long', day: 'numeric' }) : '', b.start ? 'starts at ' + b.start : ''].filter(Boolean).join(' · ');
       const party = d.people.filter(p => ['party', 'little', 'ceremony'].includes(p.grp));
       // The wedding party is the same list as Team → Wedding party: adding or editing someone here or there updates both.
