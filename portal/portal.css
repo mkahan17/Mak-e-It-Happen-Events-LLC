@@ -686,7 +686,7 @@ a.soc { display: inline-block; padding: 6px 12px; border: 1px solid var(--frame,
 .vt-card .vt-day:first-of-type { border-top: 0; padding-top: 0; }
 .vt-tag { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; background: var(--brand-soft); color: var(--tint); }
 
-/* Spaces card (About page): one block per space, with inside/outside and "Mak sets it up" chips. */
+/* Spaces card (About page): one block per space: inside or outside, and where it is. */
 .sp-sum { margin: 0; font-size: 15px; font-weight: 600; color: var(--tint); }
 .sp-list { display: flex; flex-direction: column; }
 .sp-row { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-top: 1px solid var(--sep); }
@@ -695,9 +695,6 @@ a.soc { display: inline-block; padding: 6px 12px; border: 1px solid var(--frame,
 .sp-name { display: flex; align-items: center; gap: 10px; }
 .sp-name input { flex: 1 1 auto; font-weight: 600; }
 .sp-del { flex: none; border: 0; background: none; color: var(--danger, #C0392B); font-size: 15px; font-weight: 600; cursor: pointer; padding: 8px 4px; min-height: 44px; }
-.sp-q { margin-bottom: -4px; }
-.sp-more { display: flex; flex-direction: column; gap: 10px; }
-.sp-more label.f { margin: 0; }
 .sp-tsum { margin: -4px 0 8px; font-size: 14px; }
 
 /* Vendor reach-outs: Mak's "confirm with this vendor" box (admin edits, client sees it read only). */

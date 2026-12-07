@@ -325,11 +325,11 @@ function exampleExtras(db) {
   const about = db.client_about[0];
   about.answers = Object.assign({}, about.answers, { venue: Object.assign({}, about.answers.venue, { dayIn: '10:00 AM', guestsOut: '11:00 PM', allOut: '12:00 AM (midnight)', rehStart: '5:00 PM' }) });
   about.answers = Object.assign({}, about.answers, { spaces: { list: [
-    { id: 'ceremony', label: 'Ceremony', where: 'outside', place: 'The lawn by the pond', help: 'yes' },
-    { id: 'cocktail', label: 'Cocktail hour', where: 'outside', place: 'The patio', help: 'yes' },
-    { id: 'dinner', label: 'Dinner (dining hall)', where: 'inside', place: 'The barn', help: 'yes' },
-    { id: 'dancing', label: 'Dancing (dance floor)', where: 'inside', place: 'The barn', help: 'yes' },
-    { id: 'spready', label: 'Getting-ready suites', where: 'inside', place: 'Bridal suite and groom’s suite', help: 'no' }],
+    { id: 'ceremony', label: 'Ceremony', where: 'outside', place: 'The lawn by the pond' },
+    { id: 'cocktail', label: 'Cocktail hour', where: 'outside', place: 'The patio' },
+    { id: 'dinner', label: 'Dinner (dining hall)', where: 'inside', place: 'The barn' },
+    { id: 'dancing', label: 'Dancing (dance floor)', where: 'inside', place: 'The barn' },
+    { id: 'spready', label: 'Getting-ready suites', where: 'inside', place: 'Bridal suite and groom’s suite' }],
     rain: 'The ceremony moves into the barn, and the venue flips it for dinner during cocktail hour.' } });
   about.answers = Object.assign({}, about.answers, { events: [
     { id: uid(), title: 'Rehearsal dinner', date: addDays(ev, -1), time: '7:00 PM', place: 'Reata, Fort Worth', notes: 'Wedding party and family', ok: true },
@@ -858,71 +858,62 @@ function venueTimesHTML(c, a, admin, ms) {
     </div>`;
 }
 /* Spaces (Dec 2026): every space they're using (ceremony, cocktail hour, dinner, dancing, plus any they add),
-   inside or outside, where it is, and whether Mak sets it up and takes care of it, so Mak knows how many
-   spots she's setting up. Kept in client_about.answers.spaces =
-   { list: [{ id, label, where: 'inside' | 'outside' | 'none' | '', place, help: 'yes' | 'no' | '' }], rain }. */
+   just inside or outside and where it is, so Mak knows every spot she's helping set up (Mak, Dec 7, 2026: keep it
+   simple, no "not having one" and no "do you want help", they all need help with setup).
+   Kept in client_about.answers.spaces = { list: [{ id, label, where: 'inside' | 'outside' | '', place }], rain }. */
 const SPACE_DEFAULTS = {
   wedding: [['ceremony', 'Ceremony'], ['cocktail', 'Cocktail hour'], ['dinner', 'Dinner (dining hall)'], ['dancing', 'Dancing (dance floor)']],
   event: [['main', 'Main event space'], ['cocktail', 'Cocktails & mingling'], ['dinner', 'Dinner'], ['dancing', 'Dancing & entertainment']],
 };
 const SPACE_IDS = new Set([...SPACE_DEFAULTS.wedding, ...SPACE_DEFAULTS.event].map(x => x[0]));
 const SPACE_PH = { ceremony: 'The lawn by the pond (or the church’s name if it’s somewhere else)', cocktail: 'The patio', dinner: 'The barn', dancing: 'Same room as dinner', main: 'The ballroom' };
+const spaceWhere = x => x && (x.where === 'inside' || x.where === 'outside') ? x.where : '';
 function spacesList(c, a) {
   const s = (a && a.spaces) || {}, saved = Array.isArray(s.list) ? s.list.filter(x => x && x.id) : [];
   if (saved.length) return saved;
-  return SPACE_DEFAULTS[isWedding(c) ? 'wedding' : 'event'].map(([id, label]) => ({ id, label, where: '', place: '', help: '' }));
+  return SPACE_DEFAULTS[isWedding(c) ? 'wedding' : 'event'].map(([id, label]) => ({ id, label, where: '', place: '' }));
 }
 const spaceName = x => String((x && x.label) || '').trim() || 'Another space';
 const spaceShort = x => spaceName(x).replace(/\s*\(.*\)$/, '');
 function spacesInfo(c, a) {
-  const list = spacesList(c, a), used = list.filter(x => x.where === 'inside' || x.where === 'outside' || (x.where !== 'none' && (x.help || filled(x.place))));
+  const list = spacesList(c, a), used = list.filter(x => spaceWhere(x) || filled(x.place));
   const norm = t => String(t || '').trim().toLowerCase();
-  const cer = list.find(x => x.id === 'ceremony' && x.where !== 'none');
+  const cer = used.find(x => x.id === 'ceremony');
   // The ceremony and another space in the same spot means a room flip after the ceremony.
   const flip = cer && norm(cer.place) ? used.filter(x => x.id !== 'ceremony' && norm(x.place) === norm(cer.place)) : [];
-  return { list, used, cer, flip, help: used.filter(x => x.help === 'yes'), out: used.filter(x => x.where === 'outside'),
-    answered: list.some(x => x.where || x.help || filled(x.place)), rain: ((a && a.spaces) || {}).rain || '' };
+  return { list, used, cer, flip, out: used.filter(x => spaceWhere(x) === 'outside'), answered: used.length > 0, rain: ((a && a.spaces) || {}).rain || '' };
 }
-// One line: "4 spaces · ceremony outside · Mak sets up 3 · room flip after the ceremony".
+// One line: "4 spaces to set up · ceremony outside · room flip after the ceremony".
 function spacesSummary(c, a, admin) {
   const s = spacesInfo(c, a);
   if (!s.answered) return '';
-  return [s.used.length + (s.used.length === 1 ? ' space' : ' spaces'),
-    s.cer && s.cer.where && s.cer.where !== 'none' && 'ceremony ' + s.cer.where,
-    s.help.length && (admin ? 'you’re setting up ' : 'Mak sets up ') + s.help.length,
+  return [s.used.length + (s.used.length === 1 ? ' space' : ' spaces') + (admin ? ' to set up' : ''),
+    s.cer && spaceWhere(s.cer) && 'ceremony ' + spaceWhere(s.cer),
     s.flip.length && 'room flip after the ceremony'].filter(Boolean).join(' · ');
 }
-// A space in a few words: "outside · the lawn · Mak sets up".
-function spaceLine(x, admin) {
-  return [x.where === 'inside' ? 'Inside' : x.where === 'outside' ? 'Outside' : '', filled(x.place) && String(x.place).trim(),
-    x.help === 'yes' ? (admin ? 'you set up' : 'Mak sets up') : x.help === 'no' ? (admin ? 'they’ve got it' : 'you’ve got it') : ''].filter(Boolean).join(' · ');
-}
-function spaceRowHTML(x, admin) {
-  const custom = !SPACE_IDS.has(x.id), none = x.where === 'none';
-  const chip = (k, v, label) => `<button type="button" class="chip" data-sp-${k}="${v}" aria-pressed="${x[k] === v}">${esc(label)}</button>`;
+// A space in a few words: "Outside · The lawn".
+const spaceLine = x => [spaceWhere(x) === 'inside' ? 'Inside' : spaceWhere(x) === 'outside' ? 'Outside' : '', filled(x.place) && String(x.place).trim()].filter(Boolean).join(' · ');
+function spaceRowHTML(x) {
+  const custom = !SPACE_IDS.has(x.id), w = spaceWhere(x);
+  const chip = (v, label) => `<button type="button" class="chip" data-sp-where="${v}" aria-pressed="${w === v}">${esc(label)}</button>`;
   return `<div class="sp-row" data-sp="${esc(x.id)}" data-label="${esc(x.label || '')}">
       ${custom ? `<div class="sp-name"><input type="text" class="sp-label" value="${esc(x.label || '')}" placeholder="Name it: getting-ready suites, kids’ room, after-party…" aria-label="Name of this space"><button type="button" class="sp-del">Remove</button></div>` : `<b class="sp-title">${esc(x.label)}</b>`}
-      <span class="f-label sp-q">Inside or outside?</span>
-      <div class="chips">${chip('where', 'inside', 'Inside')}${chip('where', 'outside', 'Outside')}${chip('where', 'none', x.id === 'ceremony' ? 'Not having one' : 'Not having this')}</div>
-      <div class="sp-more"${none ? ' hidden' : ''}>
-        <label class="f">Where is it?<input type="text" class="sp-place" value="${esc(x.place || '')}" placeholder="${esc(SPACE_PH[x.id] || 'The garden room')}"></label>
-        <span class="f-label sp-q">${admin ? 'Are you setting it up and taking care of it?' : 'Want my help setting it up and taking care of it?'}</span>
-        <div class="chips">${chip('help', 'yes', admin ? 'Yes, I am' : 'Yes, please')}${chip('help', 'no', admin ? 'No, they’ve got it' : 'No, we’ve got it')}</div>
-      </div>
+      <div class="chips" role="group" aria-label="Inside or outside">${chip('inside', 'Inside')}${chip('outside', 'Outside')}</div>
+      <label class="f">Where is it?<input type="text" class="sp-place" value="${esc(x.place || '')}" placeholder="${esc(SPACE_PH[x.id] || 'The garden room')}"></label>
     </div>`;
 }
 function spacesHTML(c, a, admin) {
-  const s = spacesInfo(c, a), wedding = isWedding(c), saved = Array.isArray(((a && a.spaces) || {}).list) && a.spaces.list.length;
+  const s = spacesInfo(c, a), saved = Array.isArray(((a && a.spaces) || {}).list) && a.spaces.list.length;
   const sum = spacesSummary(c, a, admin);
   return `<div class="section-title" id="spaces">${admin ? 'Their' : 'Your'} spaces</div>
     <div class="qcard sp-card"><p class="dim" style="margin:0;font-size:15px">${admin
-      ? 'Every space they’re using, inside or outside, and which ones you’re setting up and taking care of. You can fill this in for them too.'
-      : `Where is everything happening? Tell me which spaces you’re using${wedding ? ' (is the ceremony inside or outside?)' : ''} and which ones you’d like my help setting up and taking care of, so I can plan my time and helpers.`}</p>
+      ? 'Every space they’re using, inside or outside, so you know every spot you’re helping set up. You can fill this in for them too.'
+      : 'Where is everything happening? For each space, just tap inside or outside and tell me where it is, so I know every spot we’re setting up.'}</p>
       <p class="sp-sum"${sum ? '' : ' hidden'}>${esc(sum)}</p>
       <input type="hidden" data-ans="spaces.list" data-json data-skipempty value="${saved ? esc(JSON.stringify(s.list)) : ''}">
-      <div class="sp-list">${s.list.map(x => spaceRowHTML(x, admin)).join('')}</div>
+      <div class="sp-list">${s.list.map(x => spaceRowHTML(x)).join('')}</div>
       <button type="button" class="btn block sp-add">+ Add another space</button>
-      <span class="dim" style="font-size:14px;margin-top:-8px">Getting-ready suites, a kids’ room, an after-party, a second ceremony site… Using one room for two things, like the ceremony and dinner? Put the same room for both and I’ll plan the flip.</span>
+      <span class="dim" style="font-size:14px;margin-top:-8px">Getting-ready suites, a kids’ room, an after-party… Using one room for two things, like the ceremony and dinner? Put the same room for both.</span>
       <div class="sp-rain"${s.out.length ? '' : ' hidden'}><label class="f">If it rains, where do the outside spaces move?<textarea data-ans="spaces.rain" data-skipempty rows="2" placeholder="Into the barn, or the venue puts up a tent">${esc(s.rain)}</textarea></label></div>
     </div>`;
 }
@@ -930,8 +921,8 @@ function spacesHTML(c, a, admin) {
 function spacesRows(c, about, admin) {
   const a = ans(about), s = spacesInfo(c, a), go = admin ? 'data-tab="about" data-anchor="spaces"' : 'data-go="about" data-anchor="spaces"';
   const row = (b, sub) => `<button class="row with-icon" ${go}><span class="ico">${ICONS.home}</span><span class="grow"><b>${esc(b)}</b><span class="sub">${esc(sub)}</span></span><span class="chev"></span></button>`;
-  if (!s.answered) return `<div class="list">${row(admin ? 'No spaces yet' : 'Add your spaces', admin ? 'Which spaces they’re using, inside or outside, and which ones you’re setting up. They add them on Let Mak get to know you, or you can on About & family.' : 'Ceremony, cocktail hour, dinner, dancing: inside or outside, and which ones you’d like my help setting up.')}</div>`;
-  const rows = s.used.map(x => row(spaceName(x), spaceLine(x, admin) || 'Tap to add details'));
+  if (!s.answered) return `<div class="list">${row(admin ? 'No spaces yet' : 'Add your spaces', admin ? 'Inside or outside, and where, for each space. They add them on Let Mak get to know you, or you can on About & family.' : 'Ceremony, cocktail hour, dinner, dancing: inside or outside, and where.')}</div>`;
+  const rows = s.used.map(x => row(spaceName(x), spaceLine(x) || 'Tap to add details'));
   if (s.flip.length) rows.push(row('Room flip after the ceremony', `${spaceShort(s.cer)} and ${s.flip.map(spaceShort).join(' and ').toLowerCase()} are in the same spot: ${String(s.cer.place).trim()}`));
   if (s.out.length) rows.push(row('Rain plan', filled(s.rain) ? String(s.rain).trim() : admin ? 'Not added yet' : 'Not added yet: where do the outside spaces move if it rains?'));
   return `<p class="dim sp-tsum">${esc(spacesSummary(c, a, admin))}</p><div class="list">${rows.join('')}</div>`;
@@ -1325,7 +1316,7 @@ function wireAbout(root, c, state, { admin, preview, onSaved }) {
   if (spCard) {
     const pick = (r, k) => { const b = r.querySelector(`[data-sp-${k}][aria-pressed="true"]`); return b ? b.getAttribute('data-sp-' + k) : ''; };
     const read = () => [...spCard.querySelectorAll('.sp-row')].map(r => ({ id: r.dataset.sp, label: r.querySelector('.sp-label') ? r.querySelector('.sp-label').value.trim() : r.dataset.label,
-      where: pick(r, 'where'), place: r.querySelector('.sp-place').value.trim(), help: pick(r, 'help') }));
+      where: pick(r, 'where'), place: r.querySelector('.sp-place').value.trim() }));
     const sync = now => {
       const list = read(); spIn.value = JSON.stringify(list);
       const sum = spacesSummary(c, { spaces: { list } }, admin), sumEl = spCard.querySelector('.sp-sum');
@@ -1334,15 +1325,14 @@ function wireAbout(root, c, state, { admin, preview, onSaved }) {
       spIn.dispatchEvent(new Event(now ? 'change' : 'input'));
     };
     spCard.addEventListener('click', e => {
-      const ch = e.target.closest('[data-sp-where], [data-sp-help]'), add = e.target.closest('.sp-add'), del = e.target.closest('.sp-del');
+      const ch = e.target.closest('[data-sp-where]'), add = e.target.closest('.sp-add'), del = e.target.closest('.sp-del');
       if ((ch || add || del) && preview) return toast('Preview only: your client fills this in from their own login.');
       if (ch) {
         const on = ch.getAttribute('aria-pressed') !== 'true';
         ch.parentElement.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === ch && on)));
-        if (ch.hasAttribute('data-sp-where')) ch.closest('.sp-row').querySelector('.sp-more').hidden = on && ch.getAttribute('data-sp-where') === 'none';
         sync(true);
       } else if (add) {
-        spCard.querySelector('.sp-list').insertAdjacentHTML('beforeend', spaceRowHTML({ id: 'sp' + Date.now().toString(36), label: '', where: '', place: '', help: '' }, admin));
+        spCard.querySelector('.sp-list').insertAdjacentHTML('beforeend', spaceRowHTML({ id: 'sp' + Date.now().toString(36), label: '', where: '', place: '' }));
         const rows = spCard.querySelectorAll('.sp-row'); rows[rows.length - 1].querySelector('.sp-label').focus();
       } else if (del) {
         if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Tap again to remove'; setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = 'Remove'; } }, 3000); return; }
