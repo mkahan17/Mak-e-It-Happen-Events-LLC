@@ -324,6 +324,13 @@ function exampleExtras(db) {
   if (fl) fl.details = Object.assign({}, fl.details, { reached: todayISO(), reachNote: 'Arriving at 12:00 PM with the arch flowers and centerpieces. Boutonnieres go to the groom’s suite.' });
   const about = db.client_about[0];
   about.answers = Object.assign({}, about.answers, { venue: Object.assign({}, about.answers.venue, { dayIn: '10:00 AM', guestsOut: '11:00 PM', allOut: '12:00 AM (midnight)', rehStart: '5:00 PM' }) });
+  about.answers = Object.assign({}, about.answers, { spaces: { list: [
+    { id: 'ceremony', label: 'Ceremony', where: 'outside', place: 'The lawn by the pond', help: 'yes' },
+    { id: 'cocktail', label: 'Cocktail hour', where: 'outside', place: 'The patio', help: 'yes' },
+    { id: 'dinner', label: 'Dinner (dining hall)', where: 'inside', place: 'The barn', help: 'yes' },
+    { id: 'dancing', label: 'Dancing (dance floor)', where: 'inside', place: 'The barn', help: 'yes' },
+    { id: 'spready', label: 'Getting-ready suites', where: 'inside', place: 'Bridal suite and groom’s suite', help: 'no' }],
+    rain: 'The ceremony moves into the barn, and the venue flips it for dinner during cocktail hour.' } });
   about.answers = Object.assign({}, about.answers, { events: [
     { id: uid(), title: 'Rehearsal dinner', date: addDays(ev, -1), time: '7:00 PM', place: 'Reata, Fort Worth', notes: 'Wedding party and family', ok: true },
     { id: uid(), title: 'Farewell brunch', date: addDays(ev, 1), time: '10:00 AM', place: 'The Springs, Aledo', notes: 'All guests welcome', ok: true }] });
@@ -746,7 +753,7 @@ function aboutStatus(c, about, people, files) {
     { key: 'know', go: 'about', title: 'Answer 5 fun questions', sub: know.map(x => `${x.count} of 5 answered`).join(' · '), done: know.every(x => x.count >= 5) },
     wedding ? { key: 'people', go: 'vendors', seg: 'family', title: 'Add your family & wedding party', sub: [fam.length && `${fam.length} family & VIPs`, ...['p1', 'p2'].map(s => { const l = party.filter(p => (p.side || 'p1') === s); return l.length ? l.length + ' ' + partyWord(c, s, l) : ''; })].filter(Boolean).join(' · ') || 'Parents, grandparents, bridesmaids and groomsmen', done: !!done.people }
       : { key: 'people', go: 'vendors', seg: 'vip', title: 'Add your VIPs', sub: fam.length ? `${fam.length} added` : 'The guest of honor and key people', done: !!done.people },
-    { key: 'vision', go: 'about', anchor: 'vision', title: 'Your colors, vision & venue', sub: (() => { const pl = palette(a), n = inspoFiles(files).length, vn = inspoFiles(files, 'venue').length, pin = filled((a.vision || {}).pinterest), web = filled((a.vision || {}).website), vc = filled((a.venue || {}).name), vt = filled((a.venue || {}).dayIn) || filled((a.venue || {}).guestsOut); return [pl.length && pl.map(x => x.name).join(', '), n && `${n} inspiration photo${n === 1 ? '' : 's'}`, pin && 'Pinterest board ✓', web && (wedding ? 'Wedding website ✓' : 'Event website ✓'), vc && 'Venue contact ✓', vt && 'Venue times ✓', vn && `${vn} venue photo${vn === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || `Your colors, Pinterest board, ${wedding ? 'wedding' : 'event'} website, inspiration photos, your venue contact and venue times`; })(), done: palette(a).length > 0 || filled((a.vision || {}).describe) },
+    { key: 'vision', go: 'about', anchor: 'vision', title: 'Your colors, vision & venue', sub: (() => { const pl = palette(a), n = inspoFiles(files).length, vn = inspoFiles(files, 'venue').length, pin = filled((a.vision || {}).pinterest), web = filled((a.vision || {}).website), vc = filled((a.venue || {}).name), vt = filled((a.venue || {}).dayIn) || filled((a.venue || {}).guestsOut), sp = spacesInfo(c, a).answered; return [pl.length && pl.map(x => x.name).join(', '), n && `${n} inspiration photo${n === 1 ? '' : 's'}`, pin && 'Pinterest board ✓', web && (wedding ? 'Wedding website ✓' : 'Event website ✓'), vc && 'Venue contact ✓', vt && 'Venue times ✓', sp && 'Spaces ✓', vn && `${vn} venue photo${vn === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || `Your colors, Pinterest board, ${wedding ? 'wedding' : 'event'} website, inspiration photos, your venue contact, venue times and spaces`; })(), done: palette(a).length > 0 || filled((a.vision || {}).describe) },
     wedding ? { key: 'honeymoon', go: 'about', anchor: 'honeymoon', title: 'Your honeymoon', sub: honeymoonSub(a.honeymoon || {}), done: filled((a.honeymoon || {}).where) || /^not taking/i.test((a.honeymoon || {}).plans || '') } : null,
     { key: 'moments', go: 'about', anchor: 'moments', title: wedding ? 'Special moments & your day-of point person' : 'Special moments & your point person', sub: filled((a.dayof || {}).name) ? 'Point person: ' + a.dayof.name : 'Grandparents, traditions, who Mak calls on the day', done: !!done.moments },
   ];
@@ -850,6 +857,85 @@ function venueTimesHTML(c, a, admin, ms) {
       ${qInput('venue', ['allOut', 'Everything out by (vendors, decor, teardown)', '12:00 AM (midnight)'], v.allOut)}
     </div>`;
 }
+/* Spaces (Dec 2026): every space they're using (ceremony, cocktail hour, dinner, dancing, plus any they add),
+   inside or outside, where it is, and whether Mak sets it up and takes care of it, so Mak knows how many
+   spots she's setting up. Kept in client_about.answers.spaces =
+   { list: [{ id, label, where: 'inside' | 'outside' | 'none' | '', place, help: 'yes' | 'no' | '' }], rain }. */
+const SPACE_DEFAULTS = {
+  wedding: [['ceremony', 'Ceremony'], ['cocktail', 'Cocktail hour'], ['dinner', 'Dinner (dining hall)'], ['dancing', 'Dancing (dance floor)']],
+  event: [['main', 'Main event space'], ['cocktail', 'Cocktails & mingling'], ['dinner', 'Dinner'], ['dancing', 'Dancing & entertainment']],
+};
+const SPACE_IDS = new Set([...SPACE_DEFAULTS.wedding, ...SPACE_DEFAULTS.event].map(x => x[0]));
+const SPACE_PH = { ceremony: 'The lawn by the pond (or the church’s name if it’s somewhere else)', cocktail: 'The patio', dinner: 'The barn', dancing: 'Same room as dinner', main: 'The ballroom' };
+function spacesList(c, a) {
+  const s = (a && a.spaces) || {}, saved = Array.isArray(s.list) ? s.list.filter(x => x && x.id) : [];
+  if (saved.length) return saved;
+  return SPACE_DEFAULTS[isWedding(c) ? 'wedding' : 'event'].map(([id, label]) => ({ id, label, where: '', place: '', help: '' }));
+}
+const spaceName = x => String((x && x.label) || '').trim() || 'Another space';
+const spaceShort = x => spaceName(x).replace(/\s*\(.*\)$/, '');
+function spacesInfo(c, a) {
+  const list = spacesList(c, a), used = list.filter(x => x.where === 'inside' || x.where === 'outside' || (x.where !== 'none' && (x.help || filled(x.place))));
+  const norm = t => String(t || '').trim().toLowerCase();
+  const cer = list.find(x => x.id === 'ceremony' && x.where !== 'none');
+  // The ceremony and another space in the same spot means a room flip after the ceremony.
+  const flip = cer && norm(cer.place) ? used.filter(x => x.id !== 'ceremony' && norm(x.place) === norm(cer.place)) : [];
+  return { list, used, cer, flip, help: used.filter(x => x.help === 'yes'), out: used.filter(x => x.where === 'outside'),
+    answered: list.some(x => x.where || x.help || filled(x.place)), rain: ((a && a.spaces) || {}).rain || '' };
+}
+// One line: "4 spaces · ceremony outside · Mak sets up 3 · room flip after the ceremony".
+function spacesSummary(c, a, admin) {
+  const s = spacesInfo(c, a);
+  if (!s.answered) return '';
+  return [s.used.length + (s.used.length === 1 ? ' space' : ' spaces'),
+    s.cer && s.cer.where && s.cer.where !== 'none' && 'ceremony ' + s.cer.where,
+    s.help.length && (admin ? 'you’re setting up ' : 'Mak sets up ') + s.help.length,
+    s.flip.length && 'room flip after the ceremony'].filter(Boolean).join(' · ');
+}
+// A space in a few words: "outside · the lawn · Mak sets up".
+function spaceLine(x, admin) {
+  return [x.where === 'inside' ? 'Inside' : x.where === 'outside' ? 'Outside' : '', filled(x.place) && String(x.place).trim(),
+    x.help === 'yes' ? (admin ? 'you set up' : 'Mak sets up') : x.help === 'no' ? (admin ? 'they’ve got it' : 'you’ve got it') : ''].filter(Boolean).join(' · ');
+}
+function spaceRowHTML(x, admin) {
+  const custom = !SPACE_IDS.has(x.id), none = x.where === 'none';
+  const chip = (k, v, label) => `<button type="button" class="chip" data-sp-${k}="${v}" aria-pressed="${x[k] === v}">${esc(label)}</button>`;
+  return `<div class="sp-row" data-sp="${esc(x.id)}" data-label="${esc(x.label || '')}">
+      ${custom ? `<div class="sp-name"><input type="text" class="sp-label" value="${esc(x.label || '')}" placeholder="Name it: getting-ready suites, kids’ room, after-party…" aria-label="Name of this space"><button type="button" class="sp-del">Remove</button></div>` : `<b class="sp-title">${esc(x.label)}</b>`}
+      <span class="f-label sp-q">Inside or outside?</span>
+      <div class="chips">${chip('where', 'inside', 'Inside')}${chip('where', 'outside', 'Outside')}${chip('where', 'none', x.id === 'ceremony' ? 'Not having one' : 'Not having this')}</div>
+      <div class="sp-more"${none ? ' hidden' : ''}>
+        <label class="f">Where is it?<input type="text" class="sp-place" value="${esc(x.place || '')}" placeholder="${esc(SPACE_PH[x.id] || 'The garden room')}"></label>
+        <span class="f-label sp-q">${admin ? 'Are you setting it up and taking care of it?' : 'Want my help setting it up and taking care of it?'}</span>
+        <div class="chips">${chip('help', 'yes', admin ? 'Yes, I am' : 'Yes, please')}${chip('help', 'no', admin ? 'No, they’ve got it' : 'No, we’ve got it')}</div>
+      </div>
+    </div>`;
+}
+function spacesHTML(c, a, admin) {
+  const s = spacesInfo(c, a), wedding = isWedding(c), saved = Array.isArray(((a && a.spaces) || {}).list) && a.spaces.list.length;
+  const sum = spacesSummary(c, a, admin);
+  return `<div class="section-title" id="spaces">${admin ? 'Their' : 'Your'} spaces</div>
+    <div class="qcard sp-card"><p class="dim" style="margin:0;font-size:15px">${admin
+      ? 'Every space they’re using, inside or outside, and which ones you’re setting up and taking care of. You can fill this in for them too.'
+      : `Where is everything happening? Tell me which spaces you’re using${wedding ? ' (is the ceremony inside or outside?)' : ''} and which ones you’d like my help setting up and taking care of, so I can plan my time and helpers.`}</p>
+      <p class="sp-sum"${sum ? '' : ' hidden'}>${esc(sum)}</p>
+      <input type="hidden" data-ans="spaces.list" data-json data-skipempty value="${saved ? esc(JSON.stringify(s.list)) : ''}">
+      <div class="sp-list">${s.list.map(x => spaceRowHTML(x, admin)).join('')}</div>
+      <button type="button" class="btn block sp-add">+ Add another space</button>
+      <span class="dim" style="font-size:14px;margin-top:-8px">Getting-ready suites, a kids’ room, an after-party, a second ceremony site… Using one room for two things, like the ceremony and dinner? Put the same room for both and I’ll plan the flip.</span>
+      <div class="sp-rain"${s.out.length ? '' : ' hidden'}><label class="f">If it rains, where do the outside spaces move?<textarea data-ans="spaces.rain" data-skipempty rows="2" placeholder="Into the barn, or the venue puts up a tent">${esc(s.rain)}</textarea></label></div>
+    </div>`;
+}
+// Spaces on the Timeline tabs: the summary, then one row per space (or a nudge to add them).
+function spacesRows(c, about, admin) {
+  const a = ans(about), s = spacesInfo(c, a), go = admin ? 'data-tab="about" data-anchor="spaces"' : 'data-go="about" data-anchor="spaces"';
+  const row = (b, sub) => `<button class="row with-icon" ${go}><span class="ico">${ICONS.home}</span><span class="grow"><b>${esc(b)}</b><span class="sub">${esc(sub)}</span></span><span class="chev"></span></button>`;
+  if (!s.answered) return `<div class="list">${row(admin ? 'No spaces yet' : 'Add your spaces', admin ? 'Which spaces they’re using, inside or outside, and which ones you’re setting up. They add them on Let Mak get to know you, or you can on About & family.' : 'Ceremony, cocktail hour, dinner, dancing: inside or outside, and which ones you’d like my help setting up.')}</div>`;
+  const rows = s.used.map(x => row(spaceName(x), spaceLine(x, admin) || 'Tap to add details'));
+  if (s.flip.length) rows.push(row('Room flip after the ceremony', `${spaceShort(s.cer)} and ${s.flip.map(spaceShort).join(' and ').toLowerCase()} are in the same spot: ${String(s.cer.place).trim()}`));
+  if (s.out.length) rows.push(row('Rain plan', filled(s.rain) ? String(s.rain).trim() : admin ? 'Not added yet' : 'Not added yet: where do the outside spaces move if it rains?'));
+  return `<p class="dim sp-tsum">${esc(spacesSummary(c, a, admin))}</p><div class="list">${rows.join('')}</div>`;
+}
 // The "About you" page: photo, 5 fun questions (main client only), story, special moments, day-of point person, private note.
 function visionHTML(c, a, files, admin, ms) {
   const wedding = isWedding(c);
@@ -882,6 +968,7 @@ function visionHTML(c, a, files, admin, ms) {
       ${qInput('venue', ['dayof', 'Different person on the day? Name and phone', 'Venue manager on duty: Chris, 817-555-0199'], (a.venue || {}).dayof)}
     </div>
     ${venueTimesHTML(c, a, admin, ms)}
+    ${spacesHTML(c, a, admin)}
     <div class="section-title">Venue photos${inspoFiles(files, 'venue').length ? ' · ' + inspoFiles(files, 'venue').length : ''}</div>
     <div class="qcard">
       <span class="dim" style="font-size:15px">${admin ? 'Photos they took at the venue.' : 'Took pictures at your venue? Add them here: the ceremony spot, the reception room, the getting-ready suites, even the parking lot. They help me plan the layout and the flow of your day.'}</span>
@@ -1194,6 +1281,8 @@ function wireAbout(root, c, state, { admin, preview, onSaved }) {
       let v = i.type === 'checkbox' ? i.checked : i.value.trim();
       if ('json' in i.dataset) { try { v = JSON.parse(i.value || '[]'); } catch (e) { v = []; } }
       if ((i.dataset.ans === 'vision.pinterest' || i.dataset.ans === 'vision.website') && v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+      // Left untouched, a skip-empty field adds nothing, so opening the page never saves (or notifies) a blank section.
+      if ('skipempty' in i.dataset && (v === '' || (Array.isArray(v) && !v.length)) && !(a[path[0]] && path[1] in a[path[0]])) return;
       if (path.length === 1) a[path[0]] = v; else { a[path[0]] = a[path[0]] || {}; a[path[0]][path[1]] = v; }
     });
     return a;
@@ -1231,6 +1320,38 @@ function wireAbout(root, c, state, { admin, preview, onSaved }) {
     if (!list.some(x => x.hex.toLowerCase() === addColor.value.toLowerCase())) list.push({ name: 'Custom ' + addColor.value.toUpperCase(), hex: addColor.value });
     setPalette(list);
   });
+  // Spaces: the chips, the "where" boxes and added spaces all write one list into spaces.list, then save.
+  const spIn = root.querySelector('[data-ans="spaces.list"]'), spCard = spIn && spIn.closest('.sp-card');
+  if (spCard) {
+    const pick = (r, k) => { const b = r.querySelector(`[data-sp-${k}][aria-pressed="true"]`); return b ? b.getAttribute('data-sp-' + k) : ''; };
+    const read = () => [...spCard.querySelectorAll('.sp-row')].map(r => ({ id: r.dataset.sp, label: r.querySelector('.sp-label') ? r.querySelector('.sp-label').value.trim() : r.dataset.label,
+      where: pick(r, 'where'), place: r.querySelector('.sp-place').value.trim(), help: pick(r, 'help') }));
+    const sync = now => {
+      const list = read(); spIn.value = JSON.stringify(list);
+      const sum = spacesSummary(c, { spaces: { list } }, admin), sumEl = spCard.querySelector('.sp-sum');
+      sumEl.textContent = sum; sumEl.hidden = !sum;
+      spCard.querySelector('.sp-rain').hidden = !list.some(x => x.where === 'outside');
+      spIn.dispatchEvent(new Event(now ? 'change' : 'input'));
+    };
+    spCard.addEventListener('click', e => {
+      const ch = e.target.closest('[data-sp-where], [data-sp-help]'), add = e.target.closest('.sp-add'), del = e.target.closest('.sp-del');
+      if ((ch || add || del) && preview) return toast('Preview only: your client fills this in from their own login.');
+      if (ch) {
+        const on = ch.getAttribute('aria-pressed') !== 'true';
+        ch.parentElement.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === ch && on)));
+        if (ch.hasAttribute('data-sp-where')) ch.closest('.sp-row').querySelector('.sp-more').hidden = on && ch.getAttribute('data-sp-where') === 'none';
+        sync(true);
+      } else if (add) {
+        spCard.querySelector('.sp-list').insertAdjacentHTML('beforeend', spaceRowHTML({ id: 'sp' + Date.now().toString(36), label: '', where: '', place: '', help: '' }, admin));
+        const rows = spCard.querySelectorAll('.sp-row'); rows[rows.length - 1].querySelector('.sp-label').focus();
+      } else if (del) {
+        if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Tap again to remove'; setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = 'Remove'; } }, 3000); return; }
+        del.closest('.sp-row').remove(); sync(true);
+      }
+    });
+    spCard.addEventListener('input', e => { if (!preview && e.target.matches('.sp-place, .sp-label')) sync(false); });
+    spCard.addEventListener('change', e => { if (e.target.matches('.sp-place, .sp-label')) { if (preview) return toast('Preview only: your client fills this in from their own login.'); sync(true); } });
+  }
   root.querySelectorAll('img[data-vsrc]').forEach(async img => { const f = (state.files || []).find(x => x.id === img.dataset.vsrc); try { if (f) img.src = await DB.fileUrl(f); } catch (e) {} });
   root.querySelectorAll('[data-vfile]').forEach(b => b.addEventListener('click', () => openFile((state.files || []).find(f => f.id === b.dataset.vfile))));
   root.querySelectorAll('[data-vision-up], [data-venue-up]').forEach(inp => inp.addEventListener('change', async e => {
@@ -1758,7 +1879,9 @@ function renderClient(root, c, d, reload, preview) {
         <div class="section-title">Your ${dayWord} timeline</div>
         ${rosHTML}
         <div class="section-title">Your venue times</div>
-        ${venueTimesRows(c, d.about, d.milestones, false)}`;
+        ${venueTimesRows(c, d.about, d.milestones, false)}
+        <div class="section-title">Your spaces</div>
+        ${spacesRows(c, d.about, false)}`;
     },
     reh: () => {
       const plan = [...d.reviews].filter(r => r.kind === 'rehearsal').sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];
@@ -2435,6 +2558,7 @@ async function startAdmin() {
         <p class="dim" style="margin:6px 0 0;font-size:13px">Portal welcome email: ${esc(inviteStatus(c))}</p>
         <div class="copybox" style="margin-top:14px" id="inviteText">Hi ${esc(firstName(c.name))}! Your MAK(e) It Happen client portal is ready. This is where you'll see your timeline, review your run of show, and keep track of payments.\n\nCreate your account here with ${esc(c.email)}:\n${esc(portalURL)}?signup</div>`,
       timeline: () => `<div class="section-title" style="margin-top:0">Venue times</div>${venueTimesRows(c, d.about, d.milestones, true)}
+        <div class="section-title">Spaces</div>${spacesRows(c, d.about, true)}
         <div class="actions" style="margin:14px 0 12px"><button class="btn primary" id="makCal">${ICONS.call.replace('<svg', '<svg width="20" height="20"')} Add to my calendar</button><button class="btn" id="addMissing">Add new template steps</button></div>
         <p class="dim" style="margin:0 0 14px;font-size:13px">Add to my calendar: their to-dos (so you can check they’re done), payments due to you, meetings and your own wedding-week checklist (license, rings, coordinator kit), each with a reminder. Add new template steps: adds any steps from the package template they don’t have yet, without touching the rest.</p>`
         + crudHTML('milestones', [...d.milestones].sort(byDate('due_date'))) + `<div class="actions" style="margin-top:12px"><button class="btn" id="rebuild">Rebuild from package template</button></div>`,
