@@ -487,7 +487,7 @@ function paymentForStep(m, payments) {
 }
 function howToPayHTML() {
   const ways = [CFG.ZELLE && 'Zelle', CFG.VENMO && 'Venmo', CFG.CHECK_PAYABLE && 'check'].filter(Boolean);
-  return `<div class="howpay">${ways.length ? `Tap <b>Pay now</b> on any payment to pay by ${ways.join(' or ')}.<br>Mak will mark your payment received here once it comes in.` : `Tap <b>Pay now</b> on any payment to see how to pay. Once a payment comes in, Mak marks it received here.`}</div>`;
+  return `<div class="howpay">${ways.length ? `Tap <b>Pay now</b> on any payment to pay by ${ways.length > 1 ? ways.slice(0, -1).join(', ') + ' or ' + ways[ways.length - 1] : ways[0]}.<br>Mak will mark your payment received here once it comes in.` : `Tap <b>Pay now</b> on any payment to see how to pay. Once a payment comes in, Mak marks it received here.`}</div>`;
 }
 // Pay now sheet: Zelle (copy the details into your bank app) or Venmo (opens with the amount filled in).
 function openPayNow(p, c) {
@@ -499,7 +499,7 @@ function openPayNow(p, c) {
   const venmoUrl = venmo && `https://venmo.com/?txn=pay&audience=private&recipients=${encodeURIComponent(venmo)}&amount=${amt.toFixed(2)}&note=${encodeURIComponent(memo)}`;
   const opts = [];
   if (zelle) opts.push(`<div class="payopt"><div class="payopt-h"><b>Pay with Zelle</b><span class="dim">From your bank's app</span></div>
-    <ol class="paysteps"><li>Open your bank's app and choose <b>Zelle</b>.</li><li>Send <b>${esc(money(amt))}</b> to <b>${esc(zelle)}</b>.</li><li>In the memo, write <b>${esc(memo)}</b>.</li></ol>
+    <ol class="paysteps"><li>Open your bank's app and choose <b>Zelle</b>.</li><li>Send <b>${esc(money(amt))}</b> to <b class="payid">${esc(zelle).replace('@', '@<wbr>')}</b>.</li><li>In the memo, write <b>${esc(memo)}</b>.</li></ol>
     <div class="actions"><button class="btn sm" data-copy="${esc(zelle)}" data-ok="Zelle info copied">Copy Zelle info</button><button class="btn sm" data-copy="${esc(amt.toFixed(2))}" data-ok="Amount copied">Copy amount</button><button class="btn sm" data-copy="${esc(memo)}" data-ok="Memo copied">Copy memo</button></div></div>`);
   if (venmo) opts.push(`<div class="payopt"><div class="payopt-h"><b>Pay with Venmo</b><span class="dim">@${esc(venmo)}</span></div>
     <p class="muted" style="margin:0 0 10px">Opens Venmo with ${esc(money(amt))} and the note already filled in.</p>

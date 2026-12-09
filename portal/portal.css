@@ -686,6 +686,9 @@ a.soc { display: inline-block; padding: 6px 12px; border: 1px solid var(--frame,
 .vt-card .vt-day:first-of-type { border-top: 0; padding-top: 0; }
 .vt-tag { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; background: var(--brand-soft); color: var(--tint); }
 
+/* Pay now: a long Zelle email breaks after the @ on small phones instead of running off the screen. */
+.payid { overflow-wrap: anywhere; }
+
 /* Spaces card (About page): one block per space: inside or outside, and where it is. */
 .sp-sum { margin: 0; font-size: 15px; font-weight: 600; color: var(--tint); }
 .sp-list { display: flex; flex-direction: column; }

@@ -9,8 +9,9 @@ window.PORTAL_CONFIG = {
   EMAIL: 'hello@makeithappenmoments.com',
 
   // How clients pay you. Leave a value blank to hide that option.
-  // Zelle stays blank (hidden) until it's enrolled on the LLC's business bank account.
-  ZELLE: '',
+  // Zelle is on the LLC's business bank account, enrolled with the business Gmail (Dec 9, 2026).
+  // Never Mak's cell number: that one is tied to her personal Zelle.
+  ZELLE: 'makeithappenevents.dfw@gmail.com',
   VENMO: 'makeithappenmoments',              // Venmo business profile (Mak(e) It Happen Moments LLC), not Mak's personal Venmo
   CHECK_PAYABLE: 'Make It Happen Moments LLC', // LLC's legal name, matching the business bank account
 
