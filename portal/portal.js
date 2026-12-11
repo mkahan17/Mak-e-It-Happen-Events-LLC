@@ -88,8 +88,9 @@ const MAK_WEEK = [
   [0, 'Wedding day: collect the essentials when you arrive', 'Get the marriage license, both rings, vows and tip envelopes from them (or their point person) as soon as you arrive. Bring timelines, your coordinator kit and their coffee orders.'],
   [1, 'Make sure the license goes back', 'Confirm the officiant has the signed license and will return it to the county clerk within 30 days.'],
 ];
-// "Let Mak get to know you" and "Add your vendors' contacts and contracts" are due a month and a half (45 days) before the event,
-// or on the booking date if they book later than that (Mak, Dec 10, 2026).
+// "Let Mak get to know you", "Add your vendors' contacts and contracts" and, for weddings, "Add your family & wedding party" and
+// "Tell Mak about your special moments" are due a month and a half (45 days) before the event (Mak, Dec 10–11, 2026).
+// A short-notice booking gets its client to-dos squeezed into the first days after the deposit (see buildPlan).
 const PLANS = {
   'Day-of coordination: events': [
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
@@ -108,8 +109,8 @@ const PLANS = {
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
     [-45, 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
-    ['b+10', 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
-    ['b+21', 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
+    [-45, 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
+    [-45, 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
     [-45, "Add your vendors' contacts and contracts", 'client', 'On your Team tab, tap each vendor to add their point of contact (name, phone, email) and upload their signed contract.'],
     [-30, 'Send your vendor list and wedding details', 'client', 'Vendor contacts, arrival times, family notes and must-have moments.'],
     [-21, 'Planning call with Mak', 'mak', "We'll walk through your wedding day together."],
@@ -125,8 +126,8 @@ const PLANS = {
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
     [-45, 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
-    ['b+10', 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
-    ['b+21', 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
+    [-45, 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
+    [-45, 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
     [-42, 'Kickoff meeting', 'mak', 'I step in 4 to 6 weeks out.'],
     [-35, 'Send your vendor contracts and contacts', 'client', 'On your Team tab, tap each vendor to add their point of contact and upload their signed contract, so I can confirm every detail.'],
     [-28, 'Vendor confirmations begin', 'mak', ''],
@@ -141,8 +142,8 @@ const PLANS = {
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
     [-45, 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
-    ['b+10', 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
-    ['b+21', 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
+    [-45, 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
+    [-45, 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
     ['b+7', 'Vision and budget meeting', 'mak', 'We dream big and set the budget.'],
     ['b+21', 'Design concept for your review', 'mak', 'Colors, mood and the overall look.'],
     [-120, 'Book key vendors', 'mak', 'Venue, catering, photo and music first.'],
@@ -195,6 +196,14 @@ function buildPlan(clientId, pkg, eventDate, bookedOn, totalFee, eventType) {
     return w < 0 && d < booked ? booked : d;
   };
   const milestones = steps.map(([w, title, owner, detail], i) => ({ id: uid(), client_id: clientId, title, detail: typeof detail === 'function' ? detail(eventDate) : detail, owner, due_date: at(w), done: false, sort: i }));
+  // Short notice (Mak, Dec 11, 2026, from Erin & Tyler's 5-week booking): a client to-do that would land on or right after the
+  // deposit day is due a few days after it instead (5 days, less when the event is under 20 days away), so it's quick but
+  // never due the same day they pay. Payments keep their dates, and Mak's own steps still wait until close to the event.
+  if (eventDate) {
+    const gap = Math.round((new Date(eventDate + 'T12:00:00') - new Date(booked + 'T12:00:00')) / 864e5);
+    const soon = addDays(booked, Math.max(1, Math.min(5, Math.floor(gap / 4))));
+    milestones.forEach(m => { if (m.owner === 'client' && !/^pay your|final payment/i.test(m.title) && m.due_date < soon && soon < eventDate) m.due_date = soon; });
+  }
   const fee = Number(totalFee) || 0, deposit = Math.round(fee / 2 * 100) / 100;
   const balanceDue = eventDate ? (addDays(eventDate, -14) < booked ? booked : addDays(eventDate, -14)) : booked;
   const payments = fee ? [
@@ -1803,7 +1812,7 @@ function renderClient(root, c, d, reload, preview) {
   const stepGo = m => /get to know you/i.test(m.title) ? ['about'] : /special moments/i.test(m.title) ? ['about', '', 'moments']
     : isWedding(c) && /rehearsal(?! dinner)/i.test(m.title) ? ['reh']
     : /family|wedding party|\bVIPs\b/i.test(m.title) ? ['vendors', isWedding(c) ? 'family' : 'vip'] : /vendors' contacts|vendor contracts/i.test(m.title) ? ['vendors', 'vendors']
-    : /run of show/i.test(m.title) ? ['timeline'] : ['cal', '', '', m.due_date && !bookPending(m) ? String(m.due_date).slice(0, 10) : ''];
+    : /run of show/i.test(m.title) ? ['timeline'] : /^book your/i.test(m.title) ? ['vendors', 'vendors'] : ['cal', '', '', m.due_date && !bookPending(m) ? String(m.due_date).slice(0, 10) : ''];
   const goAttrs = g => `data-go="${g[0]}"${g[1] ? ` data-seg="${g[1]}"` : ''}${g[2] ? ` data-anchor="${g[2]}"` : ''}${g[3] ? ` data-date="${g[3]}"` : ''}`;
   const days = c.event_date ? daysUntil(c.event_date) : null;
   const names = [firstName(c.name), firstName(c.partner)].filter(Boolean).join(' & ');
@@ -1819,8 +1828,11 @@ function renderClient(root, c, d, reload, preview) {
   const knowStep = ms.find(m => /get to know you/i.test(m.title));
   const knowTodo = know.left && !(knowStep && knowStep.done) ? { done: know.rows.length - know.left, total: know.rows.length, step: knowStep } : null;
   const late = overdueSteps(ms, d.payments).filter(m => !(vendorTodo && /vendors' contacts/i.test(m.title)) && !(knowTodo && /get to know you/i.test(m.title)));
+  // A deadline to book a vendor ("Book your florist", Erin & Tyler, Mak Dec 11, 2026) shows in Needs your attention from 2 weeks
+  // before it's due, so it's on Home and not only on the calendar. Once it's late it shows with the other late steps.
+  const bookSoon = ms.filter(m => !m.done && m.owner === 'client' && /^book your/i.test(m.title) && m.due_date && !late.includes(m) && daysUntil(m.due_date) >= 0 && daysUntil(m.due_date) <= 14);
   const wConfirm = wToConfirm(d.about).length;
-  const attnN = () => (knowTodo ? 1 : 0) + late.length + vDue.length + payAlerts.length + (pending.length ? 1 : 0) + (vendorTodo ? 1 : 0) + (wConfirm ? 1 : 0);
+  const attnN = () => (knowTodo ? 1 : 0) + late.length + bookSoon.length + vDue.length + payAlerts.length + (pending.length ? 1 : 0) + (vendorTodo ? 1 : 0) + (wConfirm ? 1 : 0);
   const knowRow = () => {
     const st = knowTodo.step, dd = st && st.due_date && !st.done ? daysUntil(st.due_date) : null, day = st && fmtDate(st.due_date, { weekday: 'short', month: 'short', day: 'numeric' });
     const when = dd === null ? '' : dd < 0 ? `<span class="pill red">Past due</span> Was due ${esc(day)} · ` : `Due ${esc(day)} · `;
@@ -1847,6 +1859,7 @@ function renderClient(root, c, d, reload, preview) {
       </div>` : ''}
       ${attnN() ? `<section class="attn" aria-labelledby="attnH"><div class="attn-head"><h2 id="attnH"><span class="attn-hl">Needs your attention</span></h2><span class="attn-n" aria-label="${attnN()} item${attnN() === 1 ? '' : 's'}">${attnN()}</span>${ATTN_ARROW}</div><div class="list attn-list">
         ${knowTodo ? knowRow() : ''}
+        ${bookSoon.map(m => `<button class="row with-icon" ${goAttrs(stepGo(m))} data-attn="book"><span class="ico amber">${ICONS.vendors}</span><span class="grow"><b>${esc(m.title)}</b><span class="sub">Due ${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}${daysUntil(m.due_date) <= 1 ? (daysUntil(m.due_date) === 0 ? ' · today' : ' · tomorrow') : ` · ${daysUntil(m.due_date)} days left`}</span></span><span class="chev"></span></button>`).join('')}
         ${late.map(m => `<button class="row with-icon" ${goAttrs(stepGo(m))}><span class="ico red">${ICONS.timeline}</span><span class="grow"><b>${esc(m.title)}</b><span class="sub"><span class="pill red">Past due</span> Was due ${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}</span></span><span class="chev"></span></button>`).join('')}
         ${vDue.map(x => `<button class="row with-icon" data-go="vendors" data-seg="vendors"><span class="ico amber">${ICONS.pay}</span><span class="grow"><b>Pay ${esc(x.v.name || 'your vendor')}’s balance${x.bal ? ' · ' + esc(x.bal) : ''}</b><span class="sub">${payDueText(x.dd)} · paid straight to them</span></span><span class="chev"></span></button>`).join('')}
         ${payAlerts.map(({ p, d: dd }) => `<div class="row with-icon" data-go="pay" role="link" tabindex="0" style="cursor:pointer"><span class="ico ${dd !== null && dd < 0 ? 'red' : 'amber'}">${ICONS.pay}</span><span class="grow"><b>${esc(p.label)} · ${money(p.amount)}</b><span class="sub">${payDueText(dd)}</span></span>${payNowBtn(p)}</div>`).join('')}
