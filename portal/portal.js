@@ -1041,7 +1041,7 @@ const fillBarHTML = seg => `<div class="fill-bar">
 function peopleHTML(c, people, about, seg, admin, noDone, opts = {}) {
   const a = ans(about), done = a.done || {};
   const bar = admin ? '' : fillBarHTML(seg);
-  const row = p => `<button class="row" data-person="${esc(p.id)}">${avatarHTML(p.photo, (p.name || '?')[0], 'sm')}<span class="grow"><b>${esc(p.name)}</b><span class="sub">${esc(personLabel(c, p))}${personFacts(p).length ? ' · ' + personFacts(p).map(esc).join(' · ') : ''}</span></span><span class="chev"></span></button>`;
+  const row = p => `<button class="row" data-person="${esc(p.id)}">${avatarHTML(p.photo, (p.name || '?')[0], 'sm')}<span class="grow"><b>${esc(p.name)}</b><span class="sub">${esc(personLabel(c, p))}${personFacts(p).length ? ' · ' + personFacts(p).map(esc).join(' · ') : ''}</span></span>${tapCueHTML(personIsPlaceholder(p) ? 'Fill in' : 'Edit', personIsPlaceholder(p))}</button>`;
   const block = (title, list, add, note) => `<div class="section-title">${esc(title)}${list.length ? ` · ${list.length}` : ''}</div>
     <div class="list">${list.sort(byPerson).map(row).join('')}<button class="row add-row" data-add="${esc(add.grp)}" data-side="${esc(add.side || '')}"><span class="plus">+</span><span class="grow"><b style="color:var(--tint)">${esc(add.label)}</b>${note ? `<span class="sub">${esc(note)}</span>` : ''}</span></button></div>`;
   const of = (grp, side) => people.filter(p => p.grp === grp && (!side || (p.side || 'p1') === side));
@@ -1773,6 +1773,11 @@ function vendorReachHTML(v, c, ms, admin) {
       <span class="dim" style="font-size:14px">${done ? 'She confirmed everything with them, so you don’t have to.' : 'Arrival time, details and your timeline. You don’t have to do a thing.'}</span>
       ${x.reachNote ? `<div class="vreach-note"><span class="eyebrow">Mak’s notes</span><p>${esc(x.reachNote)}</p></div>` : ''}</div>`;
 }
+// Tap cues (Mak, Dec 14, 2026): every vendor card and every person row shows a small button-style cue, so clients can see
+// they can tap in to fill it out or adjust it. "todo" makes it solid (still something to fill in); otherwise it's outlined.
+const tapCueHTML = (label, todo) => `<span class="tap-cue${todo ? ' todo' : ''}" aria-hidden="true">${esc(label)}<span class="chev"></span></span>`;
+// Placeholder people (Mak adds "Add your sister", "Add Tyler's son"… for the couple to fill in) start with "Add".
+const personIsPlaceholder = p => /^add\b/i.test(String((p && p.name) || '').trim());
 // Team tab: each vendor is a card with a "Mak to confirm" box beside it (the date and a check) and Mak's note under both.
 // Clients see it; Mak, looking at their portal while signed in as herself, can check it off and type the note right there.
 function vendorCardHTML(v, c, d, mak) {
@@ -1782,7 +1787,8 @@ function vendorCardHTML(v, c, d, mak) {
   const nc = vendorNoConfirm(v);
   return `<div class="vcard${done ? ' done' : ''}${nc ? ' noconfirm' : ''}">
     <button class="vc-main" data-vend="${esc(v.id)}"><b>${esc(v.name || 'Vendor')}</b><span class="sub">${[v.category, v.contact, v.phone].filter(Boolean).map(esc).join(' · ') || 'Tap to add their contact'}</span>
-      <span class="sub">${vendorHasContact(v) && vendorHasContract(v, n) ? '<span class="pill ok">Done</span> ' : '<span class="pill amber">To do</span> '}${esc(vendorStatus(v, n))}</span></button>
+      <span class="sub">${vendorHasContact(v) && vendorHasContract(v, n) ? '<span class="pill ok">Done</span> ' : '<span class="pill amber">To do</span> '}${esc(vendorStatus(v, n))}</span>
+      ${tapCueHTML(vendorHasContact(v) && vendorHasContract(v, n) ? 'View or adjust' : 'Tap to fill out', !(vendorHasContact(v) && vendorHasContract(v, n)))}</button>
     ${nc ? '' : `<div class="vc-mak"><span class="vc-lbl">Mak to confirm</span><span class="vc-date">${when ? esc(shortDay(when)) : 'Before your day'}</span>
       ${mak ? `<label class="vc-box"><input type="checkbox" data-reach="${esc(v.id)}" ${done ? 'checked' : ''} aria-label="Confirmed with ${esc(v.name || 'this vendor')}"><span>${done ? 'Confirmed' : 'Check it off'}</span></label>`
         : `<span class="vc-box" role="img" aria-label="${done ? 'Mak confirmed everything' : 'Not confirmed yet'}"><span class="check${done ? ' done' : ''}"></span><span>${done ? 'Confirmed ' + esc(fmtDate(x.reached, { month: 'short', day: 'numeric' })) : 'Not yet'}</span></span>`}
