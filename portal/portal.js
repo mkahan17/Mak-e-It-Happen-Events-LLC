@@ -710,13 +710,25 @@ function walkingOrderHTML(c, people, pairs) {
 /* Timelines (Mak, Dec 16, 2026): a real timeline, a dot beside each time on one line, under her logo with the couple, the
    venue, its address and the hours. The rehearsal timeline and the wedding-day timeline use it, on screen and in the PDF. */
 const LOGO_HTML = `<span class="tl-logo"><span class="m">M</span><span><b>MAK<span>(e)</span> It Happen</b><small>MOMENTS, LLC</small></span></span>`;
+/* Sunset (Mak, Dec 16, 2026): every wedding timeline shows that day's sunset, so portraits land in golden hour.
+   NOAA's sunrise/sunset formula for Dallas–Fort Worth, shown in Central time ("7:55 PM"). */
+function sunsetTime(iso, lat = 32.78, lng = -97.1) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return '';
+  const y = +m[1], mo = +m[2], dd = +m[3], rad = Math.PI / 180;
+  const n = Math.round((Date.UTC(y, mo - 1, dd) - Date.UTC(y, 0, 0)) / 864e5), g = 2 * Math.PI / 365 * (n - 1 + 0.75);
+  const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(dec)) - Math.tan(lat * rad) * Math.tan(dec)) / rad;
+  const t = new Date(Date.UTC(y, mo - 1, dd) + Math.round(720 - 4 * (lng - ha) - eq) * 60000);
+  try { return t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }); } catch (e) { return ''; }
+}
 const venueSplit = v => { const t = String(v || '').trim(), i = t.indexOf(','); return i > 0 ? [t.slice(0, i).trim(), t.slice(i + 1).trim()] : [t, '']; };
 function timelineCardHTML(t) {
   return `<div class="tl-card">
     <div class="tl-head">${LOGO_HTML}
       <div class="tl-title">${esc(t.title)}</div>
       ${t.names ? `<div class="tl-names">${esc(t.names)}</div>` : ''}
-      ${t.day || t.hours ? `<div class="tl-meta">${[t.day, t.hours].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
+      ${t.day || t.hours || t.sunset ? `<div class="tl-meta">${[t.day, t.hours, t.sunset && 'Sunset ' + t.sunset].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
       ${t.venue || t.address ? `<div class="tl-meta">${[t.venue, t.address].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
     </div>
     ${(t.rows || []).length ? `<ol class="tl">${t.rows.map(x => `<li><span class="tl-time">${esc(x.time || '')}</span><span class="tl-dot" aria-hidden="true"></span><div class="tl-body"><b>${esc(x.title || '')}</b>${x.notes ? `<span>${esc(x.notes)}</span>` : ''}</div></li>`).join('')}</ol>` : `<p class="tl-empty">${esc(t.empty || 'Mak is filling in the times.')}</p>`}
@@ -761,7 +773,7 @@ async function downloadPDF(kind) {
     font('times', 'italic', 28); col(TEAL); doc.text(pdfText(TITLE), M, y + 8); y += 30;
     if (t.names) { font('times', 'normal', 18); col(INK); doc.text(pdfText(t.names), M, y + 4); y += 20; }
     font('helvetica', 'normal', 10); col(MUTED);
-    [[t.day, t.hours], [t.venue, t.address]].forEach(l => { const s2 = l.filter(Boolean).join('  ·  '); if (s2) { doc.text(pdfText(s2), M, y + 4); y += 15; } });
+    [[t.day, t.hours, t.sunset && 'Sunset ' + t.sunset], [t.venue, t.address]].forEach(l => { const s2 = l.filter(Boolean).join('  ·  '); if (s2) { doc.text(pdfText(s2), M, y + 4); y += 15; } });
     doc.setDrawColor(FRAME[0], FRAME[1], FRAME[2]); doc.setLineWidth(1); doc.line(M, y + 6, W - M, y + 6); y += 24;
   };
   const room = h => { if (y + h > BOT) { doc.addPage(); y = M; head(false); return true; } return false; };
@@ -1971,6 +1983,10 @@ const VENDOR_DETAILS = [['role', 'Contact’s role', 'text'], ['dayof', 'Day-of 
 // Contracts uploaded for a vendor are files tagged 'vendor:<vendor id>'.
 const vendorTag = v => 'vendor:' + v.id;
 const vendorFiles = (v, files) => v && v.id ? (files || []).filter(f => f.tag === vendorTag(v)) : [];
+/* Vendor folders (Mak, Dec 16, 2026): on the Files tab every vendor with uploaded files gets one shared folder named for the
+   vendor (e.g. "Cakeoholics"), holding that vendor's contract and documents (files tagged 'vendor:<id>'). Mak and the client both see it. */
+const inVendorFolder = (f, vendors) => /^vendor:/.test((f && f.tag) || '') && (vendors || []).some(v => f.tag === vendorTag(v));
+const vendorFolders = d => (d.vendors || []).map(v => ({ v, fs: vendorFiles(v, d.files).sort(byDate('created_at')).reverse() })).filter(x => x.fs.length);
 const vendorHasContact = v => !!(v.contact && (v.phone || v.email));
 const vendorHasContract = (v, n) => !!(n || (v.details || {}).signed);
 const vendorStatus = (v, n) => { const x = v.details || {}; return [vendorHasContact(v) ? 'Contact added' : 'Contact needed', x.signed ? 'Contract signed ' + fmtDate(x.signed) : n ? 'Contract uploaded' : (x.total || x.deposit) ? 'Contract details added, upload the contract' : 'Contract needed'].join(' · '); };
@@ -2062,7 +2078,7 @@ function renderClient(root, c, d, reload, preview) {
   d.people = d.people || [];
   const know = aboutStatus(c, d.about, d.people, d.files);
   // To-dos about getting to know you, family and vendors open the page where they get done.
-  const stepGo = m => /get to know you/i.test(m.title) ? ['about'] : /special moments/i.test(m.title) ? ['about', '', 'moments']
+  const stepGo = m => /venue coordinator/i.test(m.title) ? ['about', '', 'venue'] : /get to know you/i.test(m.title) ? ['about'] : /special moments/i.test(m.title) ? ['about', '', 'moments']
     : isWedding(c) && /rehearsal(?! dinner)/i.test(m.title) ? ['reh']
     : /family|wedding party|\bVIPs\b/i.test(m.title) ? ['vendors', isWedding(c) ? 'family' : 'vip'] : /vendors' contacts|vendor contracts/i.test(m.title) ? ['vendors', 'vendors']
     : /run of show/i.test(m.title) ? ['timeline'] : /^book your/i.test(m.title) ? ['vendors', 'vendors'] : ['cal', '', '', m.due_date && !bookPending(m) ? String(m.due_date).slice(0, 10) : ''];
@@ -2147,7 +2163,7 @@ function renderClient(root, c, d, reload, preview) {
       const rosRows = ros && Array.isArray((ros.body || {}).rows) ? ros.body.rows.filter(x => x.time || x.title) : [];
       const [rv, ra] = venueSplit(c.venue), rt = rosRows.map(x => x.time).filter(x => toMin(x) !== null);
       const rosTl = { title: wed ? 'Wedding day timeline' : 'Event day timeline', names: wed ? coupleNames(c).join(' & ') : [c.name, c.partner].filter(Boolean).join(' & '),
-        day: c.event_date ? fmtDate(c.event_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '', hours: rt.length > 1 ? rt[0] + ' – ' + rt[rt.length - 1] : '', venue: rv, address: ra, rows: rosRows };
+        day: c.event_date ? fmtDate(c.event_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '', hours: rt.length > 1 ? rt[0] + ' – ' + rt[rt.length - 1] : '', sunset: wed && c.event_date ? sunsetTime(c.event_date) : '', venue: rv, address: ra, rows: rosRows };
       if (ros && rosRows.length) DL.ros = { file: wed ? 'Wedding Day Timeline' : 'Event Timeline', tl: rosTl }; else delete DL.ros;
       const rosHTML = ros ? `<p class="hub-note" style="margin-top:0">${esc(ros.title)} · ${statusPill(ros.status)}${ros.version > 1 ? ` <span class="pill dim">Version ${esc(ros.version)}</span>` : ''}</p>
         ${timelineCardHTML(rosTl)}
@@ -2156,6 +2172,7 @@ function renderClient(root, c, d, reload, preview) {
         : `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.timeline}</span><span class="grow"><b>Your ${dayWord} timeline goes here</b><span class="sub">This is your run of show: every moment of your ${dayWord}, hour by hour, from ${wed ? 'hair and makeup to your send-off' : 'setup to the last guest out'}. Once you’ve added your details on Home (Let Mak get to know you) and your Team tab, Mak builds it and shares it here for you to review and approve.</span></span></div></div>`;
       return `${title('Your <em>timeline</em>', `Your ${dayWord}, hour by hour.`, 'The big day')}
         <div class="section-title">Your ${dayWord} timeline</div>
+        ${wed && c.event_date && !(ros && rosRows.length) ? `<p class="hub-note" style="margin-top:0">Sunset on your wedding day: ${esc(sunsetTime(c.event_date))}. Mak plans your portraits around it.</p>` : ''}
         ${rosHTML}
         <div class="section-title">Your venue times</div>
         ${venueTimesRows(c, d.about, d.milestones, false)}
@@ -2195,7 +2212,7 @@ function renderClient(root, c, d, reload, preview) {
       const tlDay = st ? fmtDate(st.due_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : mt && mt.starts_at ? fmtDate(mt.starts_at, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : 'The day before the wedding';
       const [vName, vAddr] = venueSplit((mt && mt.location) || c.venue);
       const tArr = tlRows.find(x => /^everyone arrives/i.test(x.title || '')) || tlRows[0], tEnd = tlRows.find(x => /wraps/i.test(x.title || '')) || tlRows[tlRows.length - 1];
-      const tl = { title: 'Rehearsal timeline', names: coupleNames(c).join(' & '), day: tlDay, hours: tArr && tEnd && tArr.time && tEnd.time ? tArr.time + ' – ' + tEnd.time : '', venue: vName, address: vAddr, rows: tlRows };
+      const tl = { title: 'Rehearsal timeline', names: coupleNames(c).join(' & '), day: tlDay, hours: tArr && tEnd && tArr.time && tEnd.time ? tArr.time + ' – ' + tEnd.time : '', sunset: st && st.due_date ? sunsetTime(st.due_date) : c.event_date ? sunsetTime(new Date(new Date(String(c.event_date).slice(0, 10) + 'T12:00:00Z').getTime() - 864e5).toISOString()) : '', venue: vName, address: vAddr, rows: tlRows };
       const timelineHTML = `<div class="section-title" id="rehTimeline">Your rehearsal timeline</div>
           <p class="hub-note" style="margin-top:0">${planRows ? 'From your rehearsal plan.' : (rehStart ? '' : 'Times are based on a 5:00 PM start and move once your rehearsal time is set. ') + 'Mak sends the final version to your Review tab to approve.'}</p>
           ${timelineCardHTML(tl)}`;
@@ -2289,7 +2306,8 @@ function renderClient(root, c, d, reload, preview) {
     files: () => {
       const mine = f => f.uploaded_by === 'client';
       const fileRow = f => `<div class="row frow"><button class="fopen" data-file="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><span class="sub">${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}From ${mine(f) ? 'you' : 'Mak'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span></button>${mine(f) ? `<button class="tap-cue" data-fmenu="${esc(f.id)}" aria-label="Move, rename or delete ${esc(f.name)}">Edit</button>` : '<span class="chev"></span>'}</div>`;
-      const shared = d.files.filter(f => sharedFile(f, d)).sort(byDate('created_at')).reverse();
+      const shared = d.files.filter(f => sharedFile(f, d) && !inVendorFolder(f, d.vendors)).sort(byDate('created_at')).reverse();
+      const vRow = f => `<div class="row frow"><button class="fopen" data-file="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><span class="sub">From ${mine(f) ? 'you' : 'Mak'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span></button><span class="chev"></span></div>`;
       const cf = clientFolders(d);
       return `${title('Your <em>files</em>', 'Share photos, your guest list or anything else with Mak. Make your own folders to keep it organized.', 'Shared with Mak')}
       <div class="file-acts"><button class="btn primary" id="cfileBtn">${ICONS.upload.replace('<svg', '<svg width="20" height="20"')} Upload</button><button class="btn" id="newFolder">${ICONS.plus.replace('<svg', '<svg width="20" height="20"')} New folder</button></div>
@@ -2299,7 +2317,8 @@ function renderClient(root, c, d, reload, preview) {
         ${cf.map(x => { const fs = d.files.filter(f => (folderOf(f, d) || {}).id === x.id).sort(byDate('created_at')).reverse();
           return `<details class="folder mine" data-cfolder="${esc(x.id)}" ${openFolder === x.id || fs.length ? 'open' : ''}><summary><span class="fold-ico">${ICONS.files}</span><span class="grow"><b>${esc(x.name)}</b><span class="sub">${fs.length ? fs.length + ' file' + (fs.length === 1 ? '' : 's') : 'Empty for now'} · Your folder</span></span><span class="chev"></span></summary>
           <div class="list">${fs.map(fileRow).join('')}<button class="row with-icon add-here" data-upto="${esc(x.id)}"><span class="ico">${ICONS.plus}</span><span class="grow"><b>Add files to this folder</b><span class="sub">Photos, PDFs, spreadsheets…</span></span></button></div>
-          <div class="fold-acts"><button class="btn ghost sm" data-frename="${esc(x.id)}">Rename</button><button class="btn ghost sm" data-fdel="${esc(x.id)}">Delete folder</button></div></details>`; }).join('')}</div>
+          <div class="fold-acts"><button class="btn ghost sm" data-frename="${esc(x.id)}">Rename</button><button class="btn ghost sm" data-fdel="${esc(x.id)}">Delete folder</button></div></details>`; }).join('')}
+        ${vendorFolders(d).map(({ v, fs }) => `<details class="folder vfolder" data-vfolder="${esc(v.id)}" open><summary><span class="fold-ico">${ICONS.files}</span><span class="grow"><b>${esc(v.name || 'Vendor')}</b><span class="sub">${fs.length} file${fs.length === 1 ? '' : 's'} · ${v.category ? esc(v.category) + ' · ' : ''}Vendor</span></span><span class="chev"></span></summary><div class="list">${fs.map(vRow).join('')}</div></details>`).join('')}</div>
       ${cf.length ? '' : `<p class="hub-note">Tip: tap <b>New folder</b> to make your own, like “Inspiration” or “Guest list.”</p>`}
       <div class="section-title">${shared.length ? 'Shared files' : ''}</div>
       ${shared.length ? `<div class="list">${shared.map(fileRow).join('')}</div>` : ''}`;
@@ -3109,7 +3128,7 @@ async function startAdmin() {
         <p class="dim" style="margin:10px 0 0;font-size:13px">${bookingLine(c, d.payments)}</p>
         <p class="dim" style="margin:6px 0 0;font-size:13px">Portal welcome email: ${esc(inviteStatus(c))}</p>
         <div class="copybox" style="margin-top:14px" id="inviteText">Hi ${esc(firstName(c.name))}! Your MAK(e) It Happen client portal is ready. This is where you'll see your timeline, review your run of show, and keep track of payments.\n\nCreate your account here with ${esc(c.email)}:\n${esc(portalURL)}?signup</div>`,
-      timeline: () => `<div class="section-title" style="margin-top:0">Venue times</div>${venueTimesRows(c, d.about, d.milestones, true)}
+      timeline: () => `<div class="section-title" style="margin-top:0">Venue times</div>${venueTimesRows(c, d.about, d.milestones, true)}${isWedding(c) && c.event_date ? `<p class="dim" style="margin:8px 0 0;font-size:13px">Sunset on the wedding day: ${esc(sunsetTime(c.event_date))} (Dallas–Fort Worth). It shows on their timelines too.</p>` : ''}
         <div class="section-title">Spaces</div>${spacesRows(c, d.about, true)}
         <div class="actions" style="margin:14px 0 12px"><button class="btn primary" id="makCal">${ICONS.call.replace('<svg', '<svg width="20" height="20"')} Add to my calendar</button><button class="btn" id="addMissing">Add new template steps</button></div>
         <p class="dim" style="margin:0 0 14px;font-size:13px">Add to my calendar: their to-dos (so you can check they’re done), payments due to you, meetings and your own wedding-week checklist (license, rings, coordinator kit), each with a reminder. Add new template steps: adds any steps from the package template they don’t have yet, without touching the rest.</p>`
@@ -3142,11 +3161,12 @@ async function startAdmin() {
           ${cur ? `<div class="vform" id="vForm"><div class="dim" style="font-size:14px;margin-bottom:8px">${esc(vendorStatus(cur, vendorFiles(cur, d.files).length))} · your client can see and edit this vendor</div>${vendorFormHTML(cur, vendorFilesHTML(cur, d.files, 'mak'), vendorReachHTML(cur, c, d.milestones, true))}<div class="actions" style="margin-top:12px"><button class="btn sm primary" id="vSave">Save</button><button class="btn sm danger" id="vDel">Delete</button></div></div>` : '<p class="empty">No vendors yet. Add one, or your client can add them from her portal.</p>'}`;
       },
       files: () => `<div class="actions" style="margin-bottom:12px;flex-wrap:wrap"><label class="btn primary" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="18" height="18"')} Add to Agreement<input type="file" class="afile" data-ftag="agreement" multiple hidden accept="application/pdf,image/*,.doc,.docx"></label><label class="btn primary" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="18" height="18"')} Add to Invoice<input type="file" class="afile" data-ftag="invoice" multiple hidden accept="application/pdf,image/*,.doc,.docx"></label><label class="btn" style="cursor:pointer">Upload other files<input type="file" id="afile" class="afile" multiple hidden></label></div>
-        <p class="dim" style="margin:0 0 14px;font-size:13px">Agreement: the signed agreement once they sign. Invoice: the invoice, and the receipt once they pay. Your client sees both folders on their Files tab, and everything else under Shared files.</p>
+        <p class="dim" style="margin:0 0 14px;font-size:13px">Agreement: the signed agreement once they sign. Invoice: the invoice, and the receipt once they pay. Each vendor with uploaded files (their contract and documents) gets its own folder named for the vendor. Your client sees all the folders on their Files tab, and everything else under Shared files.</p>
         ${FOLDERS.map(([k, label, has, , emptyA]) => { const fs = d.files.filter(has).sort(byDate('created_at')).reverse();
           return `<h3 class="fold-h" data-afolder="${k}">${ICONS.files.replace('<svg', '<svg width="18" height="18"')} ${label} <span class="dim">· ${fs.length}</span></h3><ul class="mini">${fs.map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${fileKind(f)}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm" data-fr="${esc(f.id)}">Rename</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || `<p class="empty">${emptyA}</p>`}</ul>`; }).join('')}
+        ${vendorFolders(d).map(({ v, fs }) => `<h3 class="fold-h" data-afolder="v-${esc(v.id)}">${ICONS.files.replace('<svg', '<svg width="18" height="18"')} ${esc(v.name || 'Vendor')} <span class="dim">· ${fs.length}</span></h3><ul class="mini">${fs.map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${fileKind(f)}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm" data-fr="${esc(f.id)}">Rename</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('')}</ul>`).join('')}
         <h3 class="fold-h">Everything else</h3>
-        <ul class="mini">${[...d.files].filter(f => !inFolder(f)).sort(byDate('created_at')).reverse().map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${f.tag === 'inspiration' ? 'Inspiration photo · ' : ''}${(x => x ? 'In their folder “' + esc(x.name) + '” · ' : '')(folderOf(f, d))}${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm" data-fr="${esc(f.id)}">Rename</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || '<p class="empty">No files yet.</p>'}</ul>
+        <ul class="mini">${[...d.files].filter(f => !inFolder(f) && !inVendorFolder(f, d.vendors)).sort(byDate('created_at')).reverse().map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${f.tag === 'inspiration' ? 'Inspiration photo · ' : ''}${(x => x ? 'In their folder “' + esc(x.name) + '” · ' : '')(folderOf(f, d))}${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm" data-fr="${esc(f.id)}">Rename</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || '<p class="empty">No files yet.</p>'}</ul>
         <h3 style="margin:22px 0 8px">Their saved links</h3>
         <ul class="mini">${(d.links || []).map(l => `<li><b style="overflow-wrap:anywhere">${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)}</a>` : esc(l.title)}</b><span>${esc(l.note || '')}${l.note ? ' · ' : ''}${esc(fmtDate(l.created_at, { month: 'short', day: 'numeric' }))}</span></li>`).join('') || '<p class="empty">They haven\'t saved any links yet. They add them on the Resources tab.</p>'}</ul>`,
     };
