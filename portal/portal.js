@@ -755,6 +755,14 @@ const PW_EYE = ['<svg width="22" height="22" viewBox="0 0 24 24" fill="none" str
   window.addEventListener('pageshow', e => { if (e.persisted) check(); });
 })();
 const venueSplit = v => { const t = String(v || '').trim(), i = t.indexOf(','); return i > 0 ? [t.slice(0, i).trim(), t.slice(i + 1).trim()] : [t, '']; };
+function rosDraftAdminHTML(c, d) {
+  const rd = ans(d.about).rosDraft, has = rd && Array.isArray(rd.rows) && rd.rows.length;
+  const sent = (d.reviews || []).some(r => r.kind === 'run-of-show');
+  if (!has) return sent ? '' : `<div class="actions" style="margin:0 0 14px"><button class="btn" id="rosDraftEdit">Put a timeline on their Timeline tab (draft)</button></div>`;
+  return `<div class="section-title" style="margin-top:0">Timeline draft</div><div class="tip-card" style="margin-bottom:14px"><b>${esc(rd.title || 'Wedding day timeline')} · ${rd.rows.length} lines</b>
+    <span class="dim">On ${esc(firstName(c.name) || 'their')}’s Timeline tab only: not on their Review tab, and no email went out. Edit it any time. When you’re happy with it, send it to their Review tab and they get an email to approve it.</span>
+    <div class="actions" style="margin-top:10px"><button class="btn sm" id="rosDraftEdit">Edit the draft</button><button class="btn sm primary" id="rosDraftSend">Send to their Review tab</button><button class="btn sm danger" id="rosDraftDel">Remove draft</button></div></div>`;
+}
 function timelineCardHTML(t) {
   return `<div class="tl-card">
     <div class="tl-head">${LOGO_HTML}
@@ -2020,8 +2028,11 @@ const vendorFiles = (v, files) => v && v.id ? (files || []).filter(f => f.tag ==
 const inVendorFolder = (f, vendors) => /^vendor:/.test((f && f.tag) || '') && (vendors || []).some(v => f.tag === vendorTag(v));
 const vendorFolders = d => (d.vendors || []).map(v => ({ v, fs: vendorFiles(v, d.files).sort(byDate('created_at')).reverse() })).filter(x => x.fs.length);
 const vendorHasContact = v => !!(v.contact && (v.phone || v.email));
-const vendorHasContract = (v, n) => !!(n || (v.details || {}).signed);
-const vendorStatus = (v, n) => { const x = v.details || {}; return [vendorHasContact(v) ? 'Contact added' : 'Contact needed', x.signed ? 'Contract signed ' + fmtDate(x.signed) : n ? 'Contract uploaded' : (x.total || x.deposit) ? 'Contract details added, upload the contract' : 'Contract needed'].join(' · '); };
+/* Family or friend vendors (Mak, Dec 17, 2026), like a sister doing makeup: "No contract needed" (details.noContract)
+   takes away the contract section and the contract to-do, and they don't get an insurance check. */
+const vendorNoContract = v => !!(v && (v.details || {}).noContract);
+const vendorHasContract = (v, n) => !!(n || (v.details || {}).signed || vendorNoContract(v));
+const vendorStatus = (v, n) => { const x = v.details || {}; return [vendorHasContact(v) ? 'Contact added' : 'Contact needed', vendorNoContract(v) ? 'No contract needed' : x.signed ? 'Contract signed ' + fmtDate(x.signed) : n ? 'Contract uploaded' : (x.total || x.deposit) ? 'Contract details added, upload the contract' : 'Contract needed'].join(' · '); };
 function vendorFilesHTML(v, files, who) {
   const fs = vendorFiles(v, files);
   return `<div class="eyebrow" style="margin:16px 0 6px">Contract and files</div>
@@ -2045,7 +2056,7 @@ const vendorReach = (v, c, ms) => vendorNoConfirm(v) ? '' : (v.details || {}).re
 const vendorReached = v => !!(v && (v.details || {}).reached);
 // Insurance (Mak, Dec 6, 2026): a second check under "Mak to confirm" for every vendor working on site
 // (venue, photo, DJ, bar, hair and makeup…), kept in details.insured. Dress and attire shops aren't on site, so they don't get one.
-const vendorNeedsInsurance = v => !!v && !vendorNoConfirm(v) && !/attire|dress|gown|bridal shop|tux|suit/i.test(v.category || '') && !/david'?s bridal/i.test(v.name || '');
+const vendorNeedsInsurance = v => !!v && !vendorNoConfirm(v) && !vendorNoContract(v) && !/attire|dress|gown|bridal shop|tux|suit/i.test(v.category || '') && !/david'?s bridal/i.test(v.name || '');
 const vendorInsured = v => !!(v && (v.details || {}).insured);
 const shortDay = iso => fmtDate(iso, { weekday: 'short', month: 'short', day: 'numeric' });
 function vendorReachHTML(v, c, ms, admin) {
@@ -2092,9 +2103,11 @@ function vendorCardHTML(v, c, d, mak) {
 }
 function vendorFormHTML(v, mid = '', reach = '') {
   const det = v.details || {};
-  return `<div class="form-grid">${VENDOR_BASE.map(f => inputHTML(f, v[f[0]], 'data-f')).join('')}</div>${reach}${mid}
+  const nc = vendorNoContract(v);
+  return `<div class="form-grid">${VENDOR_BASE.map(f => inputHTML(f, v[f[0]], 'data-f')).join('')}</div>
+    <label class="c" style="margin:10px 0 4px"><input type="checkbox" data-d="noContract" ${nc ? 'checked' : ''}>No contract needed (family or a friend helping, like a sister doing makeup)</label>${reach}<div ${nc ? 'hidden' : ''}>${mid}
     <div class="eyebrow" style="margin:16px 0 6px">Contract details</div>
-    <div class="form-grid">${VENDOR_DETAILS.map(f => inputHTML(f, det[f[0]], 'data-d')).join('')}</div>`;
+    <div class="form-grid">${VENDOR_DETAILS.map(f => inputHTML(f, det[f[0]], 'data-d')).join('')}</div></div>`;
 }
 const DB_UPDATE_MSG = 'The portal database needs its vendor-contract update first. Run the SQL Claude gave you in Supabase.';
 const needsUpdate = e => /details|added_by|status|column|schema cache|policy|permission|row-level/i.test(errMsg(e));
@@ -2192,19 +2205,23 @@ function renderClient(root, c, d, reload, preview) {
     timeline: () => {
       const wed = isWedding(c), dayWord = wed ? 'wedding day' : 'event day';
       const ros = [...d.reviews].filter(r => r.kind === 'run-of-show').sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];
-      const rosRows = ros && Array.isArray((ros.body || {}).rows) ? ros.body.rows.filter(x => x.time || x.title) : [];
+      const rd = !ros && ans(d.about).rosDraft, rosD = rd && Array.isArray(rd.rows) && rd.rows.length ? { body: { rows: rd.rows } } : null, rosSrc = ros || rosD;
+      const rosRows = rosSrc && Array.isArray((rosSrc.body || {}).rows) ? rosSrc.body.rows.filter(x => x.time || x.title) : [];
       const [rv, ra] = venueSplit(c.venue), rt = rosRows.map(x => x.time).filter(x => toMin(x) !== null);
       const rosTl = { title: wed ? 'Wedding day timeline' : 'Event day timeline', names: wed ? coupleNames(c).join(' & ') : [c.name, c.partner].filter(Boolean).join(' & '),
         day: c.event_date ? fmtDate(c.event_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '', hours: rt.length > 1 ? rt[0] + ' – ' + rt[rt.length - 1] : '', sunset: wed && c.event_date ? sunsetTime(c.event_date) : '', venue: rv, address: ra, rows: rosRows };
-      if (ros && rosRows.length) DL.ros = { file: wed ? 'Wedding Day Timeline' : 'Event Timeline', tl: rosTl }; else delete DL.ros;
-      const rosHTML = ros ? `<p class="hub-note" style="margin-top:0">${esc(ros.title)} · ${statusPill(ros.status)}${ros.version > 1 ? ` <span class="pill dim">Version ${esc(ros.version)}</span>` : ''}</p>
+      if (rosSrc && rosRows.length) DL.ros = { file: wed ? 'Wedding Day Timeline' : 'Event Timeline', tl: rosTl }; else delete DL.ros;
+      const rosHTML = rosD ? `<p class="hub-note" style="margin-top:0">A first look from Mak. She’ll send it to your Review tab when it’s ready for you to approve.</p>
+        ${timelineCardHTML(rosTl)}
+        <button class="btn block dl-btn" data-dl="ros" style="margin-top:10px">${ICONS.files.replace('<svg', '<svg width="20" height="20"')} Download your timeline (PDF)</button>`
+        : ros ? `<p class="hub-note" style="margin-top:0">${esc(ros.title)} · ${statusPill(ros.status)}${ros.version > 1 ? ` <span class="pill dim">Version ${esc(ros.version)}</span>` : ''}</p>
         ${timelineCardHTML(rosTl)}
         ${rosRows.length ? `<button class="btn block dl-btn" data-dl="ros" style="margin-top:10px">${ICONS.files.replace('<svg', '<svg width="20" height="20"')} Download your timeline (PDF)</button>` : ''}
         <button class="btn ${ros.status === 'pending' ? 'primary' : ''} block" data-review="${esc(ros.id)}" style="margin-top:10px">${ros.status === 'pending' ? 'Review and approve your timeline' : ros.status === 'changes' ? 'See your requested changes' : 'Open your timeline and comments'}</button>`
         : `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.timeline}</span><span class="grow"><b>Your ${dayWord} timeline goes here</b><span class="sub">This is your run of show: every moment of your ${dayWord}, hour by hour, from ${wed ? 'hair and makeup to your send-off' : 'setup to the last guest out'}. Once you’ve added your details on Home (Let Mak get to know you) and your Team tab, Mak builds it and shares it here for you to review and approve.</span></span></div></div>`;
       return `${title('Your <em>timeline</em>', `Your ${dayWord}, hour by hour.`, 'The big day')}
         <div class="section-title">Your ${dayWord} timeline</div>
-        ${wed && c.event_date && !(ros && rosRows.length) ? `<p class="hub-note" style="margin-top:0">Sunset on your wedding day: ${esc(sunsetTime(c.event_date))}. Mak plans your portraits around it.</p>` : ''}
+        ${wed && c.event_date && !rosRows.length ? `<p class="hub-note" style="margin-top:0">Sunset on your wedding day: ${esc(sunsetTime(c.event_date))}. Mak plans your portraits around it.</p>` : ''}
         ${rosHTML}
         <div class="section-title">Your venue times</div>
         ${venueTimesRows(c, d.about, d.milestones, false)}
@@ -3160,7 +3177,7 @@ async function startAdmin() {
         <p class="dim" style="margin:10px 0 0;font-size:13px">${bookingLine(c, d.payments)}</p>
         <p class="dim" style="margin:6px 0 0;font-size:13px">Portal welcome email: ${esc(inviteStatus(c))}</p>
         <div class="copybox" style="margin-top:14px" id="inviteText">Hi ${esc(firstName(c.name))}! Your MAK(e) It Happen client portal is ready. This is where you'll see your timeline, review your run of show, and keep track of payments.\n\nCreate your account here with ${esc(c.email)}:\n${esc(portalURL)}?signup</div>`,
-      timeline: () => `<div class="section-title" style="margin-top:0">Venue times</div>${venueTimesRows(c, d.about, d.milestones, true)}${isWedding(c) && c.event_date ? `<p class="dim" style="margin:8px 0 0;font-size:13px">Sunset on the wedding day: ${esc(sunsetTime(c.event_date))} (Dallas–Fort Worth). It shows on their timelines too.</p>` : ''}
+      timeline: () => `${rosDraftAdminHTML(c, d)}<div class="section-title" style="margin-top:0">Venue times</div>${venueTimesRows(c, d.about, d.milestones, true)}${isWedding(c) && c.event_date ? `<p class="dim" style="margin:8px 0 0;font-size:13px">Sunset on the wedding day: ${esc(sunsetTime(c.event_date))} (Dallas–Fort Worth). It shows on their timelines too.</p>` : ''}
         <div class="section-title">Spaces</div>${spacesRows(c, d.about, true)}
         <div class="actions" style="margin:14px 0 12px"><button class="btn primary" id="makCal">${ICONS.call.replace('<svg', '<svg width="20" height="20"')} Add to my calendar</button><button class="btn" id="addMissing">Add new template steps</button></div>
         <p class="dim" style="margin:0 0 14px;font-size:13px">Add to my calendar: their to-dos (so you can check they’re done), payments due to you, meetings and your own wedding-week checklist (license, rings, coordinator kit), each with a reminder. Add new template steps: adds any steps from the package template they don’t have yet, without touching the rest.</p>`
@@ -3283,6 +3300,49 @@ async function startAdmin() {
       });
     }
     if (state.tab === 'timeline') {
+      const rds = $('#rosDraftSend');
+      if (rds) rds.addEventListener('click', async () => {
+        if (!rds.dataset.sure) { rds.dataset.sure = '1'; rds.textContent = 'Tap again to send it to ' + (firstName(c.name) || 'them'); return; }
+        const a = JSON.parse(JSON.stringify(ans(d.about))), rd = a.rosDraft; if (!rd || !Array.isArray(rd.rows)) return;
+        rds.disabled = true;
+        try {
+          await DB.insert('reviews', { client_id: c.id, version: 1, title: rd.title || 'Wedding day timeline', kind: 'run-of-show', status: 'pending', link: '', body: { text: rd.text || '', rows: rd.rows }, updated_at: new Date().toISOString() });
+          delete a.rosDraft;
+          await DB.saveAbout({ client_id: c.id, answers: a, updated_by: 'mak', updated_at: new Date().toISOString() });
+          pingNotify(); toast('Sent! It’s on their Review tab now, and they’ll get an email to approve it.'); await loadData(); draw();
+        } catch (e) { rds.disabled = false; toast(errMsg(e)); }
+      });
+      const rdd = $('#rosDraftDel');
+      if (rdd) rdd.addEventListener('click', async () => {
+        if (!rdd.dataset.sure) { rdd.dataset.sure = '1'; rdd.textContent = 'Tap again to remove it'; return; }
+        const a = JSON.parse(JSON.stringify(ans(d.about))); delete a.rosDraft;
+        try { await DB.saveAbout({ client_id: c.id, answers: a, updated_by: 'mak', updated_at: new Date().toISOString() }); toast('Draft removed from their Timeline tab.'); await loadData(); draw(); } catch (e) { toast(errMsg(e)); }
+      });
+      const rde = $('#rosDraftEdit');
+      if (rde) rde.addEventListener('click', () => {
+        const rd0 = ans(d.about).rosDraft || {};
+        let rows = Array.isArray(rd0.rows) && rd0.rows.length ? rd0.rows.map(x => ({ time: x.time || '', title: x.title || '', notes: x.notes || '' })) : [{ time: '', title: '', notes: '' }];
+        const m = modal(`<header><div><div class="eyebrow">Their Timeline tab only · no email</div><h2>${esc(firstName(c.name) || 'Their')}’s timeline draft</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+          <label class="f">Title<input type="text" id="rdt" value="${esc(rd0.title || (isWedding(c) ? 'Wedding day timeline' : 'Event day timeline'))}"></label>
+          <div id="rdBox"></div><div class="actions" style="margin:8px 0 14px"><button class="btn sm" id="rdAdd">+ Add a line</button></div>
+          <p class="dim" style="font-size:13px;margin:0 0 12px">Lines sort themselves by time when you save.</p>
+          <div class="actions"><button class="btn primary" id="rdSave">Save draft</button></div>`);
+        const box = m.querySelector('#rdBox');
+        const drawRows = () => {
+          box.innerHTML = `<div class="ros-edit"><div class="dim" style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Time · What's happening · Notes</div>${rows.map((x, i) => `<div class="r" data-i="${i}"><input type="text" data-rf="time" value="${esc(x.time)}" placeholder="4:30 PM"><input type="text" data-rf="title" value="${esc(x.title)}" placeholder="What’s happening"><input type="text" data-rf="notes" value="${esc(x.notes)}" placeholder="Notes"><button class="btn sm danger" data-rx="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>`;
+          box.querySelectorAll('[data-rf]').forEach(inp => inp.addEventListener('input', () => { rows[+inp.closest('[data-i]').dataset.i][inp.dataset.rf] = inp.value; }));
+          box.querySelectorAll('[data-rx]').forEach(btn => btn.addEventListener('click', () => { rows.splice(+btn.dataset.rx, 1); if (!rows.length) rows.push({ time: '', title: '', notes: '' }); drawRows(); }));
+        };
+        drawRows();
+        m.querySelector('#rdAdd').addEventListener('click', () => { rows.push({ time: '', title: '', notes: '' }); drawRows(); const ins = box.querySelectorAll('[data-rf="time"]'); ins[ins.length - 1].focus(); });
+        m.querySelector('#rdSave').addEventListener('click', async () => {
+          let keep = rows.map(x => ({ time: x.time.trim(), title: x.title.trim(), notes: x.notes.trim() })).filter(x => x.time || x.title || x.notes);
+          if (keep.length && keep.every(x => toMin(x.time) !== null)) keep = keep.map((x, i) => [x, i]).sort((p, q) => (toMin(p[0].time) - toMin(q[0].time)) || (p[1] - q[1])).map(p => p[0]);
+          const a = JSON.parse(JSON.stringify(ans(d.about)));
+          if (keep.length) a.rosDraft = { title: m.querySelector('#rdt').value.trim() || 'Wedding day timeline', rows: keep, updated: new Date().toISOString() }; else delete a.rosDraft;
+          try { await DB.saveAbout({ client_id: c.id, answers: a, updated_by: 'mak', updated_at: new Date().toISOString() }); closeModal(); toast(keep.length ? 'Saved. It’s on their Timeline tab, not their Review tab.' : 'Draft cleared.'); await loadData(); draw(); } catch (e) { toast(errMsg(e)); }
+        });
+      });
       $('#makCal').addEventListener('click', () => {
         const ev = makCalendar(c, d);
         if (!ev.length) return toast('Nothing coming up for this client.');
