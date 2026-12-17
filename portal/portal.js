@@ -2070,7 +2070,7 @@ function vendorReachHTML(v, c, ms, admin) {
       <label class="f">Reach out to confirm everything on<input type="date" data-r="reach" value="${esc(when)}"></label>
       <label class="c vreach-check"><input type="checkbox" data-r="reached" ${done ? 'checked' : ''}>I reached out and confirmed everything</label>
       ${vendorNeedsInsurance(v) ? `<label class="c vreach-check"><input type="checkbox" data-r="insured" ${vendorInsured(v) ? 'checked' : ''}>Insurance confirmed for working on site${vendorInsured(v) ? ` <span class="pill ok">✓ ${esc(shortDay(x.insured))}</span>` : ''}</label>` : ''}
-      <label class="f">Notes from the call <span class="dim">(${esc(firstName(c.name) || 'your client')} sees these)</span><textarea data-r="reachNote" rows="2" placeholder="Arriving at 2:00 PM, needs an outlet by the DJ table">${esc(x.reachNote || '')}</textarea></label>
+      <label class="f">Notes from the call <span class="dim">(${esc(firstName(c.name) || 'your client')} sees these)</span><textarea data-r="reachNote" rows="2" placeholder="Empty until you add a note: arrival time, anything they need">${esc(x.reachNote || '')}</textarea></label>
       <span class="dim" style="font-size:13px">Checking the box saves right away and tells ${esc(firstName(c.name) || 'your client')} in their portal that you reached out.</span>
       ${noConfirmBox(false)}</div>`;
   return `<div class="vreach${done ? ' done' : ''}">
@@ -2087,7 +2087,7 @@ const personIsPlaceholder = p => /^add\b/i.test(String((p && p.name) || '').trim
 // Clients see it; Mak, looking at their portal while signed in as herself, can check it off and type the note right there.
 function vendorCardHTML(v, c, d, mak) {
   const x = v.details || {}, when = vendorReach(v, c, d.milestones), done = vendorReached(v), n = vendorFiles(v, d.files).length;
-  const note = mak ? `<label class="vc-note"><span class="eyebrow">Note for ${esc(firstName(c.name) || 'them')}</span><textarea rows="2" data-reachnote="${esc(v.id)}" placeholder="Confirmed 2:00 PM arrival, all set!">${esc(x.reachNote || '')}</textarea></label>`
+  const note = mak ? `<label class="vc-note"><span class="eyebrow">Note for ${esc(firstName(c.name) || 'them')}</span><textarea rows="2" data-reachnote="${esc(v.id)}" placeholder="Empty until you add a note. Type one for ${esc(firstName(c.name) || 'them')} after you talk to this vendor.">${esc(x.reachNote || '')}</textarea></label>`
     : x.reachNote ? `<div class="vc-note"><span class="eyebrow">Mak’s note</span><p>${esc(x.reachNote)}</p></div>` : '';
   const nc = vendorNoConfirm(v);
   return `<div class="vcard${done ? ' done' : ''}${nc ? ' noconfirm' : ''}">
