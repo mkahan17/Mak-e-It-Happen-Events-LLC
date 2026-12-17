@@ -54,9 +54,11 @@ textarea{min-height:92px;resize:vertical}
 .person button{border:0;background:#fff;border-radius:50%;width:20px;height:20px;line-height:1;cursor:pointer;color:#888}
 
 /* cues */
-.cue{display:grid;grid-template-columns:92px 1fr 220px 86px 34px;gap:10px;align-items:start;border-top:1px solid var(--line);padding:12px 0}
+.cue{display:grid;grid-template-columns:118px 1fr 220px 86px 34px;gap:10px;align-items:start;border-top:1px solid var(--line);padding:12px 0}
 .cue:first-child{border-top:0}
 .cue .u time{font-weight:700}
+.cue select.dsel{margin-top:6px;padding:5px 6px;font-size:11px}
+.tl .tl-day{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .cue select.mini{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;width:100%;background:#fff}
 .togs{display:flex;flex-wrap:wrap;gap:5px}
 .tog{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 9px;font-size:11px;cursor:pointer;color:var(--body);user-select:none}
@@ -102,7 +104,7 @@ textarea{min-height:92px;resize:vertical}
 .footer b{color:var(--teal)}
 @media(max-width:760px){
   .grid3,.grid2{grid-template-columns:1fr}
-  .cue{grid-template-columns:78px 1fr 34px}
+  .cue{grid-template-columns:104px 1fr 34px}
   .cue .togs{grid-column:2 / span 2}
   .top .wrap{flex-direction:column;align-items:flex-start}
   .tag{text-align:left}
@@ -186,11 +188,11 @@ textarea{min-height:92px;resize:vertical}
 
   <!-- STEP 3 -->
   <section class="step" id="s3">
-    <div class="step-head"><div class="num">3</div><div><h2>The cues</h2><p>One row per moment. Each cue is sent as its own message, only to the people you toggle on for that row.</p></div></div>
+    <div class="step-head"><div class="num">3</div><div><h2>The cues</h2><p>Big reminders only: one combined text per moment that matters, a few per person, never every 30 minutes. Each cue goes only to the people you toggle on for that row. A text with a [BRACKET] left in won't send.</p></div></div>
     <div id="cues"></div>
     <div class="row-actions">
       <button class="btn ghost small" id="addCue">+ Add a cue</button>
-      <button class="btn ghost small" id="classic">Start from the classic timeline</button>
+      <button class="btn ghost small" id="classic">Start from the big-reminders timeline</button>
     </div>
   </section>
 
@@ -247,12 +249,21 @@ textarea{min-height:92px;resize:vertical}
 const $ = s => document.querySelector(s);
 const BRAND = 'MAK(e) It Happen Moments';
 const KEY = 'mak-dayof-v1';
-const SEED = {"date": "2027-01-17", "name": "Erin & Tyler", "role": "Day-of coordinator / planner (pro)", "people": [{"id": "e", "name": "Erin Gunn", "role": "Bride", "phone": "", "email": ""}, {"id": "t", "name": "Tyler Hargrave", "role": "Groom", "phone": "", "email": ""}, {"id": "moh", "name": "MOH (Erin's sister)", "role": "Maid of Honor", "phone": "", "email": ""}, {"id": "amanda", "name": "Amanda", "role": "Makeup", "phone": "", "email": ""}, {"id": "alexis", "name": "Alexis", "role": "Hair", "phone": "", "email": ""}, {"id": "jade", "name": "Jade Nugent", "role": "Photographer", "phone": "", "email": ""}, {"id": "captain", "name": "Hotel Drover Captain", "role": "Venue", "phone": "", "email": ""}, {"id": "officiant", "name": "Officiant", "role": "Officiant", "phone": "", "email": ""}, {"id": "music", "name": "Music / DJ", "role": "Music", "phone": "", "email": ""}, {"id": "mak", "name": "Makenzie \"Mak\" Kahan", "role": "Coordinator", "phone": "", "email": ""}], "cues": [{"id": "c1", "time": "09:30", "text": "Good morning! Brunch time — eat a real meal. Hair washed and fully dry, clean face, button-up or robe. Bag check: license, rings, vows, tip envelopes.", "to": ["e", "mak"]}, {"id": "c2", "time": "09:45", "text": "Amanda has arrived — MOH is in the makeup chair first (9:45–10:45).", "to": ["e", "moh", "amanda", "mak"]}, {"id": "c3", "time": "10:45", "text": "Alexis is here for Erin's hair (10:45–11:30). Amanda starts MOB makeup.", "to": ["e", "alexis", "mak"]}, {"id": "c4", "time": "11:30", "text": "MOH hair (11:30–12:15). Amanda is on MOB makeup.", "to": ["moh", "amanda", "mak"]}, {"id": "c5", "time": "12:15", "text": "MOB hair (12:15–1:00). Amanda on MOG makeup until 12:45.", "to": ["moh", "amanda", "mak"]}, {"id": "c6", "time": "12:45", "text": "Amanda starts Erin's makeup (60 min).", "to": ["e", "amanda", "mak"]}, {"id": "c7", "time": "13:00", "text": "Alexis starts MOG hair — last hair service, finishes 1:45.", "to": ["alexis", "mak"]}, {"id": "c8", "time": "13:45", "text": "Hair & makeup DONE — hard stop. Erin: hand Amanda and Alexis their tip envelopes. Touch-up kit goes to MOH.", "to": ["e", "moh", "amanda", "alexis", "mak"]}, {"id": "c9", "time": "14:05", "text": "Pack up + bag check — license, rings, vows, tip envelopes, photo IDs.", "to": ["e", "moh", "mak"]}, {"id": "c10", "time": "14:10", "text": "Erin into her dress — MOH helps, and takes phone photos.", "to": ["e", "moh", "mak"]}, {"id": "c11", "time": "14:30", "text": "Last look & check out of The Crescent. Touch-up kit, phone and charger, wedding-day bag.", "to": ["e", "moh", "mak"]}, {"id": "c12", "time": "14:35", "text": "Leave for Hotel Drover — MOH texts Mak “Leaving.” 45 min planned.", "to": ["e", "moh", "mak"]}, {"id": "c13", "time": "15:20", "text": "Arrive at Hotel Drover — Mak meets the car. Hand Mak the license, rings, vows and vendor tip envelopes. Up to your suite.", "to": ["e", "mak"]}, {"id": "c14", "time": "15:30", "text": "Tyler's group arrives — stay away from the suite (Erin is up there).", "to": ["t", "officiant", "mak"]}, {"id": "c15", "time": "15:35", "text": "Boutonnieres — Mak pins Tyler, his son and anyone wearing one.", "to": ["t", "mak"]}, {"id": "c16", "time": "15:40", "text": "Kids' walk-through — where to walk and stand.", "to": ["t", "mak"]}, {"id": "c17", "time": "15:45", "text": "Heaters on — so the terrace is warm when guests walk out.", "to": ["captain", "mak"]}, {"id": "c18", "time": "15:50", "text": "Officiant check-in — processional order, ring hand-off, mic, cues.", "to": ["officiant", "mak"]}, {"id": "c19", "time": "16:00", "text": "Jade arrives — photos in the suite: details, Erin with her sister, portraits.", "to": ["jade", "e", "mak"]}, {"id": "c20", "time": "16:15", "text": "Jade with Tyler and his son (5 min, away from the suite).", "to": ["jade", "t", "mak"]}, {"id": "c21", "time": "16:20", "text": "Line up inside by the terrace door.", "to": ["e", "moh", "t", "mak"]}, {"id": "c22", "time": "16:24", "text": "Last dress & train check — guests settle.", "to": ["e", "mak"]}, {"id": "c23", "time": "16:25", "text": "Processional music starts — best man, MOH, junior ushers, flower girls.", "to": ["music", "moh", "t", "mak"]}, {"id": "c24", "time": "16:30", "text": "ERIN WALKS DOWN THE AISLE!", "to": ["e", "music", "jade", "mak"]}, {"id": "c25", "time": "16:40", "text": "Vows.", "to": ["e", "t", "mak"]}, {"id": "c26", "time": "16:44", "text": "Rings.", "to": ["e", "t", "officiant", "mak"]}, {"id": "c27", "time": "16:48", "text": "Kiss & pronouncement — recessional music on cue.", "to": ["music", "mak"]}, {"id": "c28", "time": "16:50", "text": "License signing — Mak brings license + black pen. Guests inside for drinks.", "to": ["officiant", "e", "t", "mak"]}, {"id": "c29", "time": "16:55", "text": "Photos with Jade — kids first, then send inside.", "to": ["jade", "mak"]}, {"id": "c30", "time": "17:00", "text": "Photos: Erin's sister + wedding party.", "to": ["jade", "mak"]}, {"id": "c31", "time": "17:05", "text": "Photos: Erin's family — biggest group first.", "to": ["jade", "mak"]}, {"id": "c32", "time": "17:15", "text": "Photos: Tyler's family.", "to": ["jade", "mak"]}, {"id": "c33", "time": "17:20", "text": "Both families together.", "to": ["jade", "mak"]}, {"id": "c34", "time": "17:25", "text": "Couple portraits — golden hour.", "to": ["jade", "e", "t", "mak"]}, {"id": "c35", "time": "17:50", "text": "Freshen up; Mak lines you up outside Legacy Hall.", "to": ["e", "t", "mak"]}, {"id": "c36", "time": "17:55", "text": "Guests take their seats.", "to": ["captain", "mak"]}, {"id": "c37", "time": "18:00", "text": "Grand entrance! (Jade's 2 hours end — hand her tip envelope.)", "to": ["e", "t", "jade", "music", "mak"]}, {"id": "c38", "time": "18:02", "text": "Welcome.", "to": ["officiant", "mak"]}, {"id": "c39", "time": "18:15", "text": "Dinner — couple served first.", "to": ["captain", "mak"]}, {"id": "c40", "time": "18:50", "text": "Toast-givers lined up.", "to": ["music", "mak"]}, {"id": "c41", "time": "19:00", "text": "Toasts (~10 min).", "to": ["officiant", "music", "mak"]}, {"id": "c42", "time": "19:10", "text": "First dance.", "to": ["music", "e", "t", "mak"]}, {"id": "c43", "time": "19:15", "text": "Cake cutting.", "to": ["e", "t", "music", "mak"]}, {"id": "c44", "time": "19:20", "text": "Dancing and visiting.", "to": ["music", "mak"]}, {"id": "c45", "time": "19:45", "text": "Send-off prep — wand basket staged; suite has bags + after-party clothes.", "to": ["captain", "mak"]}, {"id": "c46", "time": "20:00", "text": "Last call — line up in the hallway.", "to": ["captain", "music", "mak"]}, {"id": "c47", "time": "20:10", "text": "Wands handed out — guests lined both sides, wands lit.", "to": ["captain", "mak"]}, {"id": "c48", "time": "20:15", "text": "SEND-OFF — walk the hallway through the raised wands to your suite.", "to": ["e", "t", "music", "mak"]}, {"id": "c49", "time": "20:20", "text": "Couple changing; guests head to Rodeo Exchange (221 W Exchange Ave).", "to": ["e", "t", "mak"]}, {"id": "c50", "time": "20:30", "text": "Vendor strike begins — heater crew pickup, florist container pickup, captain walkthrough.", "to": ["captain", "mak"]}, {"id": "c51", "time": "21:00", "text": "Everyone out of Hotel Drover — Mak and all vendors.", "to": ["captain", "music", "jade", "mak"]}, {"id": "m1", "time": "08:30", "text": "Final check — day-of kit, printed timelines, phone & battery pack charged.", "to": ["mak"]}, {"id": "m2", "time": "11:15", "text": "Leave for Hotel Drover — 35 min planned (Stock Show / MLK traffic).", "to": ["mak"]}, {"id": "m3", "time": "12:00", "text": "Arrive at Hotel Drover — check in, walk terrace & Legacy Hall, confirm suite ready early, get key.", "to": ["mak"]}, {"id": "m4", "time": "12:15", "text": "Decor setup in Legacy Hall — succulent centerpieces, cactus planters, greenery.", "to": ["mak"]}, {"id": "m5", "time": "12:45", "text": "Guest book, cards table & signs — cards box where Mak can see it.", "to": ["mak"]}, {"id": "m6", "time": "13:00", "text": "Check-in text to MOH; heaters placed along aisle & front rows (tested, off until 3:45).", "to": ["mak"]}, {"id": "m7", "time": "13:30", "text": "Ceremony setup on the 2nd-floor terrace — cactus planters, aisle, chairs, reserved family seats.", "to": ["mak"]}, {"id": "m8", "time": "14:00", "text": "Florist delivery — bouquet to suite, boutonnieres labeled for 3:35, florals on altar cactus.", "to": ["mak"]}, {"id": "m9", "time": "14:15", "text": "Eat lunch + water — last break until dinner.", "to": ["mak"]}, {"id": "m10", "time": "14:25", "text": "Set their suite — water, snacks, tissues, mirror, chair, charger, bouquet.", "to": ["mak"]}, {"id": "m11", "time": "14:40", "text": "Music & mic check — processional, Erin’s walk, recessional, grand entrance, toasts.", "to": ["mak"]}, {"id": "m12", "time": "15:00", "text": "Final walk of both spaces; phone photos; check with captain — drinks 4:50, dinner 6:15.", "to": ["mak"]}, {"id": "m13", "time": "15:15", "text": "Head to drop-off entrance to meet Erin’s car.", "to": ["mak"]}, {"id": "m14", "time": "15:20", "text": "Meet the car — take license, rings, vows, tip envelopes; walk Erin + sister to suite.", "to": ["mak"]}, {"id": "m15", "time": "15:30", "text": "Greet Tyler’s group away from the suite.", "to": ["mak"]}, {"id": "m16", "time": "15:35", "text": "Pin boutonnieres — Tyler, his son, anyone wearing one.", "to": ["mak"]}, {"id": "m17", "time": "15:40", "text": "Kids’ walk-through — junior ushers, best man, flower girls.", "to": ["mak"]}, {"id": "m18", "time": "15:45", "text": "Heaters on.", "to": ["mak"]}, {"id": "m19", "time": "15:50", "text": "Officiant check-in — vows folder, license, rings.", "to": ["mak"]}, {"id": "m20", "time": "16:00", "text": "Text Jade the suite number; watch terrace door & cards table.", "to": ["mak"]}, {"id": "m21", "time": "16:25", "text": "Cue processional music; hand Tyler’s son the rings.", "to": ["mak"]}, {"id": "m22", "time": "16:30", "text": "Send Erin — then move to the back of the terrace.", "to": ["mak"]}, {"id": "m23", "time": "16:50", "text": "Bring license + black pen to signing; send guests inside for drinks.", "to": ["mak"]}, {"id": "m24", "time": "17:25", "text": "Couple portraits; check with captain dinner is on track.", "to": ["mak"]}, {"id": "m25", "time": "18:00", "text": "Cue grand entrance song; hand Jade her tip envelope.", "to": ["mak"]}, {"id": "m26", "time": "18:15", "text": "Check dinner pace with captain; eat.", "to": ["mak"]}, {"id": "m27", "time": "18:50", "text": "Line up toast-givers; hand off the mic.", "to": ["mak"]}, {"id": "m28", "time": "19:45", "text": "Send-off prep — stage wand basket; confirm suite has bags + after-party clothes.", "to": ["mak"]}, {"id": "m29", "time": "20:00", "text": "Last call; cue send-off song; start lining guests in the hallway.", "to": ["mak"]}, {"id": "m30", "time": "20:15", "text": "Run the send-off.", "to": ["mak"]}, {"id": "m31", "time": "20:20", "text": "Hand music person their tip envelope; point guests to Rodeo Exchange.", "to": ["mak"]}, {"id": "m32", "time": "20:30", "text": "Strike begins — pack decor; gifts/cards to family; heater & florist pickup tips.", "to": ["mak"]}, {"id": "m33", "time": "20:45", "text": "Drover captain walkthrough — captain envelope if tipping beyond service charge.", "to": ["mak"]}, {"id": "m34", "time": "21:00", "text": "Everyone out of Hotel Drover.", "to": ["mak"]}]};
+const SEED = {"date": "2027-01-17", "name": "Erin & Tyler", "role": "Day-of coordinator / planner (pro)", "people": [{"id": "e", "name": "Erin Gunn", "role": "Bride", "phone": "", "email": ""}, {"id": "t", "name": "Tyler Hargrave", "role": "Groom", "phone": "", "email": ""}, {"id": "moh", "name": "MOH (Erin's sister)", "role": "Maid of Honor", "phone": "", "email": ""}, {"id": "amanda", "name": "Amanda", "role": "Makeup", "phone": "", "email": ""}, {"id": "alexis", "name": "Alexis", "role": "Hair", "phone": "", "email": ""}, {"id": "jade", "name": "Jade Nugent", "role": "Photographer", "phone": "", "email": ""}, {"id": "captain", "name": "Hotel Drover Captain", "role": "Venue", "phone": "", "email": ""}, {"id": "officiant", "name": "Officiant", "role": "Officiant", "phone": "", "email": ""}, {"id": "music", "name": "Music / DJ", "role": "Music", "phone": "", "email": ""}, {"id": "mak", "name": "Makenzie \"Mak\" Kahan", "role": "Coordinator", "phone": "", "email": ""}], "cues": [{"id": "b1", "day": -1, "time": "20:00", "to": ["e", "t"], "text": "MAK(e) It Happen Moments: Hi Erin & Tyler! Tomorrow's the big day! Tonight pack ONE wedding-day bag: the original marriage license, both rings, your vows, the labeled vendor tip envelopes and both photo IDs. Hair, makeup and driver tips stay in Erin's purse (Erin hands those out). Bring the bag and hand it to me at the Drover. Questions? Text me at 281-772-1356, not this number. Reply STOP to opt out."}, {"id": "b2", "day": 0, "time": "08:45", "to": ["amanda", "alexis"], "text": "MAK(e) It Happen Moments: Good morning! It's Mak, Erin Gunn's day-of coordinator. Today at The Crescent Hotel, 3300 Camp Bowie Blvd, room [ROOM #]. Valet and charge it to the room. Amanda 9:45 (MOH, MOB, MOG, then Erin). Alexis 10:45 (Erin, MOH, MOB, MOG). Hard stop 1:45. If we're 15+ min behind, shorten a mom's look, never Erin's. Text me at 817-458-8699. Reply STOP to opt out."}, {"id": "b3", "day": 0, "time": "09:00", "to": ["e"], "text": "MAK(e) It Happen Moments: Good morning, Erin! Today's the day! Eat a real brunch by 9:30. Your hair 10:45, makeup 12:45, all done by 1:45 (hand Amanda and Alexis their tips). Lunch in your robe, dress at 2:10, leave the Crescent at 2:35. Keep the wedding-day bag with you. I'll meet your car at the Drover around 3:20! Text me at 281-772-1356."}, {"id": "b4", "day": 0, "time": "11:00", "to": ["officiant"], "text": "MAK(e) It Happen Moments: Hi! It's Mak, Erin & Tyler's coordinator. See you today at Hotel Drover, 200 Mule Alley Dr, 2nd-floor terrace, by 3:30 PM. We'll check in at 3:50: processional order, ring hand-off, mic and cues. I'll have their vows in a folder and the license. Ceremony 4:30, then we sign the license right after (I'll bring the black pen). Text me at 281-772-1356. Reply STOP to opt out."}, {"id": "b5", "day": 0, "time": "11:00", "to": ["music"], "text": "MAK(e) It Happen Moments: Hi! It's Mak, Erin & Tyler's coordinator at Hotel Drover today. Music and mic check with me at 2:40 PM on the 2nd-floor terrace. Big cues: processional 4:25, Erin's walk 4:30, recessional about 4:48, grand entrance into Legacy Hall 6:00, toasts 7:00, first dance 7:10, send-off song 8:15. Everyone out by 9:00. Text me at 817-458-8699. Reply STOP to opt out."}, {"id": "b6", "day": 0, "time": "11:15", "to": ["captain"], "text": "MAK(e) It Happen Moments: Hi! It's Mak, Erin & Tyler's coordinator. Today's key times: ceremony 4:30 on the 2nd-floor terrace, drinks in Legacy Hall 4:50, guests seated 5:55, dinner 6:15 (couple served first), toasts 7:00, last call 8:00, send-off in the hallway 8:15, guests out 8:30, everyone out 9:00. Text me at 817-458-8699. Reply STOP to opt out."}, {"id": "b7", "day": 0, "time": "12:00", "to": ["t"], "text": "MAK(e) It Happen Moments: Happy wedding day, Tyler! You and your son arrive at Hotel Drover by 3:30 PM. Head to the 2nd-floor terrace and text me when you park. Stay away from the suite (Erin's up there!). Boutonnieres 3:35, kids' walk-through 3:40, photos with Jade 4:15, ceremony 4:30. Text me at 281-772-1356."}, {"id": "b8", "day": 0, "time": "14:20", "to": ["e"], "text": "MAK(e) It Happen Moments: 15 minutes until you leave the Crescent! Grab the wedding-day bag, your phone and charger. The touch-up kit rides with your sister. Car at 2:35. Have her text me \"Leaving.\" See you at the Drover!"}, {"id": "b9", "day": 0, "time": "15:30", "to": ["jade"], "text": "MAK(e) It Happen Moments: Hi Jade! It's Mak, Erin & Tyler's coordinator. See you at 3:55 at Hotel Drover, 200 Mule Alley Dr. Erin is in their suite, room [SUITE #]. Tyler stays on the terrace side. Plan: suite details and Erin 4:00, Tyler and his son 4:15, ceremony on the terrace 4:30, family photos 4:55, couple portraits 5:25 (sunset 5:48), grand entrance 6:00. Text me at 817-458-8699. Reply STOP to opt out."}], "v": 2};
 let state = JSON.parse(JSON.stringify(SEED));
 state.sent = state.sent || {};
 let filter = 'all';
 
-function load(){ try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.people) state = Object.assign(state, s); }catch(e){} }
+function load(){ try{
+  const s = JSON.parse(localStorage.getItem(KEY)); if(!(s && s.people)) return;
+  if((s.v||1) < (SEED.v||1)){
+    // newer texts shipped with the page: keep this phone's numbers and added people, take the new cues
+    const old = {}; s.people.forEach(p=>old[p.id]=p);
+    state.people = state.people.map(p=> old[p.id] ? {...p, phone: old[p.id].phone||p.phone, email: old[p.id].email||p.email} : p);
+    s.people.forEach(p=>{ if(!state.people.find(x=>x.id===p.id)) state.people.push(p); });
+    state.sent = {}; save();
+  } else state = Object.assign(state, s);
+}catch(e){} }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
 const uid = () => Math.random().toString(36).slice(2,9);
 
@@ -270,13 +281,13 @@ function renderCues(){
   if(!state.cues.length){ el.innerHTML = '<div class="people-empty">No cues yet. Add a cue or start from the classic timeline.</div>'; return; }
   el.innerHTML = state.cues.map((c, i) => `
     <div class="cue" data-i="${i}">
-      <input type="time" class="t" value="${c.time||''}" data-f="time">
+      <div><input type="time" class="t" value="${c.time||''}" data-f="time"><select class="mini dsel" data-f="day" title="Which day"><option value="0" ${cueDay(c)===0?'selected':''}>Wedding day</option><option value="-1" ${cueDay(c)<0?'selected':''}>Day before</option></select></div>
       <div>
         <textarea data-f="text" placeholder="Message that gets sent, e.g. “Hair and makeup in 15 minutes — please head to the suite.”" style="min-height:54px">${esc(c.text||'')}</textarea>
       </div>
       <div class="togs">${state.people.map(p =>
         `<span class="tog ${c.to.includes(p.id)?'on':''}" data-tog="${p.id}">${esc(p.name.split(' ')[0])}<span class="r">${esc((p.role||'').slice(0,10))}</span></span>`).join('') || '<span class="hint">Add people first</span>'}</div>
-      <div class="sendcol"><button class="sendbtn ${sentOf(c.id)?'sent':''}" data-send-cue="${c.id}">${sentOf(c.id)?'Sent ✓':'Send now'}</button><span class="sendstatus ${sentOf(c.id)&&sentOf(c.id).err?'err':''}">${sentStatus(c.id)}</span></div>
+      <div class="sendcol"><button class="sendbtn ${isDone(c.id)?'sent':''}" data-send-cue="${c.id}">${isDone(c.id)?'Sent ✓':(sentOf(c.id)?'Retry':'Send now')}</button><span class="sendstatus ${sentOf(c.id)&&sentOf(c.id).err?'err':''}">${sentStatus(c.id)}</span></div>
       <button class="x" data-del-cue="${c.id}" title="Delete cue">×</button>
     </div>`).join('');
 }
@@ -285,8 +296,15 @@ function renderFilters(){
   const opts = [['all','Everyone'], ...state.people.map(p=>[p.id, p.name])];
   el.innerHTML = opts.map(([id,label]) => `<span class="pill ${filter===id?'on':''}" data-filter="${id}">${esc(label)}</span>`).join('');
 }
+function cueDay(c){ return Number(c.day||0); }
+function cueWhen(c){ // the cue's real date and time, on this device's clock
+  if(!state.date || !c.time) return null;
+  const [y,mo,d] = state.date.split('-').map(Number); const [h,m] = c.time.split(':').map(Number);
+  return new Date(y, mo-1, d + cueDay(c), h, m);
+}
+function whenLabel(c){ return (cueDay(c)<0 ? 'day before, ' : '') + fmtTime(c.time); }
 function sortedCues(){
-  return [...state.cues].filter(c=>c.time).sort((a,b)=> a.time.localeCompare(b.time));
+  return [...state.cues].filter(c=>c.time).sort((a,b)=> (cueDay(a)-cueDay(b)) || a.time.localeCompare(b.time));
 }
 function renderPreview(){
   renderFilters();
@@ -295,7 +313,7 @@ function renderPreview(){
   if(!list.length){ tl.innerHTML = '<div class="empty">Nothing scheduled yet.</div>'; }
   else tl.innerHTML = list.map(c => {
     const who = state.people.filter(p=>c.to.includes(p.id)).map(p=>p.name).join(', ');
-    return `<div class="item"><div class="tl-time">${fmtTime(c.time)}</div><div><div class="tl-msg">${esc(c.text||'')}</div><div class="who"><b>→</b> ${esc(who||'—')}</div></div></div>`;
+    return `<div class="item"><div class="tl-time">${cueDay(c)<0?'<div class="tl-day">Day before</div>':''}${fmtTime(c.time)}</div><div><div class="tl-msg">${esc(c.text||'')}</div><div class="who"><b>→</b> ${esc(who||'—')}</div></div></div>`;
   }).join('');
   const n = state.cues.filter(c=>c.time).length;
   $('#previewTitle').textContent = state.name ? `${state.name} — timeline` : 'Timeline preview';
@@ -318,6 +336,19 @@ function fmtDate(d){ const dt = new Date(d+'T12:00:00'); return dt.toLocaleDateS
 /* ---------- live texting ---------- */
 let autoTimer = null, autoOn = false, sending = false;
 function sentOf(id){ return (state.sent||{})[id]; }
+function isDone(id){ const r=sentOf(id); return !!(r && !r.err); }
+const LATE_LIMIT_MIN = 30; // auto-send skips anything more than 30 minutes late
+const LK = 'mak-live-key';
+function liveKey(){ try{ return localStorage.getItem(LK)||''; }catch(e){ return ''; } }
+async function postSMS(payload){
+  const go = () => fetch('/api/send-sms', {method:'POST', headers:{'Content-Type':'application/json','x-live-key':liveKey()}, body:JSON.stringify(payload)});
+  let res = await go();
+  if(res.status===401){
+    const k = prompt('Texting access code (the LIVE_KEY saved in Cloudflare):');
+    if(k){ try{ localStorage.setItem(LK, k.trim()); }catch(e){} res = await go(); }
+  }
+  return res;
+}
 function sentStatus(id){
   const r=sentOf(id); if(!r) return '';
   if(r.err) return 'Failed: '+(r.err||'').slice(0,40);
@@ -330,11 +361,17 @@ function recipientsFor(cue){ return state.people.filter(p=>cue.to.includes(p.id)
 function saveSoon(){ save(); }
 
 async function sendCue(cue, {silent=false}={}){
+  const blank = (cue.text||'').match(/\[[^\]]+\]/);
+  if(blank){
+    const msg = `Not sent: fill in ${blank[0]} in the ${whenLabel(cue)} text first.`;
+    if(silent){ state.sent = state.sent || {}; state.sent[cue.id] = { at: new Date().toTimeString().slice(0,5), results: [], err: msg }; save(); renderCues(); renderPreview(); }
+    toastMsg(msg); return {ok:false, err:msg};
+  }
   const recips = recipientsFor(cue);
   if(!recips.length){ if(!silent) toastMsg('No phone numbers for this cue yet. Tap ✎ on a person to add their phone.'); return {ok:false, err:'No phone numbers'}; }
   toastMsg(`Sending "${(cue.text||'').slice(0,40)}…" to ${recips.length}…`);
   try{
-    const res = await fetch('/api/send-sms', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ to: recips.map(p=>({name:p.name, phone:p.phone})), body: cue.text || '' })});
+    const res = await postSMS({ to: recips.map(p=>({name:p.name, phone:p.phone})), body: cue.text || '' });
     const data = await res.json().catch(()=>({ok:false, error:'Server error '+res.status}));
     const results = data.results || [];
     const failed = results.filter(x=>!x.ok);
@@ -345,28 +382,35 @@ async function sendCue(cue, {silent=false}={}){
     return rec;
   }catch(e){ toastMsg('Could not reach the texting service: '+e.message); return {ok:false, err:e.message}; }
 }
-function nextDueCue(){
-  const now = new Date(); const today = state.date || '';
-  const [hh,mm] = [now.getHours(), now.getMinutes()];
-  const due = sortedCues().filter(c=> !sentOf(c.id) && c.time && (state.date !== new Date().toISOString().slice(0,10) || (Number(c.time.split(':')[0])*60+Number(c.time.split(':')[1])) <= hh*60+mm));
-  if(state.date === new Date().toISOString().slice(0,10)) return due[0] || null;
-  return sortedCues().find(c=>!sentOf(c.id)) || null;
+function dueCues(){ // unsent cues whose date and time have come
+  const now = Date.now();
+  return sortedCues().filter(c=>!sentOf(c.id)).map(c=>({c, w:cueWhen(c)})).filter(x=>x.w && x.w.getTime() <= now);
 }
+function nextUpcoming(){ const now = Date.now(); return sortedCues().find(c=>!sentOf(c.id) && cueWhen(c) && cueWhen(c).getTime() > now) || null; }
+function nextDueCue(){ const d = dueCues(); return d.length ? d[0].c : null; }
 async function sendNext(){
   if(sending) return; const c = nextDueCue();
-  if(!c){ toastMsg('All cues are marked sent.'); return; }
+  if(!c){ const u = nextUpcoming(); toastMsg(u ? `Nothing is due yet. Next text: ${whenLabel(u)}.` : 'All cues are marked sent.'); return; }
   sending = true; await sendCue(c); sending = false;
+}
+function autoTick(){
+  if(sending) return;
+  const now = Date.now(); const due = dueCues();
+  const fresh = due.find(x => now - x.w.getTime() <= LATE_LIMIT_MIN*60000);
+  const missed = due.filter(x => now - x.w.getTime() > LATE_LIMIT_MIN*60000);
+  if(fresh){ sending = true; sendCue(fresh.c, {silent:true}).then(()=>{ sending = false; }); }
+  else if(missed.length) toastMsg(`${missed.length} text(s) more than ${LATE_LIMIT_MIN} min late were not auto-sent (first: ${whenLabel(missed[0].c)}). Tap Send now on any you still want to go.`);
 }
 function toggleAuto(){
   autoOn = !autoOn;
-  if(autoOn){ autoTimer = setInterval(()=>{ const c=nextDueCue(); if(c && !sending){ sending=true; sendCue(c,{silent:true}).then(()=>{sending=false;}); } }, 30000); }
+  if(autoOn){ autoTimer = setInterval(autoTick, 30000); }
   else { clearInterval(autoTimer); autoTimer=null; }
   $('#toggleAuto').textContent = 'Auto-send: ' + (autoOn?'On':'Off');
   updateLiveStatus();
 }
 function updateLiveStatus(){
   const total = state.cues.filter(c=>c.time).length;
-  const sentN = state.cues.filter(c=>sentOf(c.id)).length;
+  const sentN = state.cues.filter(c=>isDone(c.id)).length;
   const withPhone = state.people.filter(p=>phoneOf(p)).length;
   $('#liveStatus').textContent = `${sentN} of ${total} cues sent · ${withPhone} of ${state.people.length} people have a phone number` + (autoOn ? ' · Auto-send checks every 30s for due cues.' : '');
 }
@@ -391,26 +435,29 @@ function addPeopleFromText(){
   if(added){ $('#peopleInput').value=''; save(); renderPeople(); }
 }
 function classicTimeline(){
-  // sample cue structure for a wedding day — edit freely
+  // Big reminders only: a few combined texts per person, never every 30 minutes.
+  if(state.cues.length && !confirm('Replace the cues with the big-reminders starter? Your people stay.')) return;
   const ppl = state.people;
-  const all = ppl.map(p=>p.id);
+  const pick = re => ppl.filter(p => re.test(p.role||'') && !/coordinator|planner/i.test(p.role||'')).map(p=>p.id);
+  const first = re => { const p = ppl.find(x => re.test(x.role||'')); return p ? p.name.split(' ')[0] : ''; };
+  const bride = pick(/\bbride\b/i), groom = pick(/\bgroom\b|partner|fianc/i);
+  const bn = first(/\bbride\b/i) || '[BRIDE]', gn = first(/\bgroom\b|partner|fianc/i) || '[PARTNER]';
+  const B = 'MAK(e) It Happen Moments: ', CELL = '281-772-1356', BIZ = '817-458-8699';
   const cues = [
-    { time:'09:45', text:'Good morning! Today is the day. Your hair and makeup team arrives at 9:45 — please be up and in your robe with clean, dry hair.', to: all },
-    { time:'13:45', text:'Hair and makeup done — hard stop. Hand the artists their tip envelopes and grab a bite before you get dressed.', to: all },
-    { time:'14:35', text:'Leaving for the venue now. Text your coordinator “Leaving.” 45-min buffer for traffic.', to: all },
-    { time:'15:20', text:'Arrived at Hotel Drover — stay tucked in the suite until your coordinator comes to get you.', to: all },
-    { time:'16:00', text:'Photographer is here — dress and bouquet details in the suite now.', to: all },
-    { time:'16:20', text:'Line up inside by the terrace door.', to: all },
-    { time:'16:25', text:'Processional music starts — you are next to walk. Deep breath!', to: all },
-    { time:'16:30', text:'ERIN WALKS DOWN THE AISLE!', to: all },
-    { time:'16:50', text:'Sign the marriage license, then guests head inside for drinks.', to: all },
-    { time:'18:00', text:'Grand entrance!', to: all },
-    { time:'19:00', text:'Toasts begin.', to: all },
-    { time:'20:00', text:'Last call — head to the hallway for the send-off.', to: all },
-    { time:'20:15', text:'Send-off — walk through the wands!', to: all }
+    { day:-1, time:'20:00', to:[...bride, ...groom], text: B+`Hi ${bn} & ${gn}! Tomorrow's the big day! Tonight pack ONE wedding-day bag: the original marriage license, both rings, your vows, the labeled vendor tip envelopes and both photo IDs. Hair, makeup and driver tips stay in your purse to hand out yourself. Bring the bag and hand it to me at [VENUE]. Questions? Text me at ${CELL}, not this number. Reply STOP to opt out.` },
+    { day:0, time:'08:45', to: pick(/hair|makeup|make-up|glam|stylist|\bmua\b/i), text: B+`Good morning! It's Mak, ${bn}'s day-of coordinator. Today at [GETTING-READY PLACE, ADDRESS], room [ROOM #]. [PARKING]. Start times: [ARTIST, TIME, ORDER]. Hard stop [TIME]. If we're 15+ min behind, shorten a mom's look, never the bride's. Text me at ${BIZ}. Reply STOP to opt out.` },
+    { day:0, time:'09:00', to: bride, text: B+`Good morning, ${bn}! Today's the day! Eat a real breakfast before hair. Your hair [TIME], makeup [TIME], all done by [TIME] (hand your artists their tips). Dress at [TIME], leave at [TIME]. Keep the wedding-day bag with you. I'll meet you at [VENUE]! Text me at ${CELL}.` },
+    { day:0, time:'11:00', to: pick(/officiant|pastor|minister|priest|rabbi/i), text: B+`Hi! It's Mak, ${bn} & ${gn}'s coordinator. See you today at [VENUE, ADDRESS, SPOT] by [TIME]. We'll check in at [TIME]: processional order, ring hand-off, mic and cues. I'll have their vows in a folder and the license. Ceremony [TIME], then we sign the license right after (I'll bring the black pen). Text me at ${BIZ}. Reply STOP to opt out.` },
+    { day:0, time:'11:00', to: pick(/music|\bdj\b|band|musician/i), text: B+`Hi! It's Mak, ${bn} & ${gn}'s coordinator at [VENUE] today. Music and mic check with me at [TIME] at [SPOT]. Big cues: processional [TIME], bride's walk [TIME], recessional about [TIME], grand entrance [TIME], toasts [TIME], first dance [TIME], send-off song [TIME]. Everyone out by [TIME]. Text me at ${BIZ}. Reply STOP to opt out.` },
+    { day:0, time:'11:15', to: pick(/venue|captain|banquet|hotel|catering/i), text: B+`Hi! It's Mak, ${bn} & ${gn}'s coordinator. Today's key times: ceremony [TIME], drinks [TIME], guests seated [TIME], dinner [TIME], toasts [TIME], last call [TIME], send-off [TIME], guests out [TIME], everyone out [TIME]. Text me at ${BIZ}. Reply STOP to opt out.` },
+    { day:0, time:'12:00', to: groom, text: B+`Happy wedding day, ${gn}! Arrive at [VENUE] by [TIME]. Head to [SPOT] and text me when you park. Stay away from [BRIDE'S ROOM] so you don't see ${bn}! Boutonnieres [TIME], photos [TIME], ceremony [TIME]. Text me at ${CELL}.` },
+    { day:0, time:'14:00', to: bride, text: B+`15 minutes until you leave! Grab the wedding-day bag, your phone and charger. The touch-up kit rides with [MOH]. Car at [TIME]. Have [MOH] text me "Leaving." See you at [VENUE]!` },
+    { day:0, time:'15:30', to: pick(/photo|video/i), text: B+`Hi! It's Mak, ${bn} & ${gn}'s coordinator. See you at [TIME] at [VENUE, ADDRESS]. ${bn} is in [ROOM #]. Plan: details and ${bn} [TIME], ${gn} [TIME], ceremony [TIME], family photos [TIME], couple portraits [TIME] (sunset [TIME]), grand entrance [TIME]. Text me at ${BIZ}. Reply STOP to opt out.` }
   ];
   state.cues = cues.map(c=>({ id: uid(), ...c }));
+  state.sent = {};
   save(); renderCues(); renderPreview();
+  toastMsg('Starter loaded: fill in every [BRACKET] before the day. A text with a [BRACKET] left in will not send.');
 }
 
 function buildICS(){
@@ -418,7 +465,8 @@ function buildICS(){
   const pad = n => String(n).padStart(2,'0');
   sortedCues().forEach(c=>{
     const [h,m] = c.time.split(':').map(Number);
-    const d = (state.date||'2027-01-17').replace(/-/g,'');
+    const w = cueWhen(c) || new Date(2027,0,17,h,m);
+    const d = `${w.getFullYear()}${pad(w.getMonth()+1)}${pad(w.getDate())}`;
     const who = state.people.filter(p=>c.to.includes(p.id)).map(p=>p.name).join(', ');
     const stamp = `${d}T${pad(h)}${pad(m)}00`;
     const endStamp = `${d}T${pad(h)}${pad(m)}00`; // zero-length marker
@@ -449,11 +497,10 @@ function renderDayMode(){
   const list = sortedCues();
   let next = null;
   if(cur){
-    const mins = now.getHours()*60+now.getMinutes();
-    next = list.find(c => { const [h,m]=c.time.split(':').map(Number); return h*60+m >= mins; });
+    next = list.find(c => { const w = cueWhen(c); return w && w.getTime() >= now.getTime() - 60000; });
   }
   if(next){
-    $('#nextTime').textContent = fmtTime(next.time);
+    $('#nextTime').textContent = whenLabel(next);
     $('#nextMsg').textContent = next.text || '';
     $('#nextWho').textContent = '→ ' + state.people.filter(p=>next.to.includes(p.id)).map(p=>p.name).join(', ');
   } else {
@@ -479,12 +526,13 @@ $('#peopleList').addEventListener('click', e=>{
   if(ed){ const p=state.people.find(x=>x.id===ed.dataset.editPerson); if(!p) return; const phone=prompt('Phone number for '+p.name+' (e.g. 817-555-0100):', p.phone||''); if(phone===null) return; p.phone=phone.trim(); const email=prompt('Email for '+p.name+' (optional):', p.email||''); if(email!==null) p.email=email.trim(); save(); renderPeople(); return; }
   const b=e.target.closest('[data-del-person]'); if(!b) return; const id=b.dataset.delPerson; state.people=state.people.filter(p=>p.id!==id); state.cues.forEach(c=>c.to=c.to.filter(x=>x!==id)); save(); renderPeople();
 });
-$('#addCue').addEventListener('click', ()=>{ state.cues.push({ id:uid(), time:'12:00', text:'', to: state.people.map(p=>p.id) }); save(); renderCues(); renderPreview(); });
+$('#addCue').addEventListener('click', ()=>{ state.cues.push({ id:uid(), day:0, time:'12:00', text:'', to: [] }); save(); renderCues(); renderPreview(); });
 $('#classic').addEventListener('click', ()=>{ classicTimeline(); });
 $('#cues').addEventListener('input', e=>{
   const row=e.target.closest('.cue'); if(!row) return; const i=+row.dataset.i; const f=e.target.dataset.f;
   if(f==='time') state.cues[i].time=e.target.value;
   if(f==='text') state.cues[i].text=e.target.value;
+  if(f==='day') state.cues[i].day=Number(e.target.value);
   save(); renderPreview();
 });
 $('#cues').addEventListener('click', async e=>{
@@ -500,8 +548,8 @@ $('#scheduleBtn').addEventListener('click', ()=>{ save(); renderPreview(); docum
 $('#icsBtn').addEventListener('click', ()=>{ if(!state.cues.length){ alert('Add some cues first.'); return; } download((state.name||'Wedding') + ' — day-of timeline.ics', buildICS(), 'text/calendar'); });
 $('#printBtn').addEventListener('click', ()=>window.print());
 $('#csvBtn').addEventListener('click', ()=>{
-  const rows = [['time','message','to']];
-  sortedCues().forEach(c=>rows.push([c.time, (c.text||'').replace(/"/g,'""'), state.people.filter(p=>c.to.includes(p.id)).map(p=>p.name).join('; ')]));
+  const rows = [['day','time','message','to']];
+  sortedCues().forEach(c=>rows.push([cueDay(c)<0?'day before':'wedding day', c.time, (c.text||'').replace(/"/g,'""'), state.people.filter(p=>c.to.includes(p.id)).map(p=>p.name).join('; ')]));
   download((state.name||'Wedding') + ' — cues.csv', '\uFEFF' + rows.map(r=>r.map(v=>`"${(v||'').toString().replace(/"/g,'""')}"`).join(',')).join('\r\n'), 'text/csv');
 });
 $('#sendNext').addEventListener('click', sendNext);
@@ -510,7 +558,7 @@ $('#resetLive').addEventListener('click', ()=>{ if(!confirm('Clear sent status f
 $('#testText').addEventListener('click', async ()=>{
   const phone=prompt('Send a test text to which number?'); if(!phone) return;
   toastMsg('Sending test text…');
-  try{ const res=await fetch('/api/send-sms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:[{name:'Test',phone}],body:'Test from MAK(e) It Happen Moments live run of show ✅'})}); const d=await res.json(); toastMsg(d.ok?'Test text sent.':'Test failed: '+(d.error||JSON.stringify(d.results||''))); }catch(e){ toastMsg('Error: '+e.message); }
+  try{ const res=await postSMS({to:[{name:'Test',phone}],body:'Test from MAK(e) It Happen Moments live run of show.'}); const d=await res.json(); toastMsg(d.ok?'Test text sent.':'Test failed: '+(d.error||JSON.stringify(d.results||''))); }catch(e){ toastMsg('Error: '+e.message); }
 });
 </script>
 </body>
