@@ -730,6 +730,8 @@ function walkingOrderHTML(c, people, pairs) {
 const LOGO_HTML = `<span class="tl-logo"><span class="m">M</span><span><b>MAK<span>(e)</span> It Happen</b><small>MOMENTS, LLC</small></span></span>`;
 /* Sunset (Mak, Dec 16, 2026): every wedding timeline shows that day's sunset, so portraits land in golden hour.
    NOAA's sunrise/sunset formula for Dallas–Fort Worth, shown in Central time ("7:55 PM"). */
+// The venue's side of the metroplex moves sunset a minute or two (Hotel Drover, Fort Worth: 5:48 PM on Jan 17, 2027, not 5:46).
+const venueLng = c => { const v = String((c && c.venue) || ''); return /fort worth|stockyards|mule alley|aledo|weatherford|benbrook|granbury/i.test(v) ? -97.35 : /dallas|plano|frisco|mckinney|richardson|garland|irving/i.test(v) ? -96.8 : -97.1; };
 function sunsetTime(iso, lat = 32.78, lng = -97.1) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return '';
   const y = +m[1], mo = +m[2], dd = +m[3], rad = Math.PI / 180;
@@ -2269,7 +2271,7 @@ function renderClient(root, c, d, reload, preview) {
       const rosRows = rosSrc && Array.isArray((rosSrc.body || {}).rows) ? rosSrc.body.rows.filter(x => x.time || x.title) : [];
       const [rv, ra] = venueSplit(c.venue), rt = rosRows.map(x => x.time).filter(x => toMin(x) !== null);
       const rosTl = { title: wed ? 'Wedding day timeline' : 'Event day timeline', names: wed ? coupleNames(c).join(' & ') : [c.name, c.partner].filter(Boolean).join(' & '),
-        day: c.event_date ? fmtDate(c.event_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '', hours: rt.length > 1 ? rt[0] + ' – ' + rt[rt.length - 1] : '', sunset: wed && c.event_date ? sunsetTime(c.event_date) : '', venue: rv, address: ra, rows: rosRows };
+        day: c.event_date ? fmtDate(c.event_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '', hours: rt.length > 1 ? rt[0] + ' – ' + rt[rt.length - 1] : '', sunset: wed && c.event_date ? sunsetTime(c.event_date, 32.78, venueLng(c)) : '', venue: rv, address: ra, rows: rosRows };
       if (rosSrc && rosRows.length) DL.ros = { file: wed ? 'Wedding Day Timeline' : 'Event Timeline', tl: rosTl }; else delete DL.ros;
       const rosHTML = rosD ? `<p class="hub-note" style="margin-top:0">A first look from Mak. She’ll send it to your Review tab when it’s ready for you to approve.</p>
         ${timelineCardHTML(rosTl)}
@@ -2282,7 +2284,7 @@ function renderClient(root, c, d, reload, preview) {
       const schHTML = scheduleDropdownsHTML(c, d, rosTl);
       return `${title('Your <em>timeline</em>', `Your ${dayWord}, hour by hour.`, 'The big day')}
         <div class="section-title">Your ${dayWord} timeline</div>
-        ${wed && c.event_date && !rosRows.length ? `<p class="hub-note" style="margin-top:0">Sunset on your wedding day: ${esc(sunsetTime(c.event_date))}. Mak plans your portraits around it.</p>` : ''}
+        ${wed && c.event_date && !rosRows.length ? `<p class="hub-note" style="margin-top:0">Sunset on your wedding day: ${esc(sunsetTime(c.event_date, 32.78, venueLng(c)))}. Mak plans your portraits around it.</p>` : ''}
         ${rosHTML}
         ${schHTML}
         <div class="section-title">Your venue times</div>
@@ -3239,7 +3241,7 @@ async function startAdmin() {
         <p class="dim" style="margin:10px 0 0;font-size:13px">${bookingLine(c, d.payments)}</p>
         <p class="dim" style="margin:6px 0 0;font-size:13px">Portal welcome email: ${esc(inviteStatus(c))}</p>
         <div class="copybox" style="margin-top:14px" id="inviteText">Hi ${esc(firstName(c.name))}! Your MAK(e) It Happen client portal is ready. This is where you'll see your timeline, review your run of show, and keep track of payments.\n\nCreate your account here with ${esc(c.email)}:\n${esc(portalURL)}?signup</div>`,
-      timeline: () => `${rosDraftAdminHTML(c, d)}${adminTimelinesHTML(c, d)}<div class="section-title" style="margin-top:0">Venue times</div>${venueTimesRows(c, d.about, d.milestones, true)}${isWedding(c) && c.event_date ? `<p class="dim" style="margin:8px 0 0;font-size:13px">Sunset on the wedding day: ${esc(sunsetTime(c.event_date))} (Dallas–Fort Worth). It shows on their timelines too.</p>` : ''}
+      timeline: () => `${rosDraftAdminHTML(c, d)}${adminTimelinesHTML(c, d)}<div class="section-title" style="margin-top:0">Venue times</div>${venueTimesRows(c, d.about, d.milestones, true)}${isWedding(c) && c.event_date ? `<p class="dim" style="margin:8px 0 0;font-size:13px">Sunset on the wedding day: ${esc(sunsetTime(c.event_date, 32.78, venueLng(c)))} (Dallas–Fort Worth). It shows on their timelines too.</p>` : ''}
         <div class="section-title">Spaces</div>${spacesRows(c, d.about, true)}
         <div class="actions" style="margin:14px 0 12px"><button class="btn primary" id="makCal">${ICONS.call.replace('<svg', '<svg width="20" height="20"')} Add to my calendar</button><button class="btn" id="addMissing">Add new template steps</button></div>
         <p class="dim" style="margin:0 0 14px;font-size:13px">Add to my calendar: their to-dos (so you can check they’re done), payments due to you, meetings and your own wedding-week checklist (license, rings, coordinator kit), each with a reminder. Add new template steps: adds any steps from the package template they don’t have yet, without touching the rest.</p>`
