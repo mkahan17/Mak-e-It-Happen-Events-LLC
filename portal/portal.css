@@ -770,3 +770,35 @@ a.soc { display: inline-block; padding: 6px 12px; border: 1px solid var(--frame,
 .client .row .tap-cue { padding: 7px 9px; font-size: 10.5px; letter-spacing: 0.12em; }
 .client .vc-main:hover .tap-cue, .client .row:hover .tap-cue { background: var(--ink); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .tap-cue, .vc-main { transition: none; } }
+
+/* ==========================================================================
+   Search, the + Add button and client folders (Mak, Dec 16, 2026). Phone first: big tap targets,
+   16px+ text in fields so iPhone doesn't zoom, and nothing hidden behind the tab bar.
+   ========================================================================== */
+.icon-btn { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; background: none; color: var(--ink); cursor: pointer; border-radius: 50%; padding: 0; }
+.icon-btn svg { width: 23px; height: 23px; }
+.icon-btn:active { background: var(--fill); }
+.srch-bar { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; margin: 18px 0 4px; padding: 0 16px; background: var(--fill); border: 1px solid var(--sep); color: var(--muted); font: inherit; font-size: 17px; text-align: left; cursor: pointer; border-radius: 14px; }
+.srch-bar svg { width: 21px; height: 21px; flex: none; color: var(--ink); }
+.client .srch-bar { border-radius: 0; border-color: var(--frame); }
+.srch-box { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 14px; background: var(--fill); border: 1px solid var(--sep); border-radius: 14px; position: sticky; top: 0; z-index: 2; }
+.client .srch-box { border-radius: 0; border-color: var(--ink); background: var(--card); }
+.srch-box svg { width: 21px; height: 21px; flex: none; color: var(--muted); }
+.srch-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 18px; color: var(--ink); padding: 14px 0; -webkit-appearance: none; appearance: none; }
+.srch-box input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.srch-modal { min-height: min(86vh, 760px); }
+.srch-modal #srchOut { padding-bottom: 20px; }
+.fab { position: fixed; z-index: 41; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(78px + env(safe-area-inset-bottom, 0px)); display: inline-flex; align-items: center; gap: 8px; height: 54px; padding: 0 20px 0 16px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: inherit; font-size: 15px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); cursor: pointer; }
+.fab svg { width: 22px; height: 22px; }
+.fab:active { transform: scale(0.97); }
+@media (min-width: 760px) { .fab { right: max(24px, calc(50vw - 340px)); } }
+.client .app { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+.file-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 16px; }
+.file-acts .btn { width: 100%; }
+.list > .row.frow { padding: 0 12px 0 0; gap: 8px; }
+.frow .fopen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; font: inherit; color: inherit; text-align: left; padding: 16px 0 16px 16px; min-height: 62px; cursor: pointer; }
+.frow .fopen b { overflow-wrap: anywhere; }
+.frow .tap-cue { margin-top: 0; align-self: center; cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; min-height: 36px; }
+.frow > .chev { margin-right: 6px; }
+.folder.mine .add-here .grow b { color: var(--tint); }
+.fold-acts { display: flex; justify-content: flex-end; gap: 6px; padding: 8px 4px 2px; flex-wrap: wrap; }

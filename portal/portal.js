@@ -256,7 +256,10 @@ const Demo = (() => {
       vendors: [
         { id: uid(), client_id: id, category: 'Florist', name: 'Petal & Party Co.', contact: 'Jenna', phone: '817-555-0190', email: '', arrival: '12:00 PM', details: {} },
         { id: uid(), client_id: id, category: 'Catering', name: 'Devivo Bros', contact: 'Marco', phone: '817-555-0133', email: '', arrival: '3:00 PM', details: {} }],
-      files: [], admin_notes: [],
+      // Sample files so the example shows folders working (Dec 16, 2026).
+      files: [['Pinterest board favorites.jpg', 'image/jpeg', 412000, 'folder:ex-insp', -6], ['Bouquet idea.png', 'image/png', 288000, 'folder:ex-insp', -4], ['Guest list (draft).xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 46000, 'folder:ex-guests', -3], ['Venue floor plan.pdf', 'application/pdf', 930000, null, -2]]
+        .map(([name, type, size, tag, ago]) => ({ id: uid(), client_id: id, name, type, size, path: '', data_url: '', uploaded_by: 'client', tag, created_at: addDays(todayISO(), ago) + 'T12:00:00' })),
+      admin_notes: [],
       hub_items: HUB_SAMPLE.map(x => Object.assign({ id: uid() }, x)),
       client_links: [{ id: uid(), client_id: id, title: 'Our Pinterest board', url: 'https://www.pinterest.com/ideas/wedding/', note: 'Garden ceremony, soft greenery', added_by: 'client', created_at: new Date().toISOString() }],
       client_people: [
@@ -266,7 +269,7 @@ const Demo = (() => {
         ['party', 'p2', 'Best man', 'Ryan Lee', '817-555-0131', { attire: 'Renting · fitted', rings: true }], ['party', 'p2', 'Groomsman', 'Chris Patel', '817-555-0132', { attire: 'Renting · not fitted yet' }],
         ['little', null, 'Flower girl', 'Lily Carter', '817-555-0141', { parent: 'Jess Carter' }],
       ].map(([grp, side, role, name, phone, details], i) => ({ id: uid(), client_id: id, grp, side, role, name, phone, details: details || {}, sort: i, added_by: 'client', created_at: new Date().toISOString() })),
-      client_about: [{ client_id: id, photo: null, photo_thumb: null, answers: { p1: { drink: 'Iced vanilla latte, oat milk', snack: 'Sour gummy worms', flower: 'Peonies' }, p2: { drink: 'Dr Pepper' }, dayof: { name: 'Aunt Lisa', relation: 'Sarah’s aunt', phone: '817-555-0150' } }, updated_at: new Date().toISOString() }],
+      client_about: [{ client_id: id, photo: null, photo_thumb: null, answers: { p1: { drink: 'Iced vanilla latte, oat milk', snack: 'Sour gummy worms', flower: 'Peonies' }, p2: { drink: 'Dr Pepper' }, dayof: { name: 'Aunt Lisa', relation: 'Sarah’s aunt', phone: '817-555-0150' }, folders: [{ id: 'ex-insp', name: 'Inspiration' }, { id: 'ex-guests', name: 'Guest list' }] }, updated_at: new Date().toISOString() }],
     };
     write();
   }
@@ -475,6 +478,20 @@ const fileKind = f => f.tag === 'agreement' ? 'Signed agreement · ' : f.tag ===
 const FOLDERS = [['agreement', 'Agreement', f => f.tag === 'agreement', 'Your signed agreement goes here once it’s signed.', 'Their signed agreement goes here once it’s signed.'],
   ['invoice', 'Invoice', f => f.tag === 'invoice' || f.tag === 'receipt', 'Your invoice and payment receipts go here.', 'Their invoice and payment receipts go here.']];
 const inFolder = f => FOLDERS.some(x => x[2](f));
+/* Client folders (Mak, Dec 16, 2026): clients make their own folders on the Files tab. The list lives in
+   client_about.answers.folders ([{ id, name }]) so an empty folder stays put; a file in one has tag 'folder:<id>'.
+   A file whose folder was deleted shows under Shared files again. */
+const clientFolders = d => ((((d && d.about) || {}).answers || {}).folders || []).filter(x => x && x.id && x.name);
+const folderOf = (f, d) => { const m = /^folder:(.+)$/.exec((f && f.tag) || ''); return m ? clientFolders(d).find(x => x.id === m[1]) || null : null; };
+const sharedFile = (f, d) => f.tag !== 'inspiration' && !inFolder(f) && !folderOf(f, d);
+// Only plain uploads move between folders: a vendor's contract, a receipt or an inspiration photo keeps its place.
+const movable = (f, d) => f.uploaded_by === 'client' && (!f.tag || /^folder:/.test(f.tag));
+const FILE_ACCEPT = 'image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.pages,.numbers,.heic';
+async function saveFolders(c, d, folders) {
+  const a = d.about || {};
+  const row = Object.assign({ client_id: c.id, answers: Object.assign({}, a.answers || {}, { folders }), updated_at: new Date().toISOString(), updated_by: 'client' }, d.about ? { photo: a.photo, photo_thumb: a.photo_thumb } : {});
+  d.about = await DB.saveAbout(row); pingNotify();
+}
 function stepState(m) {
   if (m.done) return 'done';
   if (bookPending(m)) return 'open';
@@ -1717,6 +1734,10 @@ const CLIENT_TABS = [['home', 'Home'], ['timeline', 'Timeline'], ['vendors', 'Te
 const clientTabsFor = c => isWedding(c) ? [...CLIENT_TABS.slice(0, 2), ['reh', 'Rehearsal'], ...CLIENT_TABS.slice(2)] : CLIENT_TABS;
 // Calendar tab: a line calendar icon, gray like the rest and teal when selected.
 ICONS.cal = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path stroke-width="2.6" d="M7.5 13.5h.01M12 13.5h.01M16.5 13.5h.01M7.5 17.2h.01M12 17.2h.01"/></svg>';
+// Search (top bar) and Add (the round + button above the tab bar), Dec 16, 2026.
+ICONS.search = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>';
+ICONS.plus = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+ICONS.person = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
 // Timeline is the run of show (the day, hour by hour), so it gets a clock and doesn't look like Calendar.
 ICONS.timeline = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>';
 // Vendor contract details live in vendors.details (jsonb). Mak and the client both see and edit these.
@@ -1807,6 +1828,7 @@ const needsUpdate = e => /details|added_by|status|column|schema cache|policy|per
 let clientTab = (location.hash.replace('#', '') === 'payments' ? 'pay' : location.hash.replace('#', '')) || 'home';
 // The Team tab has sections: Vendors, Family & VIPs and Wedding party (weddings) or VIPs (other events).
 let teamSeg = 'vendors';
+let openFolder = '';
 if (['family', 'party', 'vip'].includes(clientTab)) { teamSeg = clientTab; clientTab = 'vendors'; }
 
 function renderClient(root, c, d, reload, preview) {
@@ -1863,6 +1885,7 @@ function renderClient(root, c, d, reload, preview) {
         <div class="tk-main"><span class="tk-label">${isWedding(c) ? 'Your wedding day' : 'Your big day'}</span><b class="tk-date">${esc(fmtDate(c.event_date, { weekday: 'long' }))},<br>${esc(fmtDate(c.event_date, { month: 'long', day: 'numeric', year: 'numeric' }))}</b>${c.venue ? `<span class="tk-venue">${esc(c.venue)}</span>` : ''}${c.guests ? `<span class="tk-venue">${esc(c.guests)} guests</span>` : ''}</div>
         <div class="tk-stub"><b>${days > 0 ? days : days === 0 ? '🎉' : '✓'}</b><span>${days > 1 ? 'days to go' : days === 1 ? 'day to go' : days === 0 ? 'Today is the day!' : 'Thank you for celebrating with me!'}</span></div>
       </div>` : ''}
+      <button class="srch-bar" data-search aria-label="Search your portal">${ICONS.search}<span>Search your portal</span></button>
       ${attnN() ? `<section class="attn" aria-labelledby="attnH"><div class="attn-head"><h2 id="attnH"><span class="attn-hl">Needs your attention</span></h2><span class="attn-n" aria-label="${attnN()} item${attnN() === 1 ? '' : 's'}">${attnN()}</span>${ATTN_ARROW}</div><div class="list attn-list">
         ${knowTodo ? knowRow() : ''}
         ${bookSoon.map(m => `<button class="row with-icon" ${goAttrs(stepGo(m))} data-attn="book"><span class="ico amber">${ICONS.vendors}</span><span class="grow"><b>${esc(m.title)}</b><span class="sub">Due ${esc(fmtDate(m.due_date, { weekday: 'short', month: 'short', day: 'numeric' }))}${daysUntil(m.due_date) <= 1 ? (daysUntil(m.due_date) === 0 ? ' · today' : ' · tomorrow') : ` · ${daysUntil(m.due_date)} days left`}</span></span><span class="chev"></span></button>`).join('')}
@@ -2017,17 +2040,28 @@ function renderClient(root, c, d, reload, preview) {
         <label class="btn block" style="cursor:pointer;margin-top:10px">${ICONS.upload.replace('<svg', '<svg width="22" height="22"')} Add inspiration photos<input type="file" id="ideaFile" multiple hidden accept="image/*"></label>
         <p class="hub-note">Mak can see everything you save here, so it doubles as a way to show her your vision.</p>`;
     },
-    files: () => `${title('Your <em>files</em>', 'Share photos, your guest list or anything else with Mak.', 'Shared with Mak')}
-      <div class="section-title spacer">&nbsp;</div>
-      <label class="btn primary block" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="22" height="22"')} Upload a photo or file<input type="file" id="cfile" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"></label>
+    files: () => {
+      const mine = f => f.uploaded_by === 'client';
+      const fileRow = f => `<div class="row frow"><button class="fopen" data-file="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><span class="sub">${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}From ${mine(f) ? 'you' : 'Mak'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span></button>${mine(f) ? `<button class="tap-cue" data-fmenu="${esc(f.id)}" aria-label="Move, rename or delete ${esc(f.name)}">Edit</button>` : '<span class="chev"></span>'}</div>`;
+      const shared = d.files.filter(f => sharedFile(f, d)).sort(byDate('created_at')).reverse();
+      const cf = clientFolders(d);
+      return `${title('Your <em>files</em>', 'Share photos, your guest list or anything else with Mak. Make your own folders to keep it organized.', 'Shared with Mak')}
+      <div class="file-acts"><button class="btn primary" id="cfileBtn">${ICONS.upload.replace('<svg', '<svg width="20" height="20"')} Upload</button><button class="btn" id="newFolder">${ICONS.plus.replace('<svg', '<svg width="20" height="20"')} New folder</button></div>
       <div class="folders">${FOLDERS.map(([k, label, has, empty]) => { const fs = d.files.filter(has).sort(byDate('created_at')).reverse();
-        return `<details class="folder" data-folder="${k}" ${fs.length ? 'open' : ''}><summary><span class="fold-ico">${ICONS.files}</span><span class="grow"><b>${label}</b><span class="sub">${fs.length ? fs.length + ' file' + (fs.length === 1 ? '' : 's') : 'Empty for now'}</span></span><span class="chev"></span></summary>
-          <div class="list">${fs.map(f => `<button class="row" data-file="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><span class="sub">${fileKind(f)}From ${f.uploaded_by === 'client' ? 'you' : 'Mak'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="chev"></span></button>`).join('') || `<div class="row"><span class="grow muted">${empty}</span></div>`}</div></details>`; }).join('')}</div>
-      <div class="section-title">${d.files.some(f => f.tag !== 'inspiration' && !inFolder(f)) ? 'Shared files' : ''}</div>
-      ${d.files.some(f => f.tag !== 'inspiration' && !inFolder(f)) ? `<div class="list">${d.files.filter(f => f.tag !== 'inspiration' && !inFolder(f)).sort(byDate('created_at')).reverse().map(f => `<button class="row" data-file="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><span class="sub">${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}From ${f.uploaded_by === 'client' ? 'you' : 'Mak'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="chev"></span></button>`).join('')}</div>` : ''}`,
+        return `<details class="folder" data-folder="${k}" ${fs.length ? 'open' : ''}><summary><span class="fold-ico">${ICONS.files}</span><span class="grow"><b>${label}</b><span class="sub">${fs.length ? fs.length + ' file' + (fs.length === 1 ? '' : 's') : 'Empty for now'} · From Mak</span></span><span class="chev"></span></summary>
+          <div class="list">${fs.map(fileRow).join('') || `<div class="row"><span class="grow muted">${empty}</span></div>`}</div></details>`; }).join('')}
+        ${cf.map(x => { const fs = d.files.filter(f => (folderOf(f, d) || {}).id === x.id).sort(byDate('created_at')).reverse();
+          return `<details class="folder mine" data-cfolder="${esc(x.id)}" ${openFolder === x.id || fs.length ? 'open' : ''}><summary><span class="fold-ico">${ICONS.files}</span><span class="grow"><b>${esc(x.name)}</b><span class="sub">${fs.length ? fs.length + ' file' + (fs.length === 1 ? '' : 's') : 'Empty for now'} · Your folder</span></span><span class="chev"></span></summary>
+          <div class="list">${fs.map(fileRow).join('')}<button class="row with-icon add-here" data-upto="${esc(x.id)}"><span class="ico">${ICONS.plus}</span><span class="grow"><b>Add files to this folder</b><span class="sub">Photos, PDFs, spreadsheets…</span></span></button></div>
+          <div class="fold-acts"><button class="btn ghost sm" data-frename="${esc(x.id)}">Rename</button><button class="btn ghost sm" data-fdel="${esc(x.id)}">Delete folder</button></div></details>`; }).join('')}</div>
+      ${cf.length ? '' : `<p class="hub-note">Tip: tap <b>New folder</b> to make your own, like “Inspiration” or “Guest list.”</p>`}
+      <div class="section-title">${shared.length ? 'Shared files' : ''}</div>
+      ${shared.length ? `<div class="list">${shared.map(fileRow).join('')}</div>` : ''}`;
+    },
   };
 
   root.innerHTML = `<div class="wrap app">${banner}${screens[clientTab]()}${footHTML()}</div>
+    <button class="fab" id="fabAdd" aria-label="Add a vendor, a person, a file or a folder">${ICONS.plus}<span>Add</span></button>
     <nav class="tabbar" aria-label="Portal sections"><div class="in n${tabs.length}" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${clientTab === k}">${ICONS[k]}<span>${l}</span>${k === 'review' && pending.length ? `<span class="badge">${pending.length}</span>` : ''}</button>`).join('')}</div></nav>`;
 
   const show = (k, seg, anchor) => {
@@ -2129,14 +2163,235 @@ function renderClient(root, c, d, reload, preview) {
       ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(go, 1500); }); ta.addEventListener('blur', go); });
     $('#addVend').addEventListener('click', () => open(null));
   }
-  const cf = $('#cfile');
-  if (cf) cf.addEventListener('change', async e => {
-    for (const file of [...e.target.files]) {
+  wireExtras(root, c, d, { show, softReload, stepGo, preview, names });
+}
+
+/* ---------- Search, Add and folders in the client portal (Mak, Dec 16, 2026) ----------
+   Search: the magnifying glass in the top bar (every screen) and the search bar on Home look through
+   to-dos and dates, payments, meetings, vendors, family and wedding party, files and folders, and their answers.
+   Add: the round + button above the tab bar adds a vendor, a person (or several from their phone), a file or a folder. */
+function wireExtras(root, c, d, { show, softReload, stepGo, preview, names }) {
+  const noWrite = what => { if (!preview) return false; toast(preview.example ? EXAMPLE_MSG : `Preview only: your client ${what} from their own login.`); return true; };
+  const refreshFiles = async () => { try { d.files = await DB.list('files', c.id); } catch (e) {} show('files'); };
+  const fd = x => x ? fmtDate(x, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  const segFor = grp => !isWedding(c) ? 'vip' : (Object.keys(SEG_GROUPS).find(k => k !== 'vip' && SEG_GROUPS[k].includes(grp)) || 'family');
+
+  // ---- uploads (into a folder, or Shared files) ----
+  const uploadFiles = async (list, folderId) => {
+    for (const file of list) {
       toast('Uploading ' + file.name + '…');
-      try { await DB.upload(c.id, file, 'client'); toast(file.name + ' shared with Mak'); } catch (err) { toast(errMsg(err)); }
+      try { await DB.upload(c.id, file, 'client', folderId ? 'folder:' + folderId : undefined); toast(file.name + ' shared with Mak'); } catch (err) { toast(errMsg(err)); }
     }
-    reload();
+    if (folderId) openFolder = folderId;
+    await refreshFiles();
+  };
+  const pickFiles = folderId => {
+    if (noWrite('uploads files')) return;
+    const i = document.createElement('input');
+    Object.assign(i, { type: 'file', multiple: true, accept: FILE_ACCEPT, hidden: true });
+    document.body.appendChild(i);
+    i.addEventListener('change', () => { const list = [...i.files]; i.remove(); if (list.length) uploadFiles(list, folderId); });
+    i.click();
+  };
+  const chooseFolderThenPick = () => {
+    const cf = clientFolders(d);
+    if (!cf.length) return pickFiles('');
+    const m = modal(`<header><div><div class="eyebrow">Upload</div><h2>Where should it go?</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+      <div class="list">${[['', 'Shared files', 'Mak sees it right away'], ...cf.map(x => [x.id, x.name, 'Your folder'])].map(([id, n, sub]) => `<button class="row with-icon" data-pick="${esc(id)}"><span class="ico">${ICONS.files}</span><span class="grow"><b>${esc(n)}</b><span class="sub">${esc(sub)}</span></span><span class="chev"></span></button>`).join('')}</div>`);
+    m.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.pick; closeModal(); pickFiles(id); }));
+  };
+
+  // ---- folders ----
+  const folderNameSheet = (head, cur, done) => {
+    if (noWrite('makes folders')) return;
+    const m = modal(`<header><div><div class="eyebrow">Folder</div><h2>${esc(head)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+      <form id="fnForm" novalidate><label class="f">Folder name<input type="text" id="fnName" value="${esc(cur)}" placeholder="Inspiration, guest list, décor…" maxlength="60" autocomplete="off" enterkeyhint="done"></label>
+      ${cur ? '' : `<div class="chips" style="margin-top:12px">${['Inspiration', 'Guest list', 'Décor', 'Music', 'Attire', 'Receipts'].map(x => `<button type="button" class="chip" data-fn="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}
+      <button class="btn primary block" type="submit" style="margin-top:16px">Save</button></form>`);
+    const inp = m.querySelector('#fnName');
+    m.querySelectorAll('[data-fn]').forEach(b => b.addEventListener('click', () => { inp.value = b.dataset.fn; inp.focus(); }));
+    m.querySelector('#fnForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = inp.value.trim().replace(/\s+/g, ' ');
+      if (!name) return toast('Give your folder a name.');
+      if (clientFolders(d).some(x => x.name.toLowerCase() === name.toLowerCase() && x.name !== cur)) return toast('You already have a folder called ' + name + '.');
+      closeModal();
+      try { await done(name); } catch (err) { toast(errMsg(err)); }
+    });
+    setTimeout(() => inp.focus(), 60);
+  };
+  const newFolder = after => folderNameSheet('New folder', '', async name => {
+    const x = { id: uid(), name };
+    await saveFolders(c, d, clientFolders(d).concat(x));
+    openFolder = x.id; toast('Folder “' + name + '” made');
+    if (after) after(x); else show('files');
   });
+
+  // ---- one of their own files: open, move to a folder, rename or delete ----
+  const fileMenu = f => {
+    const cur = folderOf(f, d), here = cur ? cur.id : '', move = movable(f, d), cf = clientFolders(d);
+    const m = modal(`<header><div><div class="eyebrow">Your file</div><h2 style="overflow-wrap:anywhere">${esc(f.name)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+      <button class="btn primary block" id="fmOpen">Open it</button>
+      ${move ? `<div><div class="section-title" style="margin:6px 4px 8px">Move to</div><div class="list">${[['', 'Shared files'], ...cf.map(x => [x.id, x.name])].map(([id, n]) => `<button class="row with-icon" data-fmove="${esc(id)}"><span class="ico">${ICONS.files}</span><span class="grow"><b>${esc(n)}</b></span>${here === id ? '<span class="pill ok">Here now</span>' : '<span class="chev"></span>'}</button>`).join('')}
+        <button class="row with-icon" data-fmove="__new"><span class="ico">${ICONS.plus}</span><span class="grow"><b>A new folder</b></span><span class="chev"></span></button></div></div>`
+        : `<p class="hub-note" style="margin:0 4px">${d.vendors.some(v => f.tag === vendorTag(v)) ? 'This is a vendor’s contract, so it stays with that vendor on your Team tab.' : 'This one stays where it is.'}</p>`}
+      <label class="f">File name<input type="text" id="fmName" value="${esc(f.name)}" autocomplete="off"></label>
+      <div class="actions"><button class="btn" id="fmRename">Save name</button><button class="btn danger" id="fmDel">Delete file</button></div>`);
+    m.querySelector('#fmOpen').addEventListener('click', () => { closeModal(); openFile(f); });
+    const moveTo = async id => {
+      if (noWrite('organizes files')) return;
+      try { await DB.update('files', f.id, { tag: id ? 'folder:' + id : null }); pingNotify(); closeModal(); if (id) openFolder = id; toast(id ? 'Moved to ' + (clientFolders(d).find(x => x.id === id) || {}).name : 'Moved to Shared files'); await refreshFiles(); }
+      catch (err) { toast(needsUpdate(err) ? 'Moving files needs a quick portal update. Text Mak at ' + CFG.PHONE + '.' : errMsg(err)); }
+    };
+    m.querySelectorAll('[data-fmove]').forEach(b => b.addEventListener('click', () => {
+      const id = b.dataset.fmove;
+      if (id === '__new') { closeModal(); return newFolder(x => moveTo(x.id)); }
+      if (id === here) return toast('It’s already here.');
+      moveTo(id);
+    }));
+    m.querySelector('#fmRename').addEventListener('click', async () => {
+      const name = m.querySelector('#fmName').value.trim();
+      if (!name || name === f.name) return closeModal();
+      if (noWrite('renames files')) return;
+      try { await DB.update('files', f.id, { name }); closeModal(); toast('Renamed'); await refreshFiles(); }
+      catch (err) { toast(needsUpdate(err) ? 'Renaming needs a quick portal update. Text Mak at ' + CFG.PHONE + '.' : errMsg(err)); }
+    });
+    const del = m.querySelector('#fmDel');
+    del.addEventListener('click', async () => {
+      if (noWrite('deletes files')) return;
+      if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Tap again to delete'; return; }
+      try { await DB.removeFile(f); closeModal(); toast('Deleted'); await refreshFiles(); } catch (err) { toast(errMsg(err)); }
+    });
+  };
+
+  // ---- Files tab buttons ----
+  const ub = $('#cfileBtn'); if (ub) ub.addEventListener('click', chooseFolderThenPick);
+  const nf = $('#newFolder'); if (nf) nf.addEventListener('click', () => newFolder());
+  root.querySelectorAll('[data-upto]').forEach(b => b.addEventListener('click', () => pickFiles(b.dataset.upto)));
+  root.querySelectorAll('[data-fmenu]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); fileMenu(d.files.find(f => f.id === b.dataset.fmenu)); }));
+  root.querySelectorAll('details[data-cfolder]').forEach(el => el.addEventListener('toggle', () => { if (el.open) openFolder = el.dataset.cfolder; else if (openFolder === el.dataset.cfolder) openFolder = ''; }));
+  root.querySelectorAll('[data-frename]').forEach(b => b.addEventListener('click', () => {
+    const x = clientFolders(d).find(y => y.id === b.dataset.frename); if (!x) return;
+    folderNameSheet('Rename folder', x.name, async name => { await saveFolders(c, d, clientFolders(d).map(y => y.id === x.id ? Object.assign({}, y, { name }) : y)); toast('Renamed'); show('files'); });
+  }));
+  root.querySelectorAll('[data-fdel]').forEach(b => b.addEventListener('click', async () => {
+    if (noWrite('deletes folders')) return;
+    const x = clientFolders(d).find(y => y.id === b.dataset.fdel); if (!x) return;
+    const inside = d.files.filter(f => (folderOf(f, d) || {}).id === x.id);
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = inside.length ? `Tap again: ${inside.length} file${inside.length === 1 ? '' : 's'} move to Shared files` : 'Tap again to delete'; return; }
+    try {
+      for (const f of inside) { try { await DB.update('files', f.id, { tag: null }); } catch (e) {} }
+      await saveFolders(c, d, clientFolders(d).filter(y => y.id !== x.id));
+      toast('Folder deleted'); await refreshFiles();
+    } catch (err) { toast(errMsg(err)); }
+  }));
+
+  // ---- Add: one button for everything they might think of ----
+  const addPerson = seg => {
+    const groups = (SEG_GROUPS[seg] || ['vip']).filter(k => PEOPLE_GROUPS[k]);
+    const m = modal(`<header><div><div class="eyebrow">Add someone</div><h2>Who are you adding?</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+      <div class="list">${groups.map(k => `<button class="row with-icon" data-pgrp="${k}"><span class="ico">${ICONS.person}</span><span class="grow"><b>${esc(PEOPLE_GROUPS[k].add.replace(/^Add (a |an |your |someone)?/i, '').replace(/^./, ch => ch.toUpperCase()) || PEOPLE_GROUPS[k].title)}</b><span class="sub">${esc(PEOPLE_GROUPS[k].note || PEOPLE_GROUPS[k].roles.slice(0, 4).join(', '))}</span></span><span class="chev"></span></button>`).join('')}
+        <button class="row with-icon" data-pgrp="__contacts"><span class="ico">${ICONS.vendors}</span><span class="grow"><b>Several from my phone’s contacts</b><span class="sub">Pick them, then say who each one is</span></span><span class="chev"></span></button></div>`);
+    m.querySelectorAll('[data-pgrp]').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.pgrp; closeModal(); show('vendors', seg);
+      if (k === '__contacts') return fillFromContacts(c, seg, { admin: false, preview, onSaved: softReload });
+      openPerson({ c, grp: k, admin: false, preview, onSaved: softReload });
+    }));
+  };
+  const openAdd = () => {
+    const w = isWedding(c);
+    const opts = [
+      ['vendor', ICONS.vendors, 'A vendor', 'Photographer, florist, DJ… their contact and contract'],
+      ['family', ICONS.person, w ? 'A family member or VIP' : 'A VIP or key person', w ? 'Parents, grandparents, godparents, a special guest…' : 'The guest of honor, a speaker, a special guest…'],
+      w && ['party', ICONS.person, 'Someone in your wedding party', 'Bridesmaids, groomsmen, flower girls, your officiant…'],
+      ['file', ICONS.upload, 'A photo or file', 'Your guest list, inspiration, a quote…'],
+      ['folder', ICONS.files, 'A new folder', 'Keep your files organized'],
+    ].filter(Boolean);
+    const m = modal(`<header><div><div class="eyebrow">Add to your portal</div><h2>What are you adding?</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+      <div class="list">${opts.map(([k, ic, t, sub]) => `<button class="row with-icon" data-addk="${k}"><span class="ico">${ic}</span><span class="grow"><b>${t}</b><span class="sub">${sub}</span></span><span class="chev"></span></button>`).join('')}</div>`);
+    m.querySelectorAll('[data-addk]').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.addk; closeModal();
+      if (k === 'vendor') { show('vendors', 'vendors'); const a = $('#addVend'); if (a) a.click(); }
+      else if (k === 'family') addPerson(w ? 'family' : 'vip');
+      else if (k === 'party') addPerson('party');
+      else if (k === 'file') chooseFolderThenPick();
+      else if (k === 'folder') newFolder();
+    }));
+  };
+  const fab = $('#fabAdd'); if (fab) fab.addEventListener('click', openAdd);
+
+  // ---- Search ----
+  const index = () => {
+    const out = [], add = (type, t, sub, extra, act) => out.push({ type, t: String(t || ''), sub: String(sub || ''), hay: [t, sub, extra].join(' ').toLowerCase(), act });
+    const w = isWedding(c);
+    // Places in the portal, so "pay", "license" or "honeymoon" always lands somewhere useful.
+    [['Payments and how to pay', 'pay payment deposit balance zelle venmo check invoice money due', () => show('pay')],
+      ['Your agreement and invoice', 'agreement contract signed docusign invoice receipt files', () => show('files')],
+      ['Let Mak get to know you', 'get to know about me favorites drink coffee flowers snack song allergies story how we met proposal photo honeymoon colors vision pinterest website venue', () => show('about')],
+      ['Your special moments', 'special moments first dance father daughter traditions heirlooms memorial surprises', () => show('about', '', 'moments')],
+      ['Your vendors (Team)', 'vendors team photographer florist dj caterer bakery cake hair makeup venue contact contract', () => show('vendors', 'vendors')],
+      [w ? 'Family & VIPs' : 'Your VIPs', 'family mom dad parents grandparents vip godparents guests', () => show('vendors', w ? 'family' : 'vip')],
+      w && ['Your wedding party', 'wedding party bridesmaids groomsmen maid of honor best man flower girl ring bearer officiant ushers readers', () => show('vendors', 'party')],
+      w && ['Rehearsal plan', 'rehearsal walk processional recessional pairs who walks with whom', () => show('reh')],
+      ['Timeline (your day, hour by hour)', 'timeline run of show schedule day of hour by hour', () => show('timeline')],
+      ['Calendar', 'calendar dates add to my calendar due dates meetings', () => show('cal')],
+      ['Files and folders', 'files folders upload photos documents guest list', () => show('files')],
+      ['Resources and design ideas', 'resources tips ideas design inspiration links pinterest', () => show('plan')],
+      ['Things to review', 'review approve run of show changes', () => show('review')],
+    ].filter(Boolean).forEach(([t, k, act]) => add('Go to', t, '', k, act));
+    [...d.milestones].sort(byDate('due_date')).forEach(m => add('To-dos and dates', m.title, [m.done ? 'Done' : m.due_date && !bookPending(m) ? 'Due ' + fd(m.due_date) : '', m.owner === 'client' ? 'Your to-do' : 'Mak'].filter(Boolean).join(' · '), m.detail, () => {
+      const g = stepGo(m); if (g[3]) { calDay = g[3]; calMonth = g[3].slice(0, 7); } show(g[0], g[1], g[2]); }));
+    d.payments.forEach(p => add('Payments', p.label || 'Payment', [money(p.amount), p.paid_on ? 'Paid ' + fd(p.paid_on) : p.due_date ? 'Due ' + fd(p.due_date) : 'Due at signing'].join(' · '), p.method, () => show('pay')));
+    d.meetings.forEach(mt => add('Meetings', mt.title, [fmtDate(mt.starts_at, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), mt.location].filter(Boolean).join(' · '), mt.notes, () => { const dt = String(mt.starts_at || '').slice(0, 10); if (dt) { calDay = dt; calMonth = dt.slice(0, 7); } show('cal'); }));
+    d.vendors.forEach(v => add('Your vendors', v.name || 'Vendor', [v.category, v.contact, v.phone].filter(Boolean).join(' · '), [v.email, Object.values(v.details || {}).filter(x => typeof x === 'string').join(' ')].join(' '), () => {
+      show('vendors', 'vendors'); const b = document.querySelector(`[data-vend="${CSS.escape(v.id)}"]`); if (b) b.click(); }));
+    (d.people || []).forEach(p => add(w ? 'Family and wedding party' : 'Your people', p.name || 'Someone', [p.role || (PEOPLE_GROUPS[p.grp] || {}).title, p.phone].filter(Boolean).join(' · '), Object.values(p.details || {}).filter(x => typeof x === 'string').join(' '), () => {
+      show('vendors', segFor(p.grp)); openPerson({ c, p, admin: false, preview, onSaved: softReload }); }));
+    clientFolders(d).forEach(x => add('Files and folders', x.name, 'Your folder · ' + d.files.filter(f => (folderOf(f, d) || {}).id === x.id).length + ' files', 'folder', () => { openFolder = x.id; show('files'); }));
+    d.files.filter(f => f.tag !== 'inspiration').forEach(f => add('Files and folders', f.name, [(folderOf(f, d) || {}).name, fileKind(f).replace(/ · $/, ''), 'From ' + (f.uploaded_by === 'client' ? 'you' : 'Mak')].filter(Boolean).join(' · '), 'file', () => openFile(f)));
+    (d.reviews || []).forEach(r => add('To review', r.title || 'For your review', (STATUS[r.status] || [''])[0], '', () => show('review')));
+    (d.links || []).forEach(l => add('Resources', l.title || l.url, l.note || '', l.url, () => show('plan')));
+    // Everything they've told Mak (favorites, story, honeymoon, venue contact…), so a word they typed finds its page.
+    const walk = (v, path) => { if (typeof v === 'string' && v.trim()) add('What you told Mak', v.trim().slice(0, 90), 'Let Mak get to know you', path, () => show('about')); else if (v && typeof v === 'object' && !Array.isArray(v)) Object.entries(v).forEach(([k, x]) => walk(x, path + ' ' + k)); else if (Array.isArray(v)) v.forEach(x => walk(x, path)); };
+    const ans = Object.assign({}, (d.about && d.about.answers) || {}); delete ans.done; delete ans.folders; delete ans.private; walk(ans, '');
+    return out;
+  };
+  const SUGGEST = isWedding(c) ? ['Payment', 'Marriage license', 'Photographer', 'Mom', 'Rehearsal', 'Agreement'] : ['Payment', 'Agreement', 'Vendor', 'Timeline', 'Meeting'];
+  const openSearch = () => {
+    const idx = index();
+    const m = modal(`<header><div><div class="eyebrow">Search</div><h2>Find anything</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+      <label class="srch-box">${ICONS.search}<input type="search" id="srchQ" placeholder="Florist, payment, Mom…" aria-label="Search your portal" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div id="srchOut" aria-live="polite"></div>`);
+    m.classList.add('srch-modal');
+    const inp = m.querySelector('#srchQ'), out = m.querySelector('#srchOut');
+    const draw = () => {
+      const q = inp.value.trim().toLowerCase(), toks = q.split(/\s+/).filter(Boolean);
+      if (!toks.length) {
+        out.innerHTML = `<p class="hub-note" style="margin:0 4px 12px">Search your to-dos and dates, payments, meetings, vendors, ${isWedding(c) ? 'family, wedding party' : 'your people'}, files, folders and everything you’ve told Mak.</p><div class="chips">${SUGGEST.map(x => `<button type="button" class="chip" data-sq="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+        out.querySelectorAll('[data-sq]').forEach(b => b.addEventListener('click', () => { inp.value = b.dataset.sq; draw(); }));
+        return;
+      }
+      const hits = idx.map((h, i) => ({ h, i })).filter(({ h }) => toks.every(t => h.hay.includes(t)));
+      if (!hits.length) { out.innerHTML = `<p class="empty" style="padding:12px 4px">Nothing found for “${esc(inp.value.trim())}.” Try another word, or text Mak at ${esc(CFG.PHONE || '')}.</p>`; return; }
+      const groups = [];
+      hits.slice(0, 60).forEach(x => { let g = groups.find(y => y[0] === x.h.type); if (!g) groups.push(g = [x.h.type, []]); g[1].push(x); });
+      out.innerHTML = groups.map(([t, xs]) => `<div class="section-title" style="margin:14px 4px 8px">${esc(t)}</div><div class="list">${xs.map(({ h, i }) => `<button class="row" data-hit="${i}"><span class="grow"><b>${esc(h.t)}</b>${h.sub ? `<span class="sub">${esc(h.sub)}</span>` : ''}</span><span class="chev"></span></button>`).join('')}</div>`).join('');
+      out.querySelectorAll('[data-hit]').forEach(b => b.addEventListener('click', () => { const h = idx[+b.dataset.hit]; closeModal(); h.act(); }));
+    };
+    inp.addEventListener('input', draw);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    draw(); setTimeout(() => inp.focus(), 60);
+  };
+  root.querySelectorAll('[data-search]').forEach(b => b.addEventListener('click', openSearch));
+  // The magnifying glass in the top bar, on every screen.
+  const hw = document.querySelector('#top .wrap');
+  if (hw) {
+    let box = hw.querySelector('.who');
+    if (!box) { box = document.createElement('div'); box.className = 'who'; hw.appendChild(box); }
+    let sb = box.querySelector('#srchTop');
+    if (!sb) { sb = document.createElement('button'); sb.id = 'srchTop'; sb.className = 'icon-btn'; sb.setAttribute('aria-label', 'Search your portal'); sb.innerHTML = ICONS.search; box.prepend(sb); }
+    sb.onclick = openSearch;
+  }
 }
 
 /* ---------- AI Design Studio (shared by Mak's admin and the client Resources tab) ---------- */
@@ -2622,7 +2877,7 @@ async function startAdmin() {
         ${FOLDERS.map(([k, label, has, , emptyA]) => { const fs = d.files.filter(has).sort(byDate('created_at')).reverse();
           return `<h3 class="fold-h" data-afolder="${k}">${ICONS.files.replace('<svg', '<svg width="18" height="18"')} ${label} <span class="dim">· ${fs.length}</span></h3><ul class="mini">${fs.map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${fileKind(f)}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm" data-fr="${esc(f.id)}">Rename</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || `<p class="empty">${emptyA}</p>`}</ul>`; }).join('')}
         <h3 class="fold-h">Everything else</h3>
-        <ul class="mini">${[...d.files].filter(f => !inFolder(f)).sort(byDate('created_at')).reverse().map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${f.tag === 'inspiration' ? 'Inspiration photo · ' : ''}${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm" data-fr="${esc(f.id)}">Rename</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || '<p class="empty">No files yet.</p>'}</ul>
+        <ul class="mini">${[...d.files].filter(f => !inFolder(f)).sort(byDate('created_at')).reverse().map(f => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(f.name)}</b><span>${f.tag === 'inspiration' ? 'Inspiration photo · ' : ''}${(x => x ? 'In their folder “' + esc(x.name) + '” · ' : '')(folderOf(f, d))}${fileKind(f)}${(v => v ? 'Contract · ' + esc(v.name || 'Vendor') + ' · ' : '')(d.vendors.find(v => f.tag === vendorTag(v)))}${f.uploaded_by === 'client' ? 'From client' : 'From you'} · ${esc(fmtDate(f.created_at, { month: 'short', day: 'numeric' }))}${f.size ? ' · ' + esc(fmtSize(f.size)) : ''}</span></span><span class="actions"><button class="btn sm" data-fo="${esc(f.id)}">Open</button><button class="btn sm" data-fr="${esc(f.id)}">Rename</button><button class="btn sm danger" data-fd="${esc(f.id)}">Delete</button></span></li>`).join('') || '<p class="empty">No files yet.</p>'}</ul>
         <h3 style="margin:22px 0 8px">Their saved links</h3>
         <ul class="mini">${(d.links || []).map(l => `<li><b style="overflow-wrap:anywhere">${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)}</a>` : esc(l.title)}</b><span>${esc(l.note || '')}${l.note ? ' · ' : ''}${esc(fmtDate(l.created_at, { month: 'short', day: 'numeric' }))}</span></li>`).join('') || '<p class="empty">They haven\'t saved any links yet. They add them on the Resources tab.</p>'}</ul>`,
     };
