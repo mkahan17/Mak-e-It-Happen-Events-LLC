@@ -44,7 +44,7 @@ export function buildFeed(d, now = new Date()) {
     if (big) hasBigDay = true;
     ev.push({ uid: 'm-' + m.id, date, title: (m.done && !big ? '✓ ' : '') + (m.owner === 'client' || big ? '' : 'Mak: ') + m.title,
       desc: (m.detail || '') + '\n\nYour portal: ' + PORTAL, url: PORTAL,
-      alarms: m.done || date < today ? [] : big ? [7 * 1440 + 900, 900] : undefined });
+      alarms: m.done || date < today ? [] : big ? [7 * 1440 + 900, 900] : /marriage license back/i.test(String(m.title || '')) ? [-540] : undefined });
   });
   (d.payments || []).filter(p => Number(p.amount) > 0 && p.due_date && String(p.due_date).slice(0, 10) >= from).forEach(p => ev.push({ uid: 'p-' + p.id, date: String(p.due_date).slice(0, 10),
     title: p.paid_on ? `✓ Paid: ${p.label} (${money(p.amount)})` : `Payment due to Mak: ${p.label} (${money(p.amount)})`,
