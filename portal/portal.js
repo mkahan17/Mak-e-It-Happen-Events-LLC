@@ -75,9 +75,12 @@ const WEDDING_STEPS = [
   [-1, 'Tomorrow: bring your license, rings, vows and tip envelopes', 'client', 'Keep them with you tonight (Mak doesn’t collect anything at the rehearsal). Tomorrow, bring your marriage license, both rings, your vows and the tip envelopes with you, and hand them to Mak when you see her.'],
   [-4, 'Confirm rehearsal plans with your wedding party', 'client', 'Send everyone the rehearsal time and place (and dinner plans, if you’re having one). Everyone walking in the ceremony should be there.'],
   [-2, 'Get your decor packed and labeled', 'client', 'Box it up by area (ceremony, tables, welcome table, cake table) with a list of what goes where, ready for setup.'],
-  [21, 'Make sure your officiant returned your license', 'client', 'Your officiant has 30 days after the wedding to return your signed license to the county clerk that issued it. Once it’s recorded, order certified copies from that county clerk. You’ll need one to change your name.'],
+  // 3 days after the wedding (Mak, Dec 17, 2026): their reminder email goes out that morning, and their calendar goes off then too.
+  [3, 'Mail your marriage license back to the county clerk', 'client', ev => `Your signed marriage license has to be back at the county clerk’s office that issued it within 30 days of your wedding${ev ? ` (by ${dayName(ev, 30)})` : ''}. If your officiant is mailing it, check with them that it went out. If it’s with you, mail it or drop it off at that county clerk’s office this week. Once it’s recorded, order certified copies from that county clerk. You’ll need one to change your name.`],
 ];
 const WEDDING_TITLES = WEDDING_STEPS.map(x => x[1]).concat('Tell Mak about your special moments');
+// The license reminder goes off only on the morning it's due (9 AM, 3 days after the wedding), when their reminder email goes out. No day-before alert.
+const sameDayAlarm = m => /marriage license back/i.test(String((m && m.title) || ''));
 // Mak's own wedding-week checklist. It goes only on Mak's calendar (admin "Add to my calendar"), never on the couple's timeline.
 const MAK_WEEK = [
   [-45, 'Check: do they have their marriage license plan?', 'Remind them of their license window. Ask whether their officiant wants witnesses, and who returns the license.'],
@@ -1002,6 +1005,15 @@ const roleRank = p => { const i = ROLE_RANK.indexOf(p.role); return i < 0 ? 99 :
 const sideRank = p => ({ p1: 0, p2: 1, both: 2 })[p.side || 'p1'] ?? 3;
 const byPerson = (a, b) => sideRank(a) - sideRank(b) || roleRank(a) - roleRank(b) || (a.sort || 0) - (b.sort || 0) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
 const ans = about => (about && about.answers) || {};
+// Steps Mak saved for later: off the client's portal and calendar until she taps Show (Mak, Dec 17, 2026). Kept in client_about.answers.savedSteps.
+const savedSteps = about => (Array.isArray(ans(about).savedSteps) ? ans(about).savedSteps : []).filter(x => x && x.title);
+function savedStepsHTML(c, d) {
+  const list = savedSteps(d.about); if (!list.length) return '';
+  const who = esc(firstName(c.name) || 'them'), cut = t => { t = String(t || ''); return t.length > 140 ? t.slice(0, 137).trimEnd() + '…' : t; };
+  return `<div class="section-title" style="margin-top:18px">Saved for later · hidden from ${who}</div><p class="dim" style="margin:0 0 10px;font-size:13px">These aren’t on ${who}’s portal or calendar. Tap Show to put one back on their timeline.</p>`
+    + `<div class="list">${list.map((x, i) => `<div class="row"><span class="grow"><b>${esc(x.title)}</b><span class="sub">${x.due_date ? 'Due ' + esc(fmtDate(x.due_date)) + ' · ' : ''}${x.owner === 'mak' ? 'Mak' : 'Client to-do'}${x.detail ? ' · ' + esc(cut(x.detail)) : ''}</span></span>`
+    + `<span class="actions" style="flex-wrap:nowrap;margin:0"><button class="btn sm primary" data-show-step="${i}">Show</button><button class="btn sm danger" data-drop-step="${i}">Delete</button></span></div>`).join('')}</div>`;
+}
 const filled = v => !!String(v ?? '').trim();
 const knowCount = (c, a, k) => KNOW_Q(c).filter(q => filled((a[k] || {})[q[0]])).length;
 function personLabel(c, p) {
@@ -1716,7 +1728,7 @@ const vendorDues = vendors => (vendors || []).map(v => ({ v, due: (v.details || 
 function clientCalendar(c, d) {
   const home = portalHome(), today = todayISO(), ev = [], vb = venueBits(c, d.about, d.milestones);
   d.milestones.filter(m => !m.done && m.due_date && m.due_date >= today && !bookPending(m)).forEach(m => ev.push({ uid: 'm-' + m.id, date: m.due_date,
-    title: (m.owner === 'client' ? '' : 'Mak: ') + m.title, desc: withNote(venueNoteFor(vb, m, String(m.due_date).slice(0, 10) === vb.ev && /day!$/i.test(m.title)), m.detail || '', '\n\n') + '\n\nYour portal: ' + home, url: home, alarms: /day!$/i.test(m.title) ? [7 * 1440 + 900, 900] : undefined }));
+    title: (m.owner === 'client' ? '' : 'Mak: ') + m.title, desc: withNote(venueNoteFor(vb, m, String(m.due_date).slice(0, 10) === vb.ev && /day!$/i.test(m.title)), m.detail || '', '\n\n') + '\n\nYour portal: ' + home, url: home, alarms: /day!$/i.test(m.title) ? [7 * 1440 + 900, 900] : sameDayAlarm(m) ? [-540] : undefined }));
   d.payments.filter(p => !p.paid_on && Number(p.amount) > 0 && p.due_date && p.due_date >= today).forEach(p => ev.push({ uid: 'p-' + p.id, date: p.due_date,
     title: `Payment due to Mak: ${p.label} (${money(p.amount)})`, desc: 'Tap Pay now in your portal: ' + home + '#pay', url: home + '#pay', alarms: [3 * 1440 + 900, -540] }));
   vendorDues(d.vendors).filter(x => x.due >= today).forEach(x => ev.push({ uid: 'vb-' + x.v.id, date: x.due, title: `Pay ${x.v.name || 'vendor'}’s balance${x.bal ? ' (' + x.bal + ')' : ''}`, alarms: [3 * 1440 + 900, -540] }));
@@ -1729,7 +1741,7 @@ function makCalendar(c, d) {
   const who = [firstName(c.name), firstName(c.partner)].filter(Boolean).join(' & ') || c.name, today = todayISO(), ev = [], admin = new URL('admin.html', portalHome()).href;
   const vb = venueBits(c, d.about, d.milestones);
   d.milestones.filter(m => !m.done && m.due_date && m.due_date >= today && !bookPending(m)).forEach(m => ev.push({ uid: 'mk-m-' + m.id, date: m.due_date,
-    title: `${who}: ${m.owner === 'client' ? 'due: ' : ''}${m.title}`, desc: (m.owner === 'client' ? 'Their to-do. Check their portal, and nudge them if it isn’t done.\n\n' : '') + withNote(venueNoteFor(vb, m, String(m.due_date).slice(0, 10) === vb.ev && /day!$/i.test(m.title)), m.detail || '', '\n\n') + '\n\nAdmin: ' + admin, url: admin }));
+    title: `${who}: ${m.owner === 'client' ? 'due: ' : ''}${m.title}`, desc: (m.owner === 'client' ? 'Their to-do. Check their portal, and nudge them if it isn’t done.\n\n' : '') + withNote(venueNoteFor(vb, m, String(m.due_date).slice(0, 10) === vb.ev && /day!$/i.test(m.title)), m.detail || '', '\n\n') + '\n\nAdmin: ' + admin, url: admin, alarms: sameDayAlarm(m) ? [-540] : undefined }));
   d.payments.filter(p => !p.paid_on && Number(p.amount) > 0 && p.due_date && p.due_date >= today).forEach(p => ev.push({ uid: 'mk-p-' + p.id, date: p.due_date, title: `${who}: ${p.label} due (${money(p.amount)})`, desc: 'Mark it paid on the Payments tab once it comes in.', alarms: [900, -540] }));
   if (c.event_date && isWedding(c)) MAK_WEEK.forEach(([w, t, x], i) => { const dt = addDays(c.event_date, w); if (dt >= today) ev.push({ uid: 'mk-w' + i + '-' + c.id, date: dt, title: `${who}: ${t}`, desc: x + (c.venue ? '\n\nVenue: ' + c.venue : '')
     + (w === 0 && vb.day ? '\nVenue times: ' + vb.day : '') + (dt === vb.setupDate && vb.setup ? '\nSetup day venue times: ' + vb.setup : '') + (dt === vb.rehDate && vb.reh ? '\n' + vb.reh : '') }); });
@@ -3181,7 +3193,7 @@ async function startAdmin() {
         <div class="section-title">Spaces</div>${spacesRows(c, d.about, true)}
         <div class="actions" style="margin:14px 0 12px"><button class="btn primary" id="makCal">${ICONS.call.replace('<svg', '<svg width="20" height="20"')} Add to my calendar</button><button class="btn" id="addMissing">Add new template steps</button></div>
         <p class="dim" style="margin:0 0 14px;font-size:13px">Add to my calendar: their to-dos (so you can check they’re done), payments due to you, meetings and your own wedding-week checklist (license, rings, coordinator kit), each with a reminder. Add new template steps: adds any steps from the package template they don’t have yet, without touching the rest.</p>`
-        + crudHTML('milestones', [...d.milestones].sort(byDate('due_date'))) + `<div class="actions" style="margin-top:12px"><button class="btn" id="rebuild">Rebuild from package template</button></div>`,
+        + crudHTML('milestones', [...d.milestones].sort(byDate('due_date')), r => `<button class="btn sm" data-hide-step="${esc(r.id)}">Hide from ${esc(firstName(c.name) || 'them')}</button>`) + savedStepsHTML(c, d) + `<div class="actions" style="margin-top:12px"><button class="btn" id="rebuild">Rebuild from package template</button></div>`,
       reviews: () => `<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="newR">Share something for review</button>${isWedding(c) ? '<button class="btn" id="newReh">Plan the rehearsal</button>' : ''}</div>
         ${(() => { const plan = [...d.reviews].filter(r => r.kind === 'rehearsal').sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))[0];
           if (!plan || !(plan.body || {}).pairs) return '';
@@ -3225,8 +3237,8 @@ async function startAdmin() {
       ${(() => { const rr = rehReady(c, d); return rr ? `<div class="tip-card" style="margin:0 0 14px"><b>${esc(rr.title)}</b><span class="dim">${esc(rr.text)}</span><div class="actions" style="margin-top:8px"><button class="btn primary sm" id="rehReadyGo">${esc(rr.btn)}</button></div></div>` : ''; })()}
       <div id="tabBody">${tabBody[state.tab]()}</div></section>`;
   }
-  function crudHTML(table, rows) {
-    return `<div class="erows">${rows.map(r => `<div class="erow" data-row="${esc(r.id)}">${FIELDS[table].map(f => inputHTML(f, r[f[0]], 'data-f')).join('')}<div class="actions"><button class="btn sm primary" data-save>Save</button><button class="btn sm danger" data-del>Delete</button></div></div>`).join('') || '<p class="empty">Nothing here yet.</p>'}</div>
+  function crudHTML(table, rows, extra) {
+    return `<div class="erows">${rows.map(r => `<div class="erow" data-row="${esc(r.id)}">${FIELDS[table].map(f => inputHTML(f, r[f[0]], 'data-f')).join('')}<div class="actions"><button class="btn sm primary" data-save>Save</button><button class="btn sm danger" data-del>Delete</button>${extra ? extra(r) : ''}</div></div>`).join('') || '<p class="empty">Nothing here yet.</p>'}</div>
       <div class="actions" style="margin-top:12px"><button class="btn" data-add="${table}">Add</button></div>`;
   }
   function wireDetail() {
@@ -3350,12 +3362,26 @@ async function startAdmin() {
         toast(`${ev.length} reminders ready for your calendar`);
       });
       $('#addMissing').addEventListener('click', async () => {
-        const have = new Set(d.milestones.map(m => String(m.title || '').trim().toLowerCase()));
+        const have = new Set(d.milestones.concat(savedSteps(d.about)).map(m => String(m.title || '').trim().toLowerCase()));
         const plan = buildPlan(c.id, c.package, c.event_date, c.booked_on, 0, c.event_type).milestones.filter(m => !have.has(m.title.trim().toLowerCase()));
         if (!plan.length) return toast('They already have every template step.');
         plan.forEach(m => { if (m.due_date < todayISO()) m.due_date = addDays(todayISO(), 3); });
         try { await DB.insertMany('milestones', plan); toast(`Added ${plan.length} step${plan.length === 1 ? '' : 's'}: ${plan.map(m => m.title).join(', ')}`); await loadData(); draw(); } catch (e) { toast(errMsg(e)); }
       });
+      // Hide a step from the client (saved for later), or put a saved one back (Mak, Dec 17, 2026).
+      const saveSteps = async list => { const a = JSON.parse(JSON.stringify(ans(d.about))); if (list.length) a.savedSteps = list; else delete a.savedSteps; await DB.saveAbout({ client_id: c.id, answers: a, updated_by: 'mak', updated_at: new Date().toISOString() }); };
+      tb.querySelectorAll('[data-hide-step]').forEach(b => b.addEventListener('click', async () => {
+        const m = d.milestones.find(x => x.id === b.dataset.hideStep); if (!m) return;
+        try { await saveSteps(savedSteps(d.about).concat({ title: m.title, detail: m.detail || '', due_date: m.due_date || null, owner: m.owner === 'mak' ? 'mak' : 'client', sort: Number(m.sort) || 0, done: !!m.done })); await DB.remove('milestones', m.id); toast(`Hidden from ${firstName(c.name) || 'them'}. It’s under Saved for later.`); await loadData(); draw(); } catch (e) { toast(errMsg(e)); }
+      }));
+      tb.querySelectorAll('[data-show-step]').forEach(b => b.addEventListener('click', async () => {
+        const list = savedSteps(d.about), i = +b.dataset.showStep, x = list[i]; if (!x) return;
+        try { await DB.insert('milestones', { id: uid(), client_id: c.id, title: x.title, detail: x.detail || '', owner: x.owner === 'mak' ? 'mak' : 'client', due_date: x.due_date || null, done: !!x.done, sort: Number(x.sort) || 0 }); await saveSteps(list.filter((_, j) => j !== i)); toast('Back on their timeline.'); await loadData(); draw(); } catch (e) { toast(errMsg(e)); }
+      }));
+      tb.querySelectorAll('[data-drop-step]').forEach(b => b.addEventListener('click', async () => {
+        if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; } }, 4000); return; }
+        const i = +b.dataset.dropStep; try { await saveSteps(savedSteps(d.about).filter((_, j) => j !== i)); toast('Deleted.'); await loadData(); draw(); } catch (e) { toast(errMsg(e)); }
+      }));
       const rb = $('#rebuild');
       rb.addEventListener('click', async () => {
         if (!rb.dataset.armed) { rb.dataset.armed = '1'; rb.textContent = 'Tap again: replaces this timeline'; setTimeout(() => { if (rb.isConnected) { delete rb.dataset.armed; rb.textContent = 'Rebuild from package template'; } }, 4000); return; }
