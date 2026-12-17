@@ -863,3 +863,14 @@ button.wk-p { cursor: pointer; }
 .frow > .chev { margin-right: 6px; }
 .folder.mine .add-here .grow b { color: var(--tint); }
 .fold-acts { display: flex; justify-content: flex-end; gap: 6px; padding: 8px 4px 2px; flex-wrap: wrap; }
+
+/* Personal schedules under the main run of show (Dec 17, 2026): one drop-down each for the bride and the groom, PDF inside. */
+.sch-dd { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 14px; margin: 0 0 12px; overflow: hidden; }
+.sch-dd > summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; min-height: 56px; }
+.sch-dd > summary::-webkit-details-marker { display: none; }
+.sch-dd > summary .grow { flex: 1; min-width: 0; }
+.sch-dd > summary b { display: block; font-size: 17px; font-weight: 600; }
+.sch-dd > summary .sub { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+.sch-dd > summary::after { content: ''; width: 9px; height: 9px; border-right: 2px solid #C4C4C7; border-bottom: 2px solid #C4C4C7; transform: rotate(45deg); flex: none; transition: transform .2s; margin-left: 4px; }
+.sch-dd[open] > summary::after { transform: rotate(-135deg); }
+.sch-dd .sch-in { padding: 0 12px 14px; }

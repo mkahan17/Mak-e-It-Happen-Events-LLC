@@ -252,6 +252,13 @@ const Demo = (() => {
           { time: '4:30 PM', title: 'Guests arrive', notes: 'Welcome drinks on the lawn' }, { time: '5:00 PM', title: 'Ceremony', notes: '25 minutes' },
           { time: '5:30 PM', title: 'Cocktail hour', notes: 'Family photos at the arbor' }, { time: '6:30 PM', title: 'Grand entrance and dinner', notes: '' },
           { time: '7:45 PM', title: 'Toasts and first dance', notes: 'DJ cues the playlist' }, { time: '10:30 PM', title: 'Sparkler exit', notes: '' }] }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+        { id: uid(), client_id: id, title: 'Sarah’s wedding day schedule', kind: 'schedule', status: 'pending', version: 1, link: '', body: { who: 'p1', name: 'Sarah', rows: [
+          { time: '9:00 AM', title: 'Breakfast, hair washed and dry', notes: 'Bridal suite' }, { time: '10:00 AM', title: 'Your hair and makeup', notes: 'Bridal suite' },
+          { time: '1:00 PM', title: 'All done: hand your artists their tips', notes: '' }, { time: '2:00 PM', title: 'Get dressed', notes: '' },
+          { time: '2:30 PM', title: 'First look with James', notes: 'Garden terrace' }, { time: '5:00 PM', title: 'You walk down the aisle!', notes: '' }] }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+        { id: uid(), client_id: id, title: 'James’s wedding day schedule', kind: 'schedule', status: 'pending', version: 1, link: '', body: { who: 'p2', name: 'James', rows: [
+          { time: '1:30 PM', title: 'Dressed and at the venue', notes: 'Groom’s room' }, { time: '2:30 PM', title: 'First look with Sarah', notes: 'Garden terrace' },
+          { time: '4:45 PM', title: 'Take your place at the altar', notes: '' }, { time: '5:00 PM', title: 'Ceremony', notes: '' }] }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
         { id: uid(), client_id: id, title: 'Vendor contact sheet', kind: 'document', status: 'approved', version: 1, link: '', body: { text: 'Florist: Petal & Party Co.\nCatering: Devivo Bros\nPhoto: Lauren Rose Photography\nDJ: Spin City Events' }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
       ],
       comments: [{ id: uid(), review_id: ros, author: 'mak', body: "Here's the first draft! Let me know if the timing for the first look works for you two.", created_at: new Date().toISOString() }],
@@ -548,7 +555,11 @@ function openPayNow(p, c) {
     <p class="hub-note">Once your payment comes in, Mak marks it paid here.</p>`);
   m.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copy, b.dataset.ok)));
 }
-const reviewKindLabel = r => r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'rehearsal' ? 'Rehearsal plan' : r.kind === 'design' ? 'Design' : 'Document';
+const reviewKindLabel = r => r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'schedule' ? ((r.body || {}).name ? (r.body.name + '’s schedule') : 'Personal schedule') : r.kind === 'rehearsal' ? 'Rehearsal plan' : r.kind === 'design' ? 'Design' : 'Document';
+// Timelines with rows: the main run of show and each person's own schedule (bride, groom), Dec 17, 2026.
+const hasRows = r => r.kind === 'run-of-show' || r.kind === 'schedule';
+// Drafts (status 'draft') are Mak's only: clients never see them and no email goes out until she shares them.
+const clientVisible = r => r && r.status !== 'draft';
 const HONOR_ROLES = ['Maid of honor', 'Matron of honor', 'Best man'], JUNIOR_ROLES = ['Junior bridesmaid', 'Junior groomsman'];
 // Pairs the wedding party for the walk: their own requests first ("walking with", "dating or married to"),
 // then the honor attendants together (they walk last), then everyone else by height when it's known,
@@ -758,6 +769,19 @@ const PW_EYE = ['<svg width="22" height="22" viewBox="0 0 24 24" fill="none" str
   window.addEventListener('pageshow', e => { if (e.persisted) check(); });
 })();
 const venueSplit = v => { const t = String(v || '').trim(), i = t.indexOf(','); return i > 0 ? [t.slice(0, i).trim(), t.slice(i + 1).trim()] : [t, '']; };
+
+// Admin Timeline tab (Dec 17, 2026): the main run of show and each person's schedule, with Add / Edit / Share.
+function adminTimelinesHTML(c, d) {
+  if (!isWedding(c)) return '';
+  const ros = [...d.reviews].filter(r => r.kind === 'run-of-show').sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))[0];
+  const sch = w => latestSchedules(d.reviews).find(r => (r.body || {}).who === w);
+  const ns = coupleNames(c), nm = w => (w === 'p1' ? ns[0] : ns[1]) || (w === 'p1' ? 'Bride' : 'Groom');
+  const row = (r, label, addAttr) => r
+    ? `<button class="item" data-r="${esc(r.id)}"><span class="t"><b>${esc(label)}</b><span>${esc(r.title)} · v${esc(r.version || 1)} · ${(r.body && r.body.rows || []).length} rows</span></span>${statusPill(r.status, true)}</button>`
+    : `<button class="item" ${addAttr}><span class="t"><b>${esc(label)}</b><span>Not added yet. Tap to add (saved as a draft only you see).</span></span><span class="pill dim">Add</span></button>`;
+  return `<div class="section-title" style="margin-top:0">Their timelines</div><p class="dim" style="margin:0 0 8px;font-size:13px">Their Timeline tab shows the main run of show, then a drop-down with a PDF for each of them. They can add notes to all three on their Review tab. Drafts stay hidden until you share them.</p>
+    <div class="items" style="margin-bottom:18px">${row(ros, 'Main run of show', 'data-add-ros')}${row(sch('p1'), nm('p1') + '’s schedule', 'data-add-sch="p1"')}${row(sch('p2'), nm('p2') + '’s schedule', 'data-add-sch="p2"')}</div>`;
+}
 function rosDraftAdminHTML(c, d) {
   const rd = ans(d.about).rosDraft, has = rd && Array.isArray(rd.rows) && rd.rows.length;
   const sent = (d.reviews || []).some(r => r.kind === 'run-of-show');
@@ -905,6 +929,28 @@ async function downloadPDF(kind) {
   }
   doc.save(pdfFileName(t.names, x.file));
 }
+
+/* Personal schedules (Mak, Dec 17, 2026): under the main run of show every portal shows a drop-down for the bride's own
+   schedule and one for the groom's (or partner 1 / partner 2), each with its PDF. On the Review tab the couple can add notes
+   to all of them. Stored as reviews with kind 'schedule' and body { who: 'p1' | 'p2', name, rows: [{ time, title, notes }] }. */
+const latestSchedules = reviews => ['p1', 'p2'].map(w => [...(reviews || [])].filter(r => r.kind === 'schedule' && (r.body || {}).who === w)
+  .sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0]).filter(Boolean);
+function scheduleDropdownsHTML(c, d, baseTl) {
+  const list = latestSchedules(d.reviews);
+  Object.keys(DL).filter(k => k.startsWith('sch-')).forEach(k => delete DL[k]);
+  if (!list.length) return '';
+  const dlIco = ICONS.files.replace('<svg', '<svg width="20" height="20"');
+  return `<div class="section-title">Your own schedules</div><p class="hub-note" style="margin-top:0">Just what each of you does, when and where. Save yours on your phone or print it the night before.</p>
+    ${list.map(r => {
+      const b = r.body || {}, name = b.name || (b.who === 'p2' ? 'Partner' : 'Bride'), rows = (b.rows || []).filter(x => x.time || x.title);
+      const tl = Object.assign({}, baseTl, { title: name + '’s wedding day schedule', rows, hours: '' });
+      DL['sch-' + b.who] = { file: 'Wedding Day Schedule - ' + name, tl };
+      return `<details class="sch-dd"><summary><span class="grow"><b>${esc(name)}’s schedule</b><span class="sub">${rows.length} moments · PDF inside</span></span>${statusPill(r.status)}</summary>
+        <div class="sch-in">${timelineCardHTML(tl)}
+        <button class="btn block dl-btn" data-dl="sch-${esc(b.who)}" style="margin-top:10px">${dlIco} Download ${esc(name)}’s schedule (PDF)</button>
+        <button class="btn ${r.status === 'pending' ? 'primary' : ''} block" data-review="${esc(r.id)}" style="margin-top:10px">${r.status === 'pending' ? 'Add notes or approve' : r.status === 'changes' ? 'See your requested changes' : 'Open it and your notes'}</button></div></details>`;
+    }).join('')}`;
+}
 const sectionHeadHTML = h => h ? `<div class="rn-head"><b>${esc(h[0])}</b>${h[1] ? `<span>${esc(h[1])}</span>` : ''}</div>` : '';
 // Rows grouped into lists, with a heading wherever a section starts a new part (pairs, processional…).
 function sectionsHTML(secs, rowFn, cls = 'list') {
@@ -916,7 +962,7 @@ function reviewBodyHTML(r, people) {
   const b = r.body || {};
   let html = '';
   if (r.kind === 'rehearsal') html += sectionsHTML(rehearsalSections(r, people), x => `<div class="row" style="align-items:flex-start">${x.html}</div>`);
-  if (r.kind === 'run-of-show' && Array.isArray(b.rows) && b.rows.length) {
+  if (hasRows(r) && Array.isArray(b.rows) && b.rows.length) {
     html += `<div class="list">${b.rows.map(x => `<div class="row" style="align-items:flex-start"><span style="flex:none;width:86px;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span></div>`).join('')}</div>`;
   }
   if (b.image_path) html += `<img class="st-result" data-path="${esc(b.image_path)}" alt="Design for your review">`;
@@ -924,7 +970,7 @@ function reviewBodyHTML(r, people) {
   if (r.link) html += `<div><a class="btn sm" href="${esc(r.link)}" target="_blank" rel="noopener">Open the full document</a></div>`;
   return html || '<p class="empty">Nothing attached yet.</p>';
 }
-const STATUS = { pending: ['Needs your review', 'amber'], approved: ['Approved', 'ok'], changes: ['Changes requested', 'red'] };
+const STATUS = { pending: ['Needs your review', 'amber'], approved: ['Approved', 'ok'], changes: ['Changes requested', 'red'], draft: ['Draft · only you see it', 'dim'] };
 const statusPill = (s, admin) => { const v = STATUS[s] || STATUS.pending; return `<span class="pill ${v[1]}">${admin && s === 'pending' ? 'Waiting on client' : v[0]}</span>`; };
 function threadHTML(comments, clientName) {
   if (!comments.length) return '';
@@ -2130,6 +2176,8 @@ let openFolder = '';
 if (['family', 'party', 'vip'].includes(clientTab)) { teamSeg = clientTab; clientTab = 'vendors'; }
 
 function renderClient(root, c, d, reload, preview) {
+  d = Object.assign({}, d, { reviews: (d.reviews || []).filter(clientVisible) });
+  d.comments = (d.comments || []).filter(cm => d.reviews.some(r => r.id === cm.review_id));
   const tabs = clientTabsFor(c);
   if (!tabs.some(t => t[0] === clientTab) && clientTab !== 'about') clientTab = 'home';
   d.people = d.people || [];
@@ -2231,10 +2279,12 @@ function renderClient(root, c, d, reload, preview) {
         ${rosRows.length ? `<button class="btn block dl-btn" data-dl="ros" style="margin-top:10px">${ICONS.files.replace('<svg', '<svg width="20" height="20"')} Download your timeline (PDF)</button>` : ''}
         <button class="btn ${ros.status === 'pending' ? 'primary' : ''} block" data-review="${esc(ros.id)}" style="margin-top:10px">${ros.status === 'pending' ? 'Review and approve your timeline' : ros.status === 'changes' ? 'See your requested changes' : 'Open your timeline and comments'}</button>`
         : `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.timeline}</span><span class="grow"><b>Your ${dayWord} timeline goes here</b><span class="sub">This is your run of show: every moment of your ${dayWord}, hour by hour, from ${wed ? 'hair and makeup to your send-off' : 'setup to the last guest out'}. Once you’ve added your details on Home (Let Mak get to know you) and your Team tab, Mak builds it and shares it here for you to review and approve.</span></span></div></div>`;
+      const schHTML = scheduleDropdownsHTML(c, d, rosTl);
       return `${title('Your <em>timeline</em>', `Your ${dayWord}, hour by hour.`, 'The big day')}
         <div class="section-title">Your ${dayWord} timeline</div>
         ${wed && c.event_date && !rosRows.length ? `<p class="hub-note" style="margin-top:0">Sunset on your wedding day: ${esc(sunsetTime(c.event_date))}. Mak plans your portraits around it.</p>` : ''}
         ${rosHTML}
+        ${schHTML}
         <div class="section-title">Your venue times</div>
         ${venueTimesRows(c, d.about, d.milestones, false)}
         <div class="section-title">Your spaces</div>
@@ -2949,7 +2999,7 @@ function wirePlan(root, c, d, reload, preview) {
 function reviewSections(r, people) {
   if (r.kind === 'rehearsal') return rehearsalSections(r, people);
   const b = r.body || {}, out = [];
-  if (r.kind === 'run-of-show' && Array.isArray(b.rows)) b.rows.forEach((x, i) => out.push({ key: 'row' + i, label: [x.time, x.title].filter(Boolean).join(' · ') || 'Line ' + (i + 1), html: `<span style="flex:none;width:86px;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span>` }));
+  if (hasRows(r) && Array.isArray(b.rows)) b.rows.forEach((x, i) => out.push({ key: 'row' + i, label: [x.time, x.title].filter(Boolean).join(' · ') || 'Line ' + (i + 1), html: `<span style="flex:none;width:86px;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span>` }));
   if (b.image_path) out.push({ key: 'design', label: 'The design', html: `<img class="st-result" data-path="${esc(b.image_path)}" alt="Design for your review">` });
   if (b.text) String(b.text).split(/\n{2,}/).filter(p => p.trim()).forEach((p, i) => { const w = p.trim().split(/\s+/); out.push({ key: 'p' + i, label: '“' + w.slice(0, 7).join(' ') + (w.length > 7 ? '…' : '') + '”', html: `<span class="grow doc-p">${esc(p)}</span>` }); });
   return out;
@@ -2967,7 +3017,7 @@ function openClientReview(r, c, d, reload, preview) {
       ${sectionsHTML(secs, s => `<div class="row rn-sec" style="align-items:flex-start;flex-wrap:wrap">${s.html}<button class="rn-add link" data-rn-add="${esc(s.key)}">${draft[s.key] ? 'Edit note' : '+ Add a note'}</button>${noteBox(s.key, s.label)}</div>`, 'list rn-list')}
       ${r.link ? `<div><a class="btn sm" href="${esc(r.link)}" target="_blank" rel="noopener">Open the full document</a></div>` : ''}`
     : reviewBodyHTML(r, d.people);
-  const m = modal(`<header><div><div class="eyebrow">${r.kind === 'run-of-show' || r.kind === 'rehearsal' ? reviewKindLabel(r) : 'For your review'}${r.version > 1 ? ' · version ' + esc(r.version) : ''}</div><h2>${esc(r.title)}</h2><div style="margin-top:8px">${statusPill(r.status)}</div></div><button class="btn sm" data-close>Done</button></header>
+  const m = modal(`<header><div><div class="eyebrow">${hasRows(r) || r.kind === 'rehearsal' ? reviewKindLabel(r) : 'For your review'}${r.version > 1 ? ' · version ' + esc(r.version) : ''}</div><h2>${esc(r.title)}</h2><div style="margin-top:8px">${statusPill(r.status)}</div></div><button class="btn sm" data-close>Done</button></header>
     ${pvNote}
     ${body}
     ${threadHTML(comments, c.name)}
@@ -3189,7 +3239,7 @@ async function startAdmin() {
         <p class="dim" style="margin:10px 0 0;font-size:13px">${bookingLine(c, d.payments)}</p>
         <p class="dim" style="margin:6px 0 0;font-size:13px">Portal welcome email: ${esc(inviteStatus(c))}</p>
         <div class="copybox" style="margin-top:14px" id="inviteText">Hi ${esc(firstName(c.name))}! Your MAK(e) It Happen client portal is ready. This is where you'll see your timeline, review your run of show, and keep track of payments.\n\nCreate your account here with ${esc(c.email)}:\n${esc(portalURL)}?signup</div>`,
-      timeline: () => `${rosDraftAdminHTML(c, d)}<div class="section-title" style="margin-top:0">Venue times</div>${venueTimesRows(c, d.about, d.milestones, true)}${isWedding(c) && c.event_date ? `<p class="dim" style="margin:8px 0 0;font-size:13px">Sunset on the wedding day: ${esc(sunsetTime(c.event_date))} (Dallas–Fort Worth). It shows on their timelines too.</p>` : ''}
+      timeline: () => `${rosDraftAdminHTML(c, d)}${adminTimelinesHTML(c, d)}<div class="section-title" style="margin-top:0">Venue times</div>${venueTimesRows(c, d.about, d.milestones, true)}${isWedding(c) && c.event_date ? `<p class="dim" style="margin:8px 0 0;font-size:13px">Sunset on the wedding day: ${esc(sunsetTime(c.event_date))} (Dallas–Fort Worth). It shows on their timelines too.</p>` : ''}
         <div class="section-title">Spaces</div>${spacesRows(c, d.about, true)}
         <div class="actions" style="margin:14px 0 12px"><button class="btn primary" id="makCal">${ICONS.call.replace('<svg', '<svg width="20" height="20"')} Add to my calendar</button><button class="btn" id="addMissing">Add new template steps</button></div>
         <p class="dim" style="margin:0 0 14px;font-size:13px">Add to my calendar: their to-dos (so you can check they’re done), payments due to you, meetings and your own wedding-week checklist (license, rings, coordinator kit), each with a reminder. Add new template steps: adds any steps from the package template they don’t have yet, without touching the rest.</p>`
@@ -3312,6 +3362,9 @@ async function startAdmin() {
       });
     }
     if (state.tab === 'timeline') {
+      tb.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => adminReview(d.reviews.find(r => r.id === b.dataset.r))));
+      tb.querySelectorAll('[data-add-ros]').forEach(b => b.addEventListener('click', () => editReview(null, { kind: 'run-of-show', title: 'Wedding day timeline' })));
+      tb.querySelectorAll('[data-add-sch]').forEach(b => b.addEventListener('click', () => { const ns = coupleNames(c), w = b.dataset.addSch, n = (w === 'p1' ? ns[0] : ns[1]) || ''; editReview(null, { kind: 'schedule', who: w, name: n, title: (n ? n + '’s' : 'Personal') + ' wedding day schedule' }); }));
       const rds = $('#rosDraftSend');
       if (rds) rds.addEventListener('click', async () => {
         if (!rds.dataset.sure) { rds.dataset.sure = '1'; rds.textContent = 'Tap again to send it to ' + (firstName(c.name) || 'them'); return; }
@@ -3428,9 +3481,18 @@ async function startAdmin() {
     const d = state.data, comments = d.comments.filter(x => x.review_id === r.id);
     const m = modal(`<header><div><div class="eyebrow">${reviewKindLabel(r)} · v${esc(r.version || 1)}</div><h2>${esc(r.title)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
       <div>${statusPill(r.status, true)}</div>${reviewBodyHTML(r, d.people)}${threadHTML(comments, state.cur.name)}
-      <label class="f">Message to your client<textarea id="reply" placeholder="Updated the first look to 2:00!"></textarea></label>
-      <div class="actions"><button class="btn primary" id="send">Send message</button><button class="btn" id="edit">Edit and share a new version</button><button class="btn danger" id="del">Delete</button></div>`);
-    m.querySelector('#send').addEventListener('click', async () => { const body = m.querySelector('#reply').value.trim(); if (!body) return toast('Write a message first.'); try { await DB.insert('comments', { review_id: r.id, author: 'mak', body }); pingNotify(); toast('Sent. They’ll get an email.'); await loadData(); adminReview(r); draw(); } catch (e) { toast(errMsg(e)); } });
+      ${r.status === 'draft' ? `<div class="tip-card"><b>Draft: only you can see this.</b><span class="dim">${esc(firstName(state.cur.name) || 'Your client')} can’t see it and no email has gone out. When it’s ready, share it: it shows on their Timeline and Review tabs and they get an email to look it over.</span></div>
+      <div class="actions"><button class="btn primary" id="shareDraft">Share with ${esc(firstName(state.cur.name) || 'them')}</button><button class="btn" id="edit">Edit the draft</button><button class="btn danger" id="del">Delete</button></div>`
+      : `<label class="f">Message to your client<textarea id="reply" placeholder="Updated the first look to 2:00!"></textarea></label>
+      <div class="actions"><button class="btn primary" id="send">Send message</button><button class="btn" id="edit">Edit and share a new version</button><button class="btn danger" id="del">Delete</button></div>`}`);
+    const sh = m.querySelector('#shareDraft');
+    if (sh) sh.addEventListener('click', async () => {
+      if (!sh.dataset.sure) { sh.dataset.sure = '1'; sh.textContent = 'Tap again to share it and email ' + (firstName(state.cur.name) || 'them'); return; }
+      sh.disabled = true;
+      try { await DB.update('reviews', r.id, { status: 'pending', updated_at: new Date().toISOString() }); pingNotify(); closeModal(); toast('Shared! It’s on their Timeline and Review tabs, and they’ll get an email.'); await loadData(); draw(); }
+      catch (e) { sh.disabled = false; toast(errMsg(e)); }
+    });
+    if (m.querySelector('#send')) m.querySelector('#send').addEventListener('click', async () => { const body = m.querySelector('#reply').value.trim(); if (!body) return toast('Write a message first.'); try { await DB.insert('comments', { review_id: r.id, author: 'mak', body }); pingNotify(); toast('Sent. They’ll get an email.'); await loadData(); adminReview(r); draw(); } catch (e) { toast(errMsg(e)); } });
     m.querySelector('#edit').addEventListener('click', () => r.kind === 'rehearsal' ? editRehearsal(r) : editReview(r));
     const del = m.querySelector('#del');
     del.addEventListener('click', async () => { if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Tap again'; return; } try { await DB.remove('reviews', r.id); closeModal(); await loadData(); draw(); } catch (e) { toast(errMsg(e)); } });
@@ -3520,33 +3582,42 @@ async function startAdmin() {
       } catch (e) { toast(errMsg(e)); }
     });
   }
-  function editReview(r) {
-    const isNew = !r, b = (r && r.body) || {};
+  function editReview(r, preset) {
+    const isNew = !r, b = (r && r.body) || (preset ? { who: preset.who, name: preset.name } : {}), wasDraft = r && r.status === 'draft';
+    const ns = coupleNames(state.cur), whoName = w => (w === 'p1' ? ns[0] : ns[1]) || (w === 'p1' ? 'Bride' : 'Groom');
     let rows = Array.isArray(b.rows) ? b.rows.map(x => Object.assign({}, x)) : [{ time: '', title: '', notes: '' }];
     const m = modal(`<header><div><div class="eyebrow">${isNew ? 'Share for review' : 'New version'}</div><h2>${isNew ? 'Share something with ' + esc(firstName(state.cur.name)) : esc(r.title)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
-      <div class="form-grid"><label class="f">Title<input type="text" id="rt" value="${esc(r ? r.title : 'Run of show')}"></label>
-      <label class="f">Type<select id="rk"><option value="run-of-show" ${!r || r.kind === 'run-of-show' ? 'selected' : ''}>Run of show (time-by-time)</option><option value="document" ${r && r.kind === 'document' ? 'selected' : ''}>Document or note</option></select></label></div>
+      <div class="form-grid"><label class="f">Title<input type="text" id="rt" value="${esc(r ? r.title : (preset && preset.title) || 'Run of show')}"></label>
+      <label class="f">Type<select id="rk"><option value="run-of-show" ${(r ? r.kind : (preset && preset.kind) || 'run-of-show') === 'run-of-show' ? 'selected' : ''}>Run of show (time-by-time)</option><option value="schedule" ${(r ? r.kind : preset && preset.kind) === 'schedule' ? 'selected' : ''}>One person’s schedule (bride or groom)</option><option value="document" ${r && r.kind === 'document' ? 'selected' : ''}>Document or note</option></select></label>
+      <label class="f" id="whoBox">Whose schedule<select id="rw"><option value="p1" ${b.who !== 'p2' ? 'selected' : ''}>${esc(whoName('p1'))}</option><option value="p2" ${b.who === 'p2' ? 'selected' : ''}>${esc(whoName('p2'))}</option></select></label></div>
       <div id="rosBox"></div>
       <label class="f">Note or details<textarea id="rx" placeholder="Anything you want them to read">${esc(b.text || '')}</textarea></label>
       <label class="f">Link (Canva, Google Doc, PDF) <input type="url" id="rl" value="${esc(r ? r.link || '' : '')}" placeholder="https://"></label>
       ${isNew ? '' : `<label class="f">Message about this version<input type="text" id="rm" placeholder="What changed?"></label>`}
-      <div class="actions"><button class="btn primary" id="rs">${isNew ? 'Share for review' : 'Share new version'}</button></div>`);
-    const box = m.querySelector('#rosBox'), kind = m.querySelector('#rk');
+      <div class="actions"><button class="btn primary" id="rs">${isNew || wasDraft ? 'Share for review' : 'Share new version'}</button><button class="btn" id="rdft">${wasDraft ? 'Save the draft' : 'Save as a draft (only you see it)'}</button></div>`);
+    const box = m.querySelector('#rosBox'), kind = m.querySelector('#rk'), whoBox = m.querySelector('#whoBox');
     const drawRows = () => {
-      box.hidden = kind.value !== 'run-of-show';
+      box.hidden = kind.value !== 'run-of-show' && kind.value !== 'schedule'; whoBox.hidden = kind.value !== 'schedule';
       box.innerHTML = `<div class="ros-edit"><div class="dim" style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Time · What's happening · Notes</div>${rows.map((x, i) => `<div class="r" data-i="${i}"><input type="text" data-rf="time" value="${esc(x.time)}" placeholder="4:30 PM"><input type="text" data-rf="title" value="${esc(x.title)}" placeholder="Guests arrive"><input type="text" data-rf="notes" value="${esc(x.notes)}" placeholder="Notes"><button class="btn sm danger" data-rx="${i}" aria-label="Remove row">✕</button></div>`).join('')}<div><button class="btn sm" id="addRow">Add a row</button></div></div>`;
       box.querySelectorAll('[data-rf]').forEach(inp => inp.addEventListener('input', () => { rows[+inp.closest('[data-i]').dataset.i][inp.dataset.rf] = inp.value; }));
       box.querySelectorAll('[data-rx]').forEach(btn => btn.addEventListener('click', () => { rows.splice(+btn.dataset.rx, 1); if (!rows.length) rows.push({ time: '', title: '', notes: '' }); drawRows(); }));
       box.querySelector('#addRow').addEventListener('click', () => { rows.push({ time: '', title: '', notes: '' }); drawRows(); const ins = box.querySelectorAll('[data-rf="time"]'); ins[ins.length - 1].focus(); });
     };
     kind.addEventListener('change', drawRows); drawRows();
-    m.querySelector('#rs').addEventListener('click', async () => {
+    const save = async draft => {
       const title = m.querySelector('#rt').value.trim(); if (!title) return toast('Add a title.');
       const body = { text: m.querySelector('#rx').value.trim() };
-      if (kind.value === 'run-of-show') body.rows = rows.filter(x => x.time || x.title || x.notes);
-      const patch = { title, kind: kind.value, body, link: m.querySelector('#rl').value.trim(), status: 'pending', updated_at: new Date().toISOString() };
+      if (kind.value === 'run-of-show' || kind.value === 'schedule') body.rows = rows.filter(x => x.time || x.title || x.notes);
+      if (kind.value === 'schedule') { body.who = m.querySelector('#rw').value; body.name = whoName(body.who); }
+      const patch = { title, kind: kind.value, body, link: m.querySelector('#rl').value.trim(), status: draft ? 'draft' : 'pending', updated_at: new Date().toISOString() };
       if (r && r.kind === 'design') { patch.kind = 'design'; body.image_path = b.image_path; }
       try {
+        if (draft || wasDraft) {
+          if (isNew) await DB.insert('reviews', Object.assign({ client_id: state.cur.id, version: 1 }, patch));
+          else await DB.update('reviews', r.id, patch);
+          if (!draft) pingNotify();
+          closeModal(); toast(draft ? 'Saved as a draft. Only you can see it.' : 'Shared! They’ll get an email.'); await loadData(); draw(); return;
+        }
         if (isNew) await DB.insert('reviews', Object.assign({ client_id: state.cur.id, version: 1 }, patch));
         else {
           await DB.update('reviews', r.id, Object.assign(patch, { version: (r.version || 1) + 1 }));
@@ -3555,7 +3626,9 @@ async function startAdmin() {
         }
         pingNotify(); closeModal(); toast(isNew ? 'Shared. It shows as "Needs your review" in their portal, and they’ll get an email.' : 'New version shared for review. They’ll get an email.'); await loadData(); draw();
       } catch (e) { toast(errMsg(e)); }
-    });
+    };
+    m.querySelector('#rs').addEventListener('click', () => save(false));
+    m.querySelector('#rdft').addEventListener('click', () => save(true));
   }
   // Mak personalizes the welcome email (name, event, date) and sees exactly what will be sent.
   function welcomeEditor(c) {
