@@ -636,11 +636,12 @@ function defaultRehearsalRows(start) {
 // The plan as sections: each pair, each processional and recessional step, and each line of the timeline.
 function rehearsalSections(r, people) {
   const b = r.body || {}, byId = {}; (people || []).forEach(p => { byId[p.id] = p; });
-  const face = (id, name, role) => { const p = byId[id], n = (p && p.name) || name || ''; if (!n) return `<span class="pp solo"><span class="avatar"><span>–</span></span><b>Walks solo</b></span>`;
-    const det = (p && p.details) || {}; return `<span class="pp">${avatarHTML(p && (p.photo_thumb || p.photo), n[0], '')}<b>${esc(n)}</b><span class="sub">${esc([(p && p.role) || role, det.knows].filter(Boolean).join(' · '))}</span></span>`; };
+  const face = (id, name, role) => { const p = byId[id], n = (p && walkName(p)) || name || ''; if (!n) return `<span class="pp solo"><span class="avatar"><span>–</span></span><b>Walks solo</b></span>`;
+    const det = (p && p.details) || {}, ph = p && personIsPlaceholder(p);
+    return `<span class="pp${ph ? ' todo' : ''}">${avatarHTML(p && (p.photo_thumb || p.photo), ph ? '?' : n[0], '')}<b>${esc(n)}</b><span class="sub">${esc(ph ? 'Name to come' : [(p && p.role) || role, det.knows].filter(Boolean).join(' · '))}</span></span>`; };
   const step = (x, i) => `<span style="flex:none;width:34px;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums">${i + 1}.</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span>`;
   const out = [];
-  (b.pairs || []).forEach((x, i) => { const an = (byId[x.a] && byId[x.a].name) || x.an || '', bn = (byId[x.b] && byId[x.b].name) || x.bn || '';
+  (b.pairs || []).forEach((x, i) => { const an = (byId[x.a] && walkName(byId[x.a])) || x.an || '', bn = (byId[x.b] && walkName(byId[x.b])) || x.bn || '';
     out.push({ key: 'pair' + i, head: i === 0 ? ['Walking together', 'In walking order: pair 1 walks first.'] : null, label: `Pair ${i + 1}: ${[an, bn].filter(Boolean).join(' & ') || 'open'}`,
       html: `<span class="pair"><span class="pair-n">${i + 1}</span>${face(x.a, x.an, x.ar)}<span class="amp">&amp;</span>${face(x.b, x.bn, x.br)}</span>` }); });
   (b.proc || []).forEach((x, i) => out.push({ key: 'proc' + i, head: i === 0 ? ['Processional', 'The walk in, in order.'] : null, label: `Processional ${i + 1}: ${x.title}`, html: step(x, i) }));
@@ -655,45 +656,199 @@ function rehearsalSections(r, people) {
    requests stay together and the rest are paired up automatically. Once Mak shares a rehearsal plan, its pairs are used.
    Tap anyone to open their card; the empty officiant, usher and flower girl spots are add buttons. */
 const walkName = p => { const n = String((p && p.name) || '').trim(); return personIsPlaceholder(p) ? n.replace(/^add\s+(your\s+)?/i, '').replace(/^./, s => s.toUpperCase()) : n; };
-function walkingOrderHTML(c, people, pairs) {
+// The steps, as data, so the screen and the PDF download show exactly the same order.
+function walkSteps(c, people, pairs) {
   const ps = people || [], byId = {}; ps.forEach(p => { byId[p.id] = p; });
   const n1 = sideName(c, 'p1'), n2 = sideName(c, 'p2');
   const party = ps.filter(p => p.grp === 'party'), s1 = party.filter(p => p.side !== 'p2'), s2 = party.filter(p => p.side === 'p2');
   const groom = /^groomsm/.test(partyWord(c, 'p2', s2)), bride = /^bridesmaid/.test(partyWord(c, 'p1', s1));
   const role = (g, r) => ps.filter(p => p.grp === g && p.role === r);
-  const who = p => { const ph = personIsPlaceholder(p); return `<button class="wk-p${ph ? ' todo' : ''}" data-person="${esc(p.id)}">${avatarHTML(p.photo_thumb || p.photo, ph ? '?' : (p.name || '?')[0], 'sm')}<span class="wk-pn"><b>${esc(walkName(p))}</b>${ph ? '<span class="sub">Name to come</span>' : ''}</span></button>`; };
-  const couple = n => `<span class="wk-p">${avatarHTML(null, (n || '?')[0], 'sm')}<span class="wk-pn"><b>${esc(n)}</b></span></span>`;
-  const add = (grp, r, label) => `<button class="wk-add" data-add="${esc(grp)}" data-role="${esc(r)}"><span class="plus">+</span>${esc(label)}</button>`;
-  const face = (id, name, r) => { const p = byId[id];
-    if (!p && !name) return `<span class="pp solo"><span class="avatar"><span>–</span></span><b>Walks solo</b></span>`;
-    if (!p) return `<span class="pp">${avatarHTML(null, name[0], '')}<b>${esc(name)}</b><span class="sub">${esc(r || '')}</span></span>`;
-    const ph = personIsPlaceholder(p);
-    return `<button class="pp${ph ? ' todo' : ''}" data-person="${esc(p.id)}">${avatarHTML(p.photo_thumb || p.photo, ph ? '?' : (p.name || '?')[0], '')}<b>${esc(walkName(p))}</b><span class="sub">${esc(ph ? 'Name to come' : (p.role || r || ''))}</span></button>`; };
+  const per = p => ({ id: p.id, name: walkName(p), role: p.role || '', photo: p.photo_thumb || p.photo || '', todo: personIsPlaceholder(p) });
+  const side = (id, name, r) => byId[id] ? per(byId[id]) : name ? { id: '', name, role: r || '', photo: '', todo: false } : null;
   const steps = [];
   const off = role('ceremony', 'Officiant'), ush = role('ceremony', 'Usher');
-  steps.push({ lbl: 'Officiant', html: off.length ? off.map(who).join('') : add('ceremony', 'Officiant', 'Add your officiant'), note: 'Takes their place at the front' });
-  const fam = [], of = (g, s) => ps.filter(p => p.grp === g && (p.side || 'p1') === s);
+  steps.push({ lbl: 'Officiant', who: off.map(per), add: off.length ? null : { grp: 'ceremony', role: 'Officiant', label: 'Add your officiant' }, note: 'Takes their place at the front' });
+  const fam = [], of = (g, sd) => ps.filter(p => p.grp === g && (p.side || 'p1') === sd);
   if (of('grandparents', 'p2').length) fam.push(`${n2}’s grandparents`);
   if (of('grandparents', 'p1').length) fam.push(`${n1}’s grandparents`);
   if (of('parents', 'p2').length) fam.push(`${n2}’s parents`);
   if (of('parents', 'p1').length) fam.push(`${n1}’s parents (seated last)`);
-  steps.push({ lbl: ush.length === 1 ? 'Usher' : 'Ushers', html: ush.map(who).join('') + add('ceremony', 'Usher', ush.length ? 'Add an usher' : 'Add your ushers'),
+  steps.push({ lbl: ush.length === 1 ? 'Usher' : 'Ushers', who: ush.map(per), add: { grp: 'ceremony', role: 'Usher', label: ush.length ? 'Add an usher' : 'Add your ushers' },
     note: fam.length ? 'Walk in and seat the family: ' + fam.join(', then ') : 'Walk in and seat the family: grandparents first, then parents' });
-  steps.push({ lbl: groom ? 'The groom' : n2, html: couple(n2), note: groom ? 'Takes his place at the front with the officiant' : 'Takes their place at the front with the officiant' });
+  steps.push({ lbl: groom ? 'The groom' : n2, couple: n2, note: groom ? 'Takes his place at the front with the officiant' : 'Takes their place at the front with the officiant' });
   const list = (pairs || []).filter(x => x.a || x.b || x.an || x.bn);
   if (list.length) list.forEach((x, i) => {
-    const honor = [x.a, x.b].some(id => HONOR_ROLES.includes((byId[id] || {}).role)) || HONOR_ROLES.includes(x.ar) || HONOR_ROLES.includes(x.br);
-    steps.push({ pair: true, first: i === 0, lbl: `Pair ${i + 1}${honor ? ' · honor attendants' : ''}${(x.a || x.an) && (x.b || x.bn) ? '' : ' · walks solo'}`,
-      html: `<span class="pair">${face(x.a, x.an, x.ar)}<span class="amp">&amp;</span>${face(x.b, x.bn, x.br)}</span>` });
+    const a = side(x.a, x.an, x.ar), b = side(x.b, x.bn, x.br);
+    const honor = [a, b].some(v => v && HONOR_ROLES.includes(v.role));
+    steps.push({ pair: [a, b], first: i === 0, lbl: `Pair ${i + 1}${honor ? ' · honor attendants' : ''}${a && b ? '' : ' · walks solo'}` });
   });
-  else steps.push({ lbl: 'Wedding party', html: '', note: 'Add your bridesmaids and groomsmen below, and your pairs show up here.' });
+  else steps.push({ lbl: 'Wedding party', note: 'Add your bridesmaids and groomsmen below, and your pairs show up here.' });
   const rb = role('little', 'Ring bearer'), fg = role('little', 'Flower girl');
-  if (rb.length) steps.push({ lbl: rb.length > 1 ? 'Ring bearers' : 'Ring bearer', html: rb.map(who).join(''), note: 'Right before the flower girls' });
-  if (fg.length) steps.push({ lbl: fg.length > 1 ? 'Flower girls' : 'Flower girl', html: fg.map(who).join(''), note: 'A parent waits at the front row to scoop them up' });
-  if (!rb.length && !fg.length) steps.push({ lbl: 'Ring bearers & flower girls', html: add('little', '', 'Add a flower girl or ring bearer'), note: 'Not having any? Just skip this one.' });
-  steps.push({ lbl: bride ? 'The bride' : n1, html: couple(n1), note: 'Last down the aisle. Everyone stands!' });
-  return `<div class="walk">${steps.map((s, i) => `<div class="wk-step${s.pair ? ' is-pair' : ''}"><span class="wk-n">${i + 1}</span><div class="wk-body">
-      <span class="wk-lbl">${esc(s.lbl)}</span>${s.first ? `<div class="wk-sides"><span>${esc(n1)}’s side</span><span>${esc(n2)}’s side</span></div>` : ''}${s.html ? `<div class="wk-who">${s.html}</div>` : ''}${s.note ? `<span class="wk-note">${esc(s.note)}</span>` : ''}</div></div>`).join('')}</div>`;
+  if (rb.length) steps.push({ lbl: rb.length > 1 ? 'Ring bearers' : 'Ring bearer', who: rb.map(per), note: 'Right before the flower girls' });
+  if (fg.length) steps.push({ lbl: fg.length > 1 ? 'Flower girls' : 'Flower girl', who: fg.map(per), note: 'A parent waits at the front row to scoop them up' });
+  if (!rb.length && !fg.length) steps.push({ lbl: 'Ring bearers & flower girls', add: { grp: 'little', role: '', label: 'Add a flower girl or ring bearer' }, note: 'Not having any? Just skip this one.' });
+  steps.push({ lbl: bride ? 'The bride' : n1, couple: n1, note: 'Last down the aisle. Everyone stands!' });
+  return { steps, n1, n2 };
+}
+function walkingOrderHTML(c, people, pairs) {
+  const { steps, n1, n2 } = walkSteps(c, people, pairs);
+  const av = v => avatarHTML(v.photo, v.todo ? '?' : (v.name || '?')[0], 'sm');
+  const who = v => v.id ? `<button class="wk-p${v.todo ? ' todo' : ''}" data-person="${esc(v.id)}">${av(v)}<span class="wk-pn"><b>${esc(v.name)}</b>${v.todo ? '<span class="sub">Name to come</span>' : ''}</span></button>`
+    : `<span class="wk-p">${av(v)}<span class="wk-pn"><b>${esc(v.name)}</b></span></span>`;
+  const add = a => a ? `<button class="wk-add" data-add="${esc(a.grp)}" data-role="${esc(a.role)}"><span class="plus">+</span>${esc(a.label)}</button>` : '';
+  const face = v => {
+    if (!v) return `<span class="pp solo"><span class="avatar"><span>–</span></span><b>Walks solo</b></span>`;
+    const inner = `${avatarHTML(v.photo, v.todo ? '?' : (v.name || '?')[0], '')}<b>${esc(v.name)}</b><span class="sub">${esc(v.todo ? 'Name to come' : v.role)}</span>`;
+    return v.id ? `<button class="pp${v.todo ? ' todo' : ''}" data-person="${esc(v.id)}">${inner}</button>` : `<span class="pp">${inner}</span>`; };
+  return `<div class="walk">${steps.map((s, i) => {
+    const html = s.pair ? `<span class="pair">${face(s.pair[0])}<span class="amp">&amp;</span>${face(s.pair[1])}</span>`
+      : s.couple ? who({ name: s.couple, photo: '', todo: false }) : (s.who || []).map(who).join('') + add(s.add);
+    return `<div class="wk-step${s.pair ? ' is-pair' : ''}"><span class="wk-n">${i + 1}</span><div class="wk-body">
+      <span class="wk-lbl">${esc(s.lbl)}</span>${s.first ? `<div class="wk-sides"><span>${esc(n1)}’s side</span><span>${esc(n2)}’s side</span></div>` : ''}${html ? `<div class="wk-who">${html}</div>` : ''}${s.note ? `<span class="wk-note">${esc(s.note)}</span>` : ''}</div></div>`; }).join('')}</div>`;
+}
+
+/* Timelines (Mak, Dec 16, 2026): a real timeline, a dot beside each time on one line, under her logo with the couple, the
+   venue, its address and the hours. The rehearsal timeline and the wedding-day timeline use it, on screen and in the PDF. */
+const LOGO_HTML = `<span class="tl-logo"><span class="m">M</span><span><b>MAK<span>(e)</span> It Happen</b><small>MOMENTS, LLC</small></span></span>`;
+const venueSplit = v => { const t = String(v || '').trim(), i = t.indexOf(','); return i > 0 ? [t.slice(0, i).trim(), t.slice(i + 1).trim()] : [t, '']; };
+function timelineCardHTML(t) {
+  return `<div class="tl-card">
+    <div class="tl-head">${LOGO_HTML}
+      <div class="tl-title">${esc(t.title)}</div>
+      ${t.names ? `<div class="tl-names">${esc(t.names)}</div>` : ''}
+      ${t.day || t.hours ? `<div class="tl-meta">${[t.day, t.hours].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
+      ${t.venue || t.address ? `<div class="tl-meta">${[t.venue, t.address].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
+    </div>
+    ${(t.rows || []).length ? `<ol class="tl">${t.rows.map(x => `<li><span class="tl-time">${esc(x.time || '')}</span><span class="tl-dot" aria-hidden="true"></span><div class="tl-body"><b>${esc(x.title || '')}</b>${x.notes ? `<span>${esc(x.notes)}</span>` : ''}</div></li>`).join('')}</ol>` : `<p class="tl-empty">${esc(t.empty || 'Mak is filling in the times.')}</p>`}
+  </div>`;
+}
+
+/* Downloads (Mak, Dec 16, 2026): the Rehearsal tab and the Timeline tab each download as a PDF with her logo, for the couple
+   and anyone they share it with. Each tab leaves what it showed in DL; the PDF tool (jsPDF) loads only when someone taps. */
+const DL = {};
+let jsPDFp = null;
+const loadJsPDF = () => jsPDFp || (jsPDFp = new Promise((ok, no) => {
+  if (window.jspdf) return ok(window.jspdf);
+  const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+  sc.onload = () => window.jspdf ? ok(window.jspdf) : (jsPDFp = null, no(new Error('The PDF maker didn’t load. Try again in a moment.')));
+  sc.onerror = () => { jsPDFp = null; no(new Error('Couldn’t load the PDF maker. Check your connection and try again.')); };
+  document.head.appendChild(sc);
+}));
+const pdfText = v => String(v ?? '').replace(/[‘’′]/g, "'").replace(/[“”″]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/&amp;/g, '&').replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
+const pdfFileName = (names, what) => (pdfText(names).replace(/&/g, 'and').replace(/[^A-Za-z0-9 ._-]/g, '').replace(/\s+/g, ' ').trim() + ' ' + what).trim() + '.pdf';
+async function downloadPDF(kind) {
+  const x = DL[kind]; if (!x) return;
+  const lib = await loadJsPDF();
+  const doc = new lib.jsPDF({ unit: 'pt', format: 'letter' });
+  const W = 612, H = 792, M = 50, BOT = H - 58;
+  const INK = [17, 17, 17], TEAL = [18, 127, 119], AQUA = [79, 201, 192], MUTED = [102, 100, 97], DIM = [143, 140, 134], FRAME = [205, 235, 231], SEP = [236, 233, 227];
+  const t = x.tl, TITLE = x.title || t.title; let y = M;
+  const col = c => doc.setTextColor(c[0], c[1], c[2]);
+  const font = (f, st, sz) => { doc.setFont(f, st); doc.setFontSize(sz); };
+  const logo = (x0, y0) => {
+    doc.setFillColor(AQUA[0], AQUA[1], AQUA[2]); doc.roundedRect(x0, y0, 30, 30, 7, 7, 'F');
+    font('helvetica', 'bold', 19); col([34, 38, 42]); doc.text('M', x0 + 15, y0 + 21.5, { align: 'center' });
+    const lx = x0 + 40; font('helvetica', 'bold', 16); col(INK); doc.text('MAK', lx, y0 + 15);
+    let w = doc.getTextWidth('MAK'); col(AQUA); doc.text('(e)', lx + w, y0 + 15); w += doc.getTextWidth('(e)'); col(INK); doc.text(' It Happen', lx + w, y0 + 15);
+    font('helvetica', 'bold', 6.5); col([154, 161, 162]); doc.text('MOMENTS, LLC', lx, y0 + 26, { charSpace: 1.4 });
+  };
+  const head = first => {
+    logo(M, y);
+    font('helvetica', 'normal', 8.5); col(DIM); doc.text(pdfText(t.names || ''), W - M, y + 12, { align: 'right' });
+    doc.text(pdfText(first ? (CFG.SITE_URL || '').replace(/^https?:\/\//, '').replace(/\/$/, '') : TITLE + ' (continued)'), W - M, y + 24, { align: 'right' });
+    y += first ? 60 : 50;
+    if (!first) return;
+    font('times', 'italic', 28); col(TEAL); doc.text(pdfText(TITLE), M, y + 8); y += 30;
+    if (t.names) { font('times', 'normal', 18); col(INK); doc.text(pdfText(t.names), M, y + 4); y += 20; }
+    font('helvetica', 'normal', 10); col(MUTED);
+    [[t.day, t.hours], [t.venue, t.address]].forEach(l => { const s2 = l.filter(Boolean).join('  ·  '); if (s2) { doc.text(pdfText(s2), M, y + 4); y += 15; } });
+    doc.setDrawColor(FRAME[0], FRAME[1], FRAME[2]); doc.setLineWidth(1); doc.line(M, y + 6, W - M, y + 6); y += 24;
+  };
+  const room = h => { if (y + h > BOT) { doc.addPage(); y = M; head(false); return true; } return false; };
+  // A heading never sits alone at the bottom of a page: it moves with room for its first row.
+  const section = (label, sub, next = 70) => {
+    room(44 + next); doc.setDrawColor(TEAL[0], TEAL[1], TEAL[2]); doc.setLineWidth(0.8); doc.line(M, y + 3.5, M + 24, y + 3.5);
+    font('helvetica', 'bold', 8.5); col(TEAL); doc.text(pdfText(label).toUpperCase(), M + 32, y + 6, { charSpace: 1.5 }); y += 16;
+    if (sub) { font('helvetica', 'normal', 9); col(DIM); doc.text(pdfText(sub), M, y + 4); y += 14; }
+    y += 6;
+  };
+  const avatar = (v, cx, cy, r) => {
+    let drawn = false;
+    if (v && v.photo && /^data:image\/(jpe?g|png)/i.test(v.photo)) {
+      try { doc.saveGraphicsState(); doc.circle(cx, cy, r, null); doc.clip(); doc.discardPath(); doc.addImage(v.photo, /png/i.test(v.photo.slice(0, 20)) ? 'PNG' : 'JPEG', cx - r, cy - r, r * 2, r * 2); doc.restoreGraphicsState(); drawn = true; }
+      catch (e) { try { doc.restoreGraphicsState(); } catch (e2) {} }
+    }
+    if (!drawn) { const g = v && v.todo ? [190, 187, 180] : INK; doc.setFillColor(g[0], g[1], g[2]); doc.circle(cx, cy, r, 'F'); font('times', 'bold', r * 0.95); col([255, 255, 255]); doc.text(v ? (v.todo ? '?' : pdfText(v.name || '?')[0] || '?') : '-', cx, cy + r * 0.33, { align: 'center' }); }
+  };
+  const wrap = (txt, w) => doc.splitTextToSize(pdfText(txt), w);
+  head(true);
+  if (x.walk) {
+    section('Walking order', 'Everyone who walks down the aisle, first to last.');
+    const { steps, n1, n2 } = x.walk, L = M + 34, mid = (L + W - M) / 2;
+    steps.forEach((st, i) => {
+      font('helvetica', 'normal', 9.5); const noteL = st.note ? wrap(st.note, W - M - L) : [];
+      const h = (st.pair ? 58 : 34) + noteL.length * 12 + (st.first ? 14 : 0);
+      room(h);
+      doc.setFillColor(i === 0 || i === steps.length - 1 ? TEAL[0] : INK[0], i === 0 || i === steps.length - 1 ? TEAL[1] : INK[1], i === 0 || i === steps.length - 1 ? TEAL[2] : INK[2]);
+      doc.circle(M + 10, y + 8, 9.5, 'F'); font('helvetica', 'bold', 9); col([255, 255, 255]); doc.text(String(i + 1), M + 10, y + 11.2, { align: 'center' });
+      font('helvetica', 'bold', 7.5); col(TEAL); doc.text(pdfText(st.lbl).toUpperCase(), L, y + 6, { charSpace: 1.2 });
+      let yy = y + 14;
+      if (st.first) { font('helvetica', 'normal', 7); col(DIM); doc.text(pdfText(n1 + "'s side").toUpperCase(), L + (mid - L) / 2, yy + 6, { align: 'center', charSpace: 1 }); doc.text(pdfText(n2 + "'s side").toUpperCase(), mid + (W - M - mid) / 2, yy + 6, { align: 'center', charSpace: 1 }); yy += 14; }
+      if (st.pair) {
+        st.pair.forEach((v, k) => { const cx = k ? mid + 22 : L + 14;
+          avatar(v, cx, yy + 15, 13);
+          font('helvetica', 'bold', 11); col(v && !v.todo ? INK : MUTED); doc.text(pdfText(v ? v.name : 'Walks solo'), cx + 20, yy + 13);
+          if (v) { font('helvetica', 'normal', 8.5); col(v.todo ? [138, 90, 0] : MUTED); doc.text(pdfText(v.todo ? 'Name to come' : v.role), cx + 20, yy + 25); } });
+        font('times', 'italic', 16); col(TEAL); doc.text('&', mid - 4, yy + 19, { align: 'center' }); yy += 36;
+      } else {
+        const names = st.couple ? [st.couple] : (st.who || []).map(v => v.name + (v.todo ? ' (name to come)' : ''));
+        font('helvetica', names.length ? 'bold' : 'italic', 11); col(names.length ? INK : DIM);
+        const nl = wrap(names.length ? names.join(', ') : (st.add ? 'To be added' : ''), W - M - L);
+        if (nl.length && nl[0]) { doc.text(nl, L, yy + 6); yy += nl.length * 13 + 2; }
+      }
+      if (noteL.length) { font('helvetica', 'normal', 9.5); col(MUTED); doc.text(noteL, L, yy + 5); yy += noteL.length * 12; }
+      y = yy + 10;
+      if (i < steps.length - 1) { doc.setDrawColor(SEP[0], SEP[1], SEP[2]); doc.setLineWidth(0.6); doc.line(L, y - 4, W - M, y - 4); }
+    });
+    y += 8;
+  }
+  if ((t.rows || []).length) {
+    section(x.walk ? 'Rehearsal timeline' : 'Timeline', t.day ? pdfText(t.day) + (t.hours ? ', ' + pdfText(t.hours) : '') : '');
+    const TX = M + 64, DX = M + 78, BX = M + 92, BW = W - M - BX; let prev = null;
+    t.rows.forEach((r, i) => {
+      font('helvetica', 'normal', 9.5); const nl = r.notes ? wrap(r.notes, BW) : [];
+      font('helvetica', 'bold', 11); const tl = wrap(r.title || '', BW);
+      const h = 8 + tl.length * 13 + nl.length * 12 + 14;
+      room(h);
+      font('helvetica', 'bold', 10); col(TEAL); doc.text(pdfText(r.time || ''), TX, y + 9, { align: 'right' });
+      const pg = doc.getCurrentPageInfo().pageNumber;
+      if (prev && prev.pg === pg) { doc.setDrawColor(FRAME[0], FRAME[1], FRAME[2]); doc.setLineWidth(1.2); doc.line(DX, prev.y + 5.5, DX, y + 0.5); }
+      prev = { pg, y: y + 6 };
+      doc.setFillColor(255, 255, 255); doc.circle(DX, y + 6, 5.2, 'F'); doc.setFillColor(AQUA[0], AQUA[1], AQUA[2]); doc.circle(DX, y + 6, 3.6, 'F');
+      font('helvetica', 'bold', 11); col(INK); doc.text(tl, BX, y + 9); let yy = y + 9 + tl.length * 13;
+      if (nl.length) { font('helvetica', 'normal', 9.5); col(MUTED); doc.text(nl, BX, yy + 1); }
+      y += h;
+    });
+  }
+  if ((x.rec || []).length) {
+    section('Walking out', 'The recessional, in order.');
+    x.rec.forEach((r, i) => {
+      font('helvetica', 'normal', 9.5); const nl = r.notes ? wrap(r.notes, W - M - (M + 24)) : [];
+      room(20 + nl.length * 12);
+      font('helvetica', 'bold', 10); col(TEAL); doc.text(i + 1 + '.', M, y + 9);
+      font('helvetica', 'bold', 11); col(INK); doc.text(pdfText(r.title || ''), M + 24, y + 9);
+      if (nl.length) { font('helvetica', 'normal', 9.5); col(MUTED); doc.text(nl, M + 24, y + 22); }
+      y += 20 + nl.length * 12;
+    });
+  }
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i); doc.setDrawColor(SEP[0], SEP[1], SEP[2]); doc.setLineWidth(0.6); doc.line(M, H - 40, W - M, H - 40);
+    font('helvetica', 'normal', 8); col(DIM);
+    doc.text(pdfText(`MAK(e) It Happen Moments, LLC  ·  ${CFG.EMAIL || ''}  ·  ${CFG.PHONE || ''}`), M, H - 26);
+    doc.text(`Page ${i} of ${n}`, W - M, H - 26, { align: 'right' });
+  }
+  doc.save(pdfFileName(t.names, x.file));
 }
 const sectionHeadHTML = h => h ? `<div class="rn-head"><b>${esc(h[0])}</b>${h[1] ? `<span>${esc(h[1])}</span>` : ''}</div>` : '';
 // Rows grouped into lists, with a heading wherever a section starts a new part (pairs, processional…).
@@ -1116,13 +1271,17 @@ const fillBarHTML = seg => `<div class="fill-bar">
     ${CFG.AI_FILL ? `<button class="btn" data-fill="words" data-fseg="${esc(seg)}">${ICONS.pen}<span>Tell it in your own words</span></button>` : ''}</div>
     <p class="fill-note">Pick people from your phone: their name, number and photo (if you’ve saved one) fill in for you.${CFG.AI_FILL ? ' Or just tell me who’s who, like “my sister Amy is my maid of honor.”' : ''}</p>
     <p class="fill-note fill-soc"><b>Got their Instagram or Facebook?</b> Tap anyone below to add it, so Mak can put faces to names.</p></div>`;
+const DROPS_OPEN = new Set();
 function peopleHTML(c, people, about, seg, admin, noDone, opts = {}) {
   const a = ans(about), done = a.done || {};
   const bar = admin ? '' : fillBarHTML(seg);
   const row = p => `<button class="row" data-person="${esc(p.id)}">${avatarHTML(p.photo, (p.name || '?')[0], 'sm')}<span class="grow"><b>${esc(p.name)}</b><span class="sub">${esc(personLabel(c, p))}${personFacts(p).length ? ' · ' + personFacts(p).map(esc).join(' · ') : ''}</span></span>${tapCueHTML(personIsPlaceholder(p) ? 'Fill in' : 'Edit', personIsPlaceholder(p))}</button>`;
   const addRow = (add, note) => `<button class="row add-row" data-add="${esc(add.grp)}" data-side="${esc(add.side || '')}" data-role="${esc(add.role || '')}"><span class="plus">+</span><span class="grow"><b style="color:var(--tint)">${esc(add.label)}</b>${note ? `<span class="sub">${esc(note)}</span>` : ''}</span></button>`;
-  const block = (title, list, add, note) => `<div class="section-title">${esc(title)}${list.length ? ` · ${list.length}` : ''}</div>
-    <div class="list">${list.sort(byPerson).map(row).join('')}${(Array.isArray(add) ? add : [add]).map((x, i) => addRow(x, i ? '' : note)).join('')}</div>`;
+  const inner = (list, add, note) => `<div class="list">${list.sort(byPerson).map(row).join('')}${(Array.isArray(add) ? add : [add]).map((x, i) => addRow(x, i ? '' : note)).join('')}</div>`;
+  // On the Rehearsal tab, under the walking order and timeline, each group is a dropdown (Mak, Dec 16, 2026). Open ones stay open.
+  const block = (title, list, add, note) => opts.reh ? `<details class="pdrop" data-dk="${esc(title)}" ${DROPS_OPEN.has(title) ? 'open' : ''}><summary><span class="pd-t">${esc(title)}</span><span class="pd-n">${list.length ? list.length : 'Add'}</span><span class="pd-chev" aria-hidden="true"></span></summary>${inner(list, add, note)}</details>`
+    : `<div class="section-title">${esc(title)}${list.length ? ` · ${list.length}` : ''}</div>
+    ${inner(list, add, note)}`;
   const of = (grp, side) => people.filter(p => p.grp === grp && (!side || (p.side || 'p1') === side));
   // Officiant, ushers & readers (Mak, Dec 16, 2026): its own "Add an usher" in every portal, and "Add your officiant" until there is one.
   const cer = of('ceremony'), cerAdd = [...(cer.some(p => p.role === 'Officiant') ? [] : [{ grp: 'ceremony', role: 'Officiant', label: 'Add your officiant' }]),
@@ -1460,6 +1619,7 @@ function wireAbout(root, c, state, { admin, preview, onSaved }) {
     const a = collect(); a.done = Object.assign({}, a.done, { [b.dataset.done]: true });
     if (await save({ answers: a }, true)) { toast(admin ? 'Marked done' : 'Thank you! That’s checked off.'); onSaved(); }
   }));
+  root.querySelectorAll('details[data-dk]').forEach(el => el.addEventListener('toggle', () => { if (el.open) DROPS_OPEN.add(el.dataset.dk); else DROPS_OPEN.delete(el.dataset.dk); }));
   root.querySelectorAll('[data-person]').forEach(b => b.addEventListener('click', () => openPerson({ c, p: state.people.find(x => x.id === b.dataset.person), admin, preview, onSaved })));
   root.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => openPerson({ c, grp: b.dataset.add, side: b.dataset.side, role: b.dataset.role, admin, preview, onSaved })));
   root.querySelectorAll('[data-fill]').forEach(b => b.addEventListener('click', () => (b.dataset.fill === 'words' ? fillFromWords : fillFromContacts)(c, b.dataset.fseg, { admin, preview, onSaved })));
@@ -1985,10 +2145,13 @@ function renderClient(root, c, d, reload, preview) {
       const wed = isWedding(c), dayWord = wed ? 'wedding day' : 'event day';
       const ros = [...d.reviews].filter(r => r.kind === 'run-of-show').sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];
       const rosRows = ros && Array.isArray((ros.body || {}).rows) ? ros.body.rows.filter(x => x.time || x.title) : [];
-      const rosHTML = ros ? `<div class="list ros-list">
-          <div class="row ros-head"><span class="grow"><b>${esc(ros.title)}</b><span class="sub">${c.event_date ? esc(fmtDate(c.event_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + ' · ' : ''}${statusPill(ros.status)}${ros.version > 1 ? ` <span class="pill dim">Version ${esc(ros.version)}</span>` : ''}</span></span></div>
-          ${rosRows.map(x => `<div class="row ros-row"><span class="ros-time">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span></div>`).join('') || `<div class="row"><span class="grow muted">Mak is filling in the times.</span></div>`}
-        </div>
+      const [rv, ra] = venueSplit(c.venue), rt = rosRows.map(x => x.time).filter(x => toMin(x) !== null);
+      const rosTl = { title: wed ? 'Wedding day timeline' : 'Event day timeline', names: wed ? coupleNames(c).join(' & ') : [c.name, c.partner].filter(Boolean).join(' & '),
+        day: c.event_date ? fmtDate(c.event_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '', hours: rt.length > 1 ? rt[0] + ' – ' + rt[rt.length - 1] : '', venue: rv, address: ra, rows: rosRows };
+      if (ros && rosRows.length) DL.ros = { file: wed ? 'Wedding Day Timeline' : 'Event Timeline', tl: rosTl }; else delete DL.ros;
+      const rosHTML = ros ? `<p class="hub-note" style="margin-top:0">${esc(ros.title)} · ${statusPill(ros.status)}${ros.version > 1 ? ` <span class="pill dim">Version ${esc(ros.version)}</span>` : ''}</p>
+        ${timelineCardHTML(rosTl)}
+        ${rosRows.length ? `<button class="btn block dl-btn" data-dl="ros" style="margin-top:10px">${ICONS.files.replace('<svg', '<svg width="20" height="20"')} Download your timeline (PDF)</button>` : ''}
         <button class="btn ${ros.status === 'pending' ? 'primary' : ''} block" data-review="${esc(ros.id)}" style="margin-top:10px">${ros.status === 'pending' ? 'Review and approve your timeline' : ros.status === 'changes' ? 'See your requested changes' : 'Open your timeline and comments'}</button>`
         : `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.timeline}</span><span class="grow"><b>Your ${dayWord} timeline goes here</b><span class="sub">This is your run of show: every moment of your ${dayWord}, hour by hour, from ${wed ? 'hair and makeup to your send-off' : 'setup to the last guest out'}. Once you’ve added your details on Home (Let Mak get to know you) and your Team tab, Mak builds it and shares it here for you to review and approve.</span></span></div></div>`;
       return `${title('Your <em>timeline</em>', `Your ${dayWord}, hour by hour.`, 'The big day')}
@@ -2011,36 +2174,37 @@ function renderClient(root, c, d, reload, preview) {
       const paired = new Set(((plan && plan.body && plan.body.pairs) || []).flatMap(x => [x.a, x.b]).filter(Boolean));
       const notPaired = plan && (plan.body || {}).pairs ? d.people.filter(p => p.grp === 'party' && !paired.has(p.id)) : [];
       const partyHTML = `<div class="section-title" id="rehParty">Your wedding party${party.length ? ' · ' + party.length : ''}</div>
-          <p class="hub-note" style="margin-top:0">The same list as your Team tab: add or change someone here or there and it updates in both places.${plan ? '' : ' Mak pairs everyone up from this list.'}</p>
-          ${notPaired.length ? `<div class="tip-card"><b>Not in your pairs yet: ${esc(notPaired.map(p => p.name).join(', '))}</b><span class="dim">Mak sees this and will add ${notPaired.length === 1 ? 'them' : 'everyone'} to an updated plan for you to approve.</span></div>` : ''}
+          <p class="hub-note" style="margin-top:0">Tap a group to open it. It’s the same list as your Team tab: add or change someone here or there and it updates in both places.</p>
+          ${notPaired.length ? `<div class="tip-card"><b>Not in your pairs yet: ${esc(notPaired.map(p => walkName(p)).join(', '))}</b><span class="dim">Mak sees this and will add ${notPaired.length === 1 ? 'them' : 'everyone'} to an updated plan for you to approve.</span></div>` : ''}
           ${peopleHTML(c, d.people, d.about, 'party', false, true, { reh: true })}`;
       const whenHTML = when || (mt && mt.location) ? `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.cal}</span><span class="grow"><b>${esc(when || 'Rehearsal')}</b><span class="sub">${esc((mt && mt.location) || c.venue || '')}${mt && mt.notes ? '<br>' + esc(mt.notes) : ''}</span></span></div></div>` : '';
       // The walking order chart: the shared plan's pairs once there is one, otherwise paired up live from their wedding party.
       const planPairs = plan && Array.isArray(b.pairs) && b.pairs.length ? b.pairs : null;
+      const pairs = planPairs || autoPairs(c, d.people);
       const walkHTML = `<div class="section-title" id="rehWalk">Your walking order</div>
-          <p class="hub-note" style="margin-top:0">Everyone who walks down the aisle, first to last. ${planPairs ? 'The pairs come from your rehearsal plan.' : 'Anyone you said walks together stays together, and the rest are paired up for you. Mak finalizes it in your rehearsal plan for you to approve.'} Tap anyone to add their photo or details.</p>
-          ${walkingOrderHTML(c, d.people, planPairs || autoPairs(c, d.people))}`;
-      const planSecs = plan ? rehearsalSections(plan, d.people).filter(x => !/^pair/.test(x.key)) : [];
-      // The rehearsal-day timeline (Mak, Dec 16, 2026), shown until Mak shares her plan (whose timeline then shows instead):
-      // the standard rehearsal, minute by minute from their start time, plus the rehearsal dinner from their wedding website.
+          <p class="hub-note" style="margin-top:0">Everyone who walks down the aisle, first to last. ${planPairs ? 'The pairs come from your rehearsal plan.' : 'Anyone you said walks together stays together, and the rest are paired up for you. Mak sends the final version to your Review tab to approve.'} Tap anyone to add their photo or details.</p>
+          ${walkingOrderHTML(c, d.people, pairs)}`;
+      // The rehearsal timeline (Mak, Dec 16, 2026): the plan's once Mak shares it, otherwise the standard rehearsal,
+      // minute by minute from their start time, plus the rehearsal dinner from their wedding website.
       const mtTime = mt && mt.starts_at ? new Date(mt.starts_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
       const rehStart = b.start || (ans(d.about).venue || {}).rehStart || mtTime;
+      const planRows = plan && Array.isArray(b.rows) && b.rows.length ? b.rows : null;
+      const tlRows = planRows ? planRows.map(x => Object.assign({}, x)) : defaultRehearsalRows(rehStart || '5:00 PM');
       const rDin = (ans(d.about).events || []).find(x => /rehearsal dinner/i.test(x.title || ''));
-      const tlRows = defaultRehearsalRows(rehStart || '5:00 PM');
-      if (rDin) tlRows.push({ time: rDin.time || '', title: 'Rehearsal dinner', notes: [rDin.place, rDin.notes].filter(Boolean).join(' · ') });
-      const tlDay = st ? fmtDate(st.due_date, { weekday: 'long', month: 'long', day: 'numeric' }) : mt && mt.starts_at ? fmtDate(mt.starts_at, { weekday: 'long', month: 'long', day: 'numeric' }) : 'The day before';
+      if (!planRows && rDin) tlRows.push({ time: rDin.time || '', title: 'Rehearsal dinner', notes: [rDin.place, rDin.notes].filter(Boolean).join(' · ') });
+      const tlDay = st ? fmtDate(st.due_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : mt && mt.starts_at ? fmtDate(mt.starts_at, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : 'The day before the wedding';
+      const [vName, vAddr] = venueSplit((mt && mt.location) || c.venue);
+      const tArr = tlRows.find(x => /^everyone arrives/i.test(x.title || '')) || tlRows[0], tEnd = tlRows.find(x => /wraps/i.test(x.title || '')) || tlRows[tlRows.length - 1];
+      const tl = { title: 'Rehearsal timeline', names: coupleNames(c).join(' & '), day: tlDay, hours: tArr && tEnd && tArr.time && tEnd.time ? tArr.time + ' – ' + tEnd.time : '', venue: vName, address: vAddr, rows: tlRows };
       const timelineHTML = `<div class="section-title" id="rehTimeline">Your rehearsal timeline</div>
-          <p class="hub-note" style="margin-top:0">${esc(tlDay)}, minute by minute. ${rehStart ? '' : 'Times are based on a 5:00 PM start and move once your rehearsal time is set. '}Mak fine-tunes it in your rehearsal plan.</p>
-          <div class="list">${tlRows.map(x => `<div class="row" style="align-items:flex-start"><span class="ros-time">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span></div>`).join('')}</div>`;
-      const body = plan ? `${whenHTML}${walkHTML}
-          <div class="section-title">${esc(plan.title || 'Your rehearsal plan')} ${statusPill(plan.status)}${plan.version > 1 ? ` <span class="pill dim">Version ${esc(plan.version)}</span>` : ''}</div>
+          <p class="hub-note" style="margin-top:0">${planRows ? 'From your rehearsal plan.' : (rehStart ? '' : 'Times are based on a 5:00 PM start and move once your rehearsal time is set. ') + 'Mak sends the final version to your Review tab to approve.'}</p>
+          ${timelineCardHTML(tl)}`;
+      DL.reh = { file: 'Rehearsal Plan', title: 'Rehearsal plan', tl, walk: walkSteps(c, d.people, pairs), rec: plan && Array.isArray(b.rec) && b.rec.length ? b.rec : defaultRecessional(c, d.people, pairs) };
+      const planHTML = plan ? `<div class="section-title">${esc(plan.title || 'Your rehearsal plan')} ${statusPill(plan.status)}${plan.version > 1 ? ` <span class="pill dim">Version ${esc(plan.version)}</span>` : ''}</div>
           ${b.text ? `<div class="tip-card"><p class="eyebrow" style="margin:0">A note from Mak</p>${String(b.text).split(/\n{2,}/).map(p => `<p style="margin:0">${esc(p)}</p>`).join('')}</div>` : ''}
-          <div class="reh-plan">${sectionsHTML(planSecs, x => `<div class="row" style="align-items:flex-start">${x.html}</div>`) || '<div class="list"><div class="row"><span class="grow muted">Mak is filling in the plan.</span></div></div>'}</div>
-          <button class="btn ${plan.status === 'pending' ? 'primary' : ''} block" data-review="${esc(plan.id)}" style="margin-top:14px">${plan.status === 'pending' ? 'Review and approve your rehearsal' : plan.status === 'changes' ? 'See your requested changes' : 'Open your rehearsal plan and comments'}</button>
-          ${partyHTML}`
-        : `${whenHTML}${walkHTML}${timelineHTML}<div class="section-title">Your rehearsal plan</div>
-          <div class="list"><div class="row with-icon"><span class="ico">${ICONS.reh}</span><span class="grow"><b>Your rehearsal plan goes here</b><span class="sub">Your final pairs, the walk in and out, and your rehearsal timeline, all in one place. ${party.length ? 'Mak builds it from your wedding party below' : 'Add your wedding party below, and Mak builds it from there'} and shares it here for you to approve. Want certain people to walk together? Note it on their card and Mak will keep them paired.</span></span></div></div>
-          ${partyHTML}`;
+          <button class="btn ${plan.status === 'pending' ? 'primary' : ''} block" data-review="${esc(plan.id)}" style="margin-top:4px">${plan.status === 'pending' ? 'Review and approve your rehearsal' : plan.status === 'changes' ? 'See your requested changes' : 'Open your rehearsal plan and comments'}</button>` : '';
+      const dlHTML = `<button class="btn block dl-btn" data-dl="reh" style="margin-top:14px">${ICONS.files.replace('<svg', '<svg width="20" height="20"')} Download your rehearsal plan (PDF)</button>`;
+      const body = `${whenHTML}${planHTML}${dlHTML}${walkHTML}${timelineHTML}${partyHTML}`;
       return `${title('Your <em>rehearsal</em>', 'Who walks with who, the order in and out, and how the night before goes.', 'The night before')}
         ${body}`;
     },
@@ -2173,6 +2337,11 @@ function renderClient(root, c, d, reload, preview) {
   root.querySelectorAll('[data-receipt]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openFile(d.files.find(f => f.id === b.dataset.receipt)); }));
   const pv = $('#pvPick'); if (pv) pv.addEventListener('change', () => { sessionStorage.setItem('mak-preview-client', pv.value); reload(); });
   root.querySelectorAll('[data-wev]').forEach(b => b.addEventListener('click', () => openWeddingEvents(c, d.about, { preview, onSaved: saved => { d.about = saved; renderClient(root, c, d, reload, preview); } })));
+  root.querySelectorAll('[data-dl]').forEach(b => b.addEventListener('click', async () => {
+    const was = b.innerHTML; b.disabled = true; b.textContent = 'Making your PDF…';
+    try { await downloadPDF(b.dataset.dl); toast('Downloaded! Check your Downloads (or Files on your phone).'); } catch (e) { toast(errMsg(e)); }
+    finally { b.disabled = false; b.innerHTML = was; }
+  }));
   root.querySelectorAll('[data-review]').forEach(b => b.addEventListener('click', () => preview ? toast('Preview only: your client approves this from their own login.') : openClientReview(d.reviews.find(r => r.id === b.dataset.review), c, d, reload)));
   root.querySelectorAll('[data-file]').forEach(b => b.addEventListener('click', () => openFile(d.files.find(f => f.id === b.dataset.file))));
   if (clientTab === 'plan') wirePlan(root, c, d, reload, preview);
@@ -2824,9 +2993,23 @@ async function startAdmin() {
     const [people, about] = await Promise.all([DB.list('client_people', id).catch(() => []), DB.getAbout(id).catch(() => null)]);
     state.data = { milestones, reviews, comments: comments.filter(cm => reviews.some(r => r.id === cm.review_id)), payments, meetings, vendors, files, notes, links, people, about };
   }
+  // Rehearsal plan (Mak, Dec 16, 2026): once a wedding client's party is in, Mak gets a "ready to send" flag. She checks the
+  // pairs and timeline and taps Send; it goes to their Review tab and they get an email. Never sent without her tap.
+  function rehReady(c, d) {
+    if (!isWedding(c) || !d || !d.people) return null;
+    const party = d.people.filter(p => p.grp === 'party'), plan = [...(d.reviews || [])].filter(r => r.kind === 'rehearsal').sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))[0];
+    if (!plan) {
+      const sides = new Set(party.map(p => p.side === 'p2' ? 'p2' : 'p1'));
+      if (!(sides.size > 1 || (party.length && (ans(d.about).done || {}).people))) return null;
+      return { plan: null, title: 'Rehearsal plan ready to send', text: `${firstName(c.name)}’s wedding party is in (${party.length}). Check the pairs and the rehearsal timeline, then send it to their Review tab. They get an email to approve it or add notes.`, btn: 'Check and send' };
+    }
+    const paired = new Set(((plan.body || {}).pairs || []).flatMap(x => [x.a, x.b]).filter(Boolean)), ids = new Set(d.people.map(p => p.id));
+    const added = party.filter(p => !paired.has(p.id)), gone = ((plan.body || {}).pairs || []).some(x => (x.a && !ids.has(x.a)) || (x.b && !ids.has(x.b)));
+    return added.length || gone ? { plan, title: 'Wedding party changed since the rehearsal plan', text: `${added.length ? 'Not paired yet: ' + added.map(p => p.name).join(', ') + '. ' : ''}${gone ? 'Someone in the plan was removed. ' : ''}Tap Pair them up for me, check it, and share a new version.`, btn: 'Update the plan' } : null;
+  }
   function clientFlags(c) {
     const late = c.id === (state.cur && state.cur.id) && state.data ? overdueSteps(state.data.milestones, state.data.payments).length : 0;
-    return c.id === (state.cur && state.cur.id) && state.data ? [state.data.reviews.some(r => r.status === 'changes') && '<span class="pill red">Changes requested</span>', paymentAlerts(state.data.payments).some(x => x.d < 0) && '<span class="pill red">Payment past due</span>', late && `<span class="pill red">${late} to-do${late === 1 ? '' : 's'} past due</span>`].filter(Boolean).join(' ') : '';
+    return c.id === (state.cur && state.cur.id) && state.data ? [state.data.reviews.some(r => r.status === 'changes') && '<span class="pill red">Changes requested</span>', paymentAlerts(state.data.payments).some(x => x.d < 0) && '<span class="pill red">Payment past due</span>', late && `<span class="pill red">${late} to-do${late === 1 ? '' : 's'} past due</span>`, rehReady(c, state.data) && '<span class="pill amber">Rehearsal plan ready</span>'].filter(Boolean).join(' ') : '';
   }
   function draw() {
     if (state.view === 'hub') return drawHub();
@@ -2966,6 +3149,7 @@ async function startAdmin() {
     return `<section class="panel glow"><header><div style="display:flex;gap:14px;align-items:center;min-width:0">${d.about && d.about.photo ? avatarHTML(d.about.photo, '', 'lg', 'data-tab="about" role="button" style="cursor:pointer"') : ''}<div><div class="eyebrow">${esc(c.package || '')}</div><h2 style="font-size:clamp(24px,4vw,34px)">${esc(c.name)}${c.partner ? ' & ' + esc(c.partner) : ''}</h2>
       <div class="dim" style="margin-top:4px">${c.event_date ? esc(fmtDate(c.event_date, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })) + ' · ' + (daysUntil(c.event_date) >= 0 ? daysUntil(c.event_date) + ' days out' : 'past') : 'No date yet'} ${clientFlags(c)}</div></div></div></header>
       <div class="tabs" role="tablist">${TABS.map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${l}</button>`).join('')}</div>
+      ${(() => { const rr = rehReady(c, d); return rr ? `<div class="tip-card" style="margin:0 0 14px"><b>${esc(rr.title)}</b><span class="dim">${esc(rr.text)}</span><div class="actions" style="margin-top:8px"><button class="btn primary sm" id="rehReadyGo">${esc(rr.btn)}</button></div></div>` : ''; })()}
       <div id="tabBody">${tabBody[state.tab]()}</div></section>`;
   }
   function crudHTML(table, rows) {
@@ -3031,6 +3215,7 @@ async function startAdmin() {
       });
       tb.querySelector('[data-add]').addEventListener('click', async () => { try { await DB.insert(table, Object.assign({ client_id: c.id }, BLANK[table]())); await loadData(); draw(); } catch (e) { toast(errMsg(e)); } });
     }
+    if ($('#rehReadyGo')) $('#rehReadyGo').addEventListener('click', () => { const rr = rehReady(c, d); if (rr) editRehearsal(rr.plan); });
     if (state.tab === 'overview') {
       $('#saveC').addEventListener('click', async () => { const patch = readInputs($('#cform')); if (!patch.name || !patch.email) return toast('Name and email are required.'); patch.email = patch.email.toLowerCase(); if (!('status' in c)) delete patch.status; try { await DB.update('clients', c.id, patch); await DB.saveNotes(c.id, $('#pnotes').value.trim()); toast('Saved'); await loadClients(c.id); } catch (e) { toast(errMsg(e)); } });
       $('#invite').addEventListener('click', () => copyText($('#inviteText').textContent, 'Invite copied. Paste it into a text or email.'));
@@ -3137,7 +3322,7 @@ async function startAdmin() {
       <div class="actions"><button class="btn sm" data-add-step="rec">Add a step</button></div>
       <h3 class="rh-h">Rehearsal timeline</h3><div id="rhRows"></div>
       <div class="actions"><button class="btn sm" data-add-step="rows">Add a row</button><button class="btn sm" id="rhRowsRe">Fill in the standard rehearsal</button></div>
-      <label class="f">Note for ${esc(firstName(c.name))}<textarea id="rhX" placeholder="Anything you want them to read">${esc(b.text || 'Here’s how your rehearsal will go and who walks with who. Tap “Add a note” on anything you’d like changed, then approve!')}</textarea></label>
+      <label class="f">Note for ${esc(firstName(c.name))}<textarea id="rhX" placeholder="Anything you want them to read">${esc(b.text || 'Here’s how your rehearsal will go and who walks with who. Tap “Add a note” on anything you’d like changed, then approve!' + (vStart ? '' : '\n\nThe times are based on a 5:00 PM start, so let me know if your rehearsal time is different!'))}</textarea></label>
       ${isNew ? '' : `<label class="f">Message about this version<input type="text" id="rhM" placeholder="What changed?"></label>`}
       <div class="actions"><button class="btn primary" id="rhGo">${isNew ? 'Share for approval' : 'Share new version'}</button></div>`);
     const faceSm = id => { const p = byId[id]; return avatarHTML(p && (p.photo_thumb || p.photo), p ? (p.name || '?')[0] : '–', 'sm'); };
@@ -3189,7 +3374,7 @@ async function startAdmin() {
           const msg = m.querySelector('#rhM').value.trim();
           await DB.insert('comments', { review_id: r.id, author: 'mak', body: msg || `Shared version ${(r.version || 1) + 1}.` });
         }
-        pingNotify(); closeModal(); toast(isNew ? 'Shared! It shows as "Needs your review" in their portal.' : 'New version shared for approval.'); await loadData(); draw();
+        pingNotify(); closeModal(); toast(isNew ? 'Shared! It shows as "Needs your review" in their portal, and they’ll get an email.' : 'New version shared for approval. They’ll get an email.'); await loadData(); draw();
       } catch (e) { toast(errMsg(e)); }
     });
   }
