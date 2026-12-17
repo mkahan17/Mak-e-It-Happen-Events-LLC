@@ -1,12 +1,22 @@
 // Cloudflare Pages Function: POST /api/send-sms
 // Sends each person their own text through Twilio. Secrets live in Cloudflare Pages → Settings → Environment variables:
 //   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM (e.g. +16823497441) or TWILIO_MESSAGING_SERVICE_SID
-// Optional: LIVE_KEY — if set, the browser must send it as the x-live-key header or ?key= param.
+// Optional: LIVE_KEY — if set, the browser must send it as the x-live-key header or ?key= param, or carry the
+// mak_live cookie that /live/ sets once the code is entered (functions/live/_middleware.js).
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
 });
+
+async function liveFingerprint(key) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mak-live:' + key));
+  return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function cookieValue(request, name) {
+  const m = (request.headers.get('Cookie') || '').match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
+  return m ? decodeURIComponent(m[1]) : '';
+}
 
 function normalizePhone(raw) {
   let d = String(raw || '').replace(/[^\d+]/g, '');
@@ -23,7 +33,8 @@ export async function onRequestPost({ request, env }) {
 
   if (env.LIVE_KEY) {
     const key = request.headers.get('x-live-key') || new URL(request.url).searchParams.get('key');
-    if (key !== env.LIVE_KEY) return json({ ok: false, error: 'Access code required' }, 401);
+    const okCookie = cookieValue(request, 'mak_live') === await liveFingerprint(env.LIVE_KEY);
+    if (key !== env.LIVE_KEY && !okCookie) return json({ ok: false, error: 'Access code required' }, 401);
   }
 
   const accountSid = env.TWILIO_ACCOUNT_SID;
