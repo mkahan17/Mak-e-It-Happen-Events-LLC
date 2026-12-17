@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAK(e) It Happen Moments — Day-of Timeline</title>
+<style>
+:root{
+  --ink:#22262a; --body:#55595e; --muted:#8a9096; --teal:#138a80; --teal-2:#4fc8bf; --teal-soft:#e7f6f4;
+  --cream:#fbf8f4; --line:#dfe5e6; --dark:#202f2f; --dark2:#2c3c3b; --gold:#b5852c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--cream);color:var(--body);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button,input,select,textarea{font:inherit}
+.wrap{max-width:1060px;margin:0 auto;padding:0 22px 80px}
+
+/* header */
+.top{background:var(--dark);color:#fff;padding:26px 0 24px;margin-bottom:30px}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-bottom:0}
+.brand{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:26px;line-height:1.05;letter-spacing:.01em;color:#fff}
+.brand small{display:block;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:10px;letter-spacing:.22em;color:var(--teal-2);margin-top:5px;font-weight:700}
+.tag{font-family:Georgia,serif;font-style:italic;font-size:16px;color:#cfe9e5;max-width:380px;text-align:right}
+.hero h1{font-family:Georgia,serif;font-weight:400;font-size:40px;line-height:1.12;margin:0 0 8px;color:var(--ink)}
+.hero h1 em{font-style:italic}
+.hero p{font-size:16px;max-width:680px;margin:0 0 6px}
+.hero .footnote{font-size:12.5px;color:var(--muted);margin-top:10px}
+
+/* step cards */
+.step{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px 24px;margin:20px 0;box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.step-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:14px}
+.num{flex:0 0 34px;height:34px;border-radius:50%;background:var(--teal);color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center}
+.step-head h2{font-family:Georgia,serif;font-weight:400;font-size:23px;color:var(--ink);margin:2px 0 3px}
+.step-head p{margin:0;font-size:13.5px;color:var(--muted);max-width:700px}
+label.fld{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--teal);font-weight:700;margin:14px 0 5px}
+input[type=text],input[type=date],input[type=time],input[type=email],input[type=tel],select,textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff;color:var(--ink);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--teal-2);box-shadow:0 0 0 3px rgba(79,200,191,.18)}
+textarea{min-height:92px;resize:vertical}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--teal);background:var(--teal);color:#fff;border-radius:999px;padding:9px 18px;font-weight:600;font-size:13.5px;cursor:pointer}
+.btn:hover{background:#0f766e}
+.btn.ghost{background:#fff;color:var(--teal)}
+.btn.ghost:hover{background:var(--teal-soft)}
+.btn.small{padding:6px 12px;font-size:12px}
+.btn.danger{background:#fff;border-color:#d8b4ad;color:#a14a37}
+.row-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.hint{font-size:12px;color:var(--muted)}
+
+/* contacts */
+.people{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.person{display:flex;align-items:center;gap:8px;background:var(--teal-soft);border:1px solid #c7e9e4;border-radius:999px;padding:5px 6px 5px 12px;font-size:12.5px;color:var(--ink)}
+.person .role{color:var(--teal);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.person button{border:0;background:#fff;border-radius:50%;width:20px;height:20px;line-height:1;cursor:pointer;color:#888}
+
+/* cues */
+.cue{display:grid;grid-template-columns:92px 1fr 220px 86px 34px;gap:10px;align-items:start;border-top:1px solid var(--line);padding:12px 0}
+.cue:first-child{border-top:0}
+.cue .u time{font-weight:700}
+.cue select.mini{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;width:100%;background:#fff}
+.togs{display:flex;flex-wrap:wrap;gap:5px}
+.tog{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 9px;font-size:11px;cursor:pointer;color:var(--body);user-select:none}
+.tog.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.tog .r{opacity:.65;font-size:9.5px;text-transform:uppercase;margin-left:4px;letter-spacing:.04em}
+.x{border:0;background:none;color:#bbb;font-size:18px;cursor:pointer;line-height:1.4}
+.x:hover{color:#a14a37}
+.people-empty{font-size:12.5px;color:var(--muted);padding:10px 0}
+
+/* schedule */
+.sched{background:var(--dark);color:#dbe9e7;border-radius:14px;padding:22px 24px;margin-top:24px}
+.sched h2{font-family:Georgia,serif;font-weight:400;font-size:23px;color:#fff;margin:0 0 4px}
+.sched p{font-size:13px;color:#9fc4bf;margin:0 0 12px}
+.sched .btn{background:var(--teal-2);border-color:var(--teal-2);color:#0d2b28}
+.sched .btn:hover{background:#7de0d6}
+.sched .btn.ghost{background:transparent;color:#cfe9e5;border-color:rgba(255,255,255,.25)}
+.sched .btn.ghost:hover{background:rgba(255,255,255,.08)}
+.sched .row-actions{margin-top:0}
+
+/* preview */
+.preview{margin-top:26px}
+.preview h2,.daymode h2{font-family:Georgia,serif;font-weight:400;font-size:26px;color:var(--ink);margin:0 0 4px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.pill{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:12px;cursor:pointer}
+.pill.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.tl{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tl .item{display:grid;grid-template-columns:86px 1fr;gap:14px;padding:12px 16px;border-top:1px solid var(--line)}
+.tl .item:first-child{border-top:0}
+.tl .tl-time{font-weight:700;color:var(--teal);font-size:13px;white-space:nowrap}
+.tl .tl-msg{color:var(--ink);font-size:13.5px;margin-bottom:4px}
+.tl .who{font-size:11px;color:var(--muted)}
+.tl .who b{color:var(--body);font-weight:600}
+.empty{color:var(--muted);font-size:13px;padding:16px}
+
+/* day mode */
+.daymode{margin-top:30px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px}
+.daymode .now{background:var(--teal-soft);border:1px solid #c7e9e4;border-radius:12px;padding:16px 18px;margin:12px 0}
+.daymode .now .k{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);font-weight:700}
+.daymode .now .big{font-family:Georgia,serif;font-size:24px;color:var(--ink);margin:4px 0 2px}
+.daymode .now .who{font-size:12.5px;color:var(--muted)}
+.daymode .clock{font-size:12px;color:var(--muted)}
+.footer{margin-top:34px;font-size:12px;color:var(--muted);text-align:center}
+.footer b{color:var(--teal)}
+@media(max-width:760px){
+  .grid3,.grid2{grid-template-columns:1fr}
+  .cue{grid-template-columns:78px 1fr 34px}
+  .cue .togs{grid-column:2 / span 2}
+  .top .wrap{flex-direction:column;align-items:flex-start}
+  .tag{text-align:left}
+}
+@media print{
+  body{background:#fff}
+  .top{background:#fff;color:#000;border-bottom:2px solid var(--teal)}
+  .brand{color:#111}
+  .tag{display:none}
+  .sched,.daymode,.hero .footnote{display:none !important}
+  .step{box-shadow:none;break-inside:avoid}
+  .preview{display:block}
+  .filters,.row-actions{display:none}
+  .tl .item{break-inside:avoid}
+}
+
+/* live sending */
+.cue .sendcol{display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.cue .sendbtn{border:1px solid var(--teal);background:#fff;color:var(--teal);border-radius:999px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.cue .sendbtn:hover{background:var(--teal-soft)}
+.cue .sendbtn.sent{background:var(--teal);color:#fff}
+.cue .sendbtn:disabled{opacity:.45;cursor:not-allowed}
+.cue .sendstatus{font-size:10.5px;color:var(--muted);line-height:1.3}
+.cue .sendstatus.err{color:#a14a37}
+.livebox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin:20px 0;box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.livebox h2{font-family:Georgia,serif;font-weight:400;font-size:23px;color:var(--ink);margin:2px 0 4px}
+.livebox .row-actions{margin-top:6px}
+.livebox .live-status{font-size:13px;color:var(--muted);margin-top:10px;white-space:pre-wrap}
+.person .phone{font-size:11px;color:var(--muted);margin-left:4px}
+.person .editp{border:0;background:#fff;border-radius:50%;width:22px;height:22px;cursor:pointer;color:var(--teal);font-size:12px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">MAK(e) It Happen<small>MOMENTS, LLC</small></div>
+    <div class="tag">You imagine it. I MAK(e) it happen.</div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section class="hero">
+    <h1>Day-of timeline <em>builder.</em></h1>
+    <p>Build the timeline. It cues everyone, on time. One row per moment: the time, the message, and exactly who gets it. Everyone gets their own cues — no group threads, no app for them to download. Everything you type stays on this device.</p>
+    <div class="footnote">Each cue goes only to the people you toggle on for that row — the photographer never sees the caterer's cues.</div>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="step" id="s1">
+    <div class="step-head"><div class="num">1</div><div><h2>The wedding</h2><p>The date anchors every cue. Times below are in your device's time zone.</p></div></div>
+    <div class="grid3">
+      <div><label class="fld" for="wDate">Wedding date</label><input type="date" id="wDate" value="2027-01-17"></div>
+      <div><label class="fld" for="wName">Couple or event name <span style="text-transform:none;letter-spacing:0;color:var(--muted);font-weight:400">(optional)</span></label><input type="text" id="wName" placeholder="Erin &amp; Tyler"></div>
+      <div><label class="fld" for="wRole">I'm the…</label>
+        <select id="wRole">
+          <option value="">Choose one</option>
+          <option>Couple (it's my wedding)</option>
+          <option>Maid of honor / best man / family</option>
+          <option selected>Day-of coordinator / planner (pro)</option>
+          <option>Photographer (pro)</option>
+          <option>DJ / band (pro)</option>
+          <option>Venue / caterer (pro)</option>
+          <option>Other</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="step" id="s2">
+    <div class="step-head"><div class="num">2</div><div><h2>Vendors &amp; wedding party</h2><p>Paste the contact sheet you already keep: one person per line, with columns for name, role, phone, and email. A spreadsheet copy-paste works as-is.</p></div></div>
+    <textarea id="peopleInput" placeholder="Erin Gunn, Bride, 817-555-0100, erin@example.com&#10;Tyler Hargrave, Groom, 817-555-0101, tyler@example.com&#10;Amanda, Makeup, 817-555-0102&#10;Jade Nugent, Photographer, 817-555-0103"></textarea>
+    <div class="row-actions">
+      <button class="btn" id="addPeople">Add these people</button>
+      <span class="hint">Tip: paste straight from Google Sheets or Excel (tabs work too).</span>
+    </div>
+    <div class="people" id="peopleList"></div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="step" id="s3">
+    <div class="step-head"><div class="num">3</div><div><h2>The cues</h2><p>One row per moment. Each cue is sent as its own message, only to the people you toggle on for that row.</p></div></div>
+    <div id="cues"></div>
+    <div class="row-actions">
+      <button class="btn ghost small" id="addCue">+ Add a cue</button>
+      <button class="btn ghost small" id="classic">Start from the classic timeline</button>
+    </div>
+  </section>
+
+  <!-- SCHEDULE -->
+  <section class="sched">
+    <h2>Schedule the day</h2>
+    <p id="schedLine">Add a date, people, and cues above.</p>
+    <div class="row-actions">
+      <button class="btn" id="scheduleBtn">Schedule my timeline</button>
+      <button class="btn ghost" id="icsBtn">Download .ics</button>
+      <button class="btn ghost" id="printBtn">Print / PDF</button>
+      <button class="btn ghost" id="csvBtn">Export CSV</button>
+    </div>
+  </section>
+
+  <!-- LIVE SEND -->
+  <section class="livebox" id="live">
+    <div class="step-head" style="margin-bottom:6px"><div class="num">4</div><div><h2>Live run of show</h2><p>Text each person their own cue, right on time. Add phone numbers to your people first. Texts send from MAK(e) It Happen Moments (682) 349-7441.</p></div></div>
+    <div class="row-actions" style="margin-top:4px">
+      <button class="btn" id="sendNext">Send next due cue</button>
+      <button class="btn ghost" id="toggleAuto">Auto-send: Off</button>
+      <button class="btn ghost small" id="testText">Send test text to me</button>
+      <button class="btn ghost small" id="resetLive">Reset sent</button>
+    </div>
+    <div class="live-status" id="liveStatus"></div>
+  </section>
+
+  <!-- PREVIEW -->
+  <section class="preview">
+    <h2 id="previewTitle">Timeline preview</h2>
+    <div class="hint" id="previewSub"></div>
+    <div class="filters" id="filters"></div>
+    <div class="tl" id="timeline"></div>
+  </section>
+
+  <!-- DAY MODE -->
+  <section class="daymode">
+    <h2>Day mode</h2>
+    <div class="clock" id="clock"></div>
+    <div class="now">
+      <div class="k">Up next</div>
+      <div class="big" id="nextTime">—</div>
+      <div id="nextMsg" style="font-size:15px;color:var(--ink)"></div>
+      <div class="who" id="nextWho"></div>
+    </div>
+    <div class="hint" id="dayHint"></div>
+  </section>
+
+  <div class="footer">Built for <b>MAK(e) It Happen Moments, LLC</b> · live run of show + texting</div>
+
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const BRAND = 'MAK(e) It Happen Moments';
+const KEY = 'mak-dayof-v1';
+const SEED = {"date": "2027-01-17", "name": "Erin & Tyler", "role": "Day-of coordinator / planner (pro)", "people": [{"id": "e", "name": "Erin Gunn", "role": "Bride", "phone": "", "email": ""}, {"id": "t", "name": "Tyler Hargrave", "role": "Groom", "phone": "", "email": ""}, {"id": "moh", "name": "MOH (Erin's sister)", "role": "Maid of Honor", "phone": "", "email": ""}, {"id": "amanda", "name": "Amanda", "role": "Makeup", "phone": "", "email": ""}, {"id": "alexis", "name": "Alexis", "role": "Hair", "phone": "", "email": ""}, {"id": "jade", "name": "Jade Nugent", "role": "Photographer", "phone": "", "email": ""}, {"id": "captain", "name": "Hotel Drover Captain", "role": "Venue", "phone": "", "email": ""}, {"id": "officiant", "name": "Officiant", "role": "Officiant", "phone": "", "email": ""}, {"id": "music", "name": "Music / DJ", "role": "Music", "phone": "", "email": ""}, {"id": "mak", "name": "Makenzie \"Mak\" Kahan", "role": "Coordinator", "phone": "", "email": ""}], "cues": [{"id": "c1", "time": "09:30", "text": "Good morning! Brunch time — eat a real meal. Hair washed and fully dry, clean face, button-up or robe. Bag check: license, rings, vows, tip envelopes.", "to": ["e", "mak"]}, {"id": "c2", "time": "09:45", "text": "Amanda has arrived — MOH is in the makeup chair first (9:45–10:45).", "to": ["e", "moh", "amanda", "mak"]}, {"id": "c3", "time": "10:45", "text": "Alexis is here for Erin's hair (10:45–11:30). Amanda starts MOB makeup.", "to": ["e", "alexis", "mak"]}, {"id": "c4", "time": "11:30", "text": "MOH hair (11:30–12:15). Amanda is on MOB makeup.", "to": ["moh", "amanda", "mak"]}, {"id": "c5", "time": "12:15", "text": "MOB hair (12:15–1:00). Amanda on MOG makeup until 12:45.", "to": ["moh", "amanda", "mak"]}, {"id": "c6", "time": "12:45", "text": "Amanda starts Erin's makeup (60 min).", "to": ["e", "amanda", "mak"]}, {"id": "c7", "time": "13:00", "text": "Alexis starts MOG hair — last hair service, finishes 1:45.", "to": ["alexis", "mak"]}, {"id": "c8", "time": "13:45", "text": "Hair & makeup DONE — hard stop. Erin: hand Amanda and Alexis their tip envelopes. Touch-up kit goes to MOH.", "to": ["e", "moh", "amanda", "alexis", "mak"]}, {"id": "c9", "time": "14:05", "text": "Pack up + bag check — license, rings, vows, tip envelopes, photo IDs.", "to": ["e", "moh", "mak"]}, {"id": "c10", "time": "14:10", "text": "Erin into her dress — MOH helps, and takes phone photos.", "to": ["e", "moh", "mak"]}, {"id": "c11", "time": "14:30", "text": "Last look & check out of The Crescent. Touch-up kit, phone and charger, wedding-day bag.", "to": ["e", "moh", "mak"]}, {"id": "c12", "time": "14:35", "text": "Leave for Hotel Drover — MOH texts Mak “Leaving.” 45 min planned.", "to": ["e", "moh", "mak"]}, {"id": "c13", "time": "15:20", "text": "Arrive at Hotel Drover — Mak meets the car. Hand Mak the license, rings, vows and vendor tip envelopes. Up to your suite.", "to": ["e", "mak"]}, {"id": "c14", "time": "15:30", "text": "Tyler's group arrives — stay away from the suite (Erin is up there).", "to": ["t", "officiant", "mak"]}, {"id": "c15", "time": "15:35", "text": "Boutonnieres — Mak pins Tyler, his son and anyone wearing one.", "to": ["t", "mak"]}, {"id": "c16", "time": "15:40", "text": "Kids' walk-through — where to walk and stand.", "to": ["t", "mak"]}, {"id": "c17", "time": "15:45", "text": "Heaters on — so the terrace is warm when guests walk out.", "to": ["captain", "mak"]}, {"id": "c18", "time": "15:50", "text": "Officiant check-in — processional order, ring hand-off, mic, cues.", "to": ["officiant", "mak"]}, {"id": "c19", "time": "16:00", "text": "Jade arrives — photos in the suite: details, Erin with her sister, portraits.", "to": ["jade", "e", "mak"]}, {"id": "c20", "time": "16:15", "text": "Jade with Tyler and his son (5 min, away from the suite).", "to": ["jade", "t", "mak"]}, {"id": "c21", "time": "16:20", "text": "Line up inside by the terrace door.", "to": ["e", "moh", "t", "mak"]}, {"id": "c22", "time": "16:24", "text": "Last dress & train check — guests settle.", "to": ["e", "mak"]}, {"id": "c23", "time": "16:25", "text": "Processional music starts — best man, MOH, junior ushers, flower girls.", "to": ["music", "moh", "t", "mak"]}, {"id": "c24", "time": "16:30", "text": "ERIN WALKS DOWN THE AISLE!", "to": ["e", "music", "jade", "mak"]}, {"id": "c25", "time": "16:40", "text": "Vows.", "to": ["e", "t", "mak"]}, {"id": "c26", "time": "16:44", "text": "Rings.", "to": ["e", "t", "officiant", "mak"]}, {"id": "c27", "time": "16:48", "text": "Kiss & pronouncement — recessional music on cue.", "to": ["music", "mak"]}, {"id": "c28", "time": "16:50", "text": "License signing — Mak brings license + black pen. Guests inside for drinks.", "to": ["officiant", "e", "t", "mak"]}, {"id": "c29", "time": "16:55", "text": "Photos with Jade — kids first, then send inside.", "to": ["jade", "mak"]}, {"id": "c30", "time": "17:00", "text": "Photos: Erin's sister + wedding party.", "to": ["jade", "mak"]}, {"id": "c31", "time": "17:05", "text": "Photos: Erin's family — biggest group first.", "to": ["jade", "mak"]}, {"id": "c32", "time": "17:15", "text": "Photos: Tyler's family.", "to": ["jade", "mak"]}, {"id": "c33", "time": "17:20", "text": "Both families together.", "to": ["jade", "mak"]}, {"id": "c34", "time": "17:25", "text": "Couple portraits — golden hour.", "to": ["jade", "e", "t", "mak"]}, {"id": "c35", "time": "17:50", "text": "Freshen up; Mak lines you up outside Legacy Hall.", "to": ["e", "t", "mak"]}, {"id": "c36", "time": "17:55", "text": "Guests take their seats.", "to": ["captain", "mak"]}, {"id": "c37", "time": "18:00", "text": "Grand entrance! (Jade's 2 hours end — hand her tip envelope.)", "to": ["e", "t", "jade", "music", "mak"]}, {"id": "c38", "time": "18:02", "text": "Welcome.", "to": ["officiant", "mak"]}, {"id": "c39", "time": "18:15", "text": "Dinner — couple served first.", "to": ["captain", "mak"]}, {"id": "c40", "time": "18:50", "text": "Toast-givers lined up.", "to": ["music", "mak"]}, {"id": "c41", "time": "19:00", "text": "Toasts (~10 min).", "to": ["officiant", "music", "mak"]}, {"id": "c42", "time": "19:10", "text": "First dance.", "to": ["music", "e", "t", "mak"]}, {"id": "c43", "time": "19:15", "text": "Cake cutting.", "to": ["e", "t", "music", "mak"]}, {"id": "c44", "time": "19:20", "text": "Dancing and visiting.", "to": ["music", "mak"]}, {"id": "c45", "time": "19:45", "text": "Send-off prep — wand basket staged; suite has bags + after-party clothes.", "to": ["captain", "mak"]}, {"id": "c46", "time": "20:00", "text": "Last call — line up in the hallway.", "to": ["captain", "music", "mak"]}, {"id": "c47", "time": "20:10", "text": "Wands handed out — guests lined both sides, wands lit.", "to": ["captain", "mak"]}, {"id": "c48", "time": "20:15", "text": "SEND-OFF — walk the hallway through the raised wands to your suite.", "to": ["e", "t", "music", "mak"]}, {"id": "c49", "time": "20:20", "text": "Couple changing; guests head to Rodeo Exchange (221 W Exchange Ave).", "to": ["e", "t", "mak"]}, {"id": "c50", "time": "20:30", "text": "Vendor strike begins — heater crew pickup, florist container pickup, captain walkthrough.", "to": ["captain", "mak"]}, {"id": "c51", "time": "21:00", "text": "Everyone out of Hotel Drover — Mak and all vendors.", "to": ["captain", "music", "jade", "mak"]}, {"id": "m1", "time": "08:30", "text": "Final check — day-of kit, printed timelines, phone & battery pack charged.", "to": ["mak"]}, {"id": "m2", "time": "11:15", "text": "Leave for Hotel Drover — 35 min planned (Stock Show / MLK traffic).", "to": ["mak"]}, {"id": "m3", "time": "12:00", "text": "Arrive at Hotel Drover — check in, walk terrace & Legacy Hall, confirm suite ready early, get key.", "to": ["mak"]}, {"id": "m4", "time": "12:15", "text": "Decor setup in Legacy Hall — succulent centerpieces, cactus planters, greenery.", "to": ["mak"]}, {"id": "m5", "time": "12:45", "text": "Guest book, cards table & signs — cards box where Mak can see it.", "to": ["mak"]}, {"id": "m6", "time": "13:00", "text": "Check-in text to MOH; heaters placed along aisle & front rows (tested, off until 3:45).", "to": ["mak"]}, {"id": "m7", "time": "13:30", "text": "Ceremony setup on the 2nd-floor terrace — cactus planters, aisle, chairs, reserved family seats.", "to": ["mak"]}, {"id": "m8", "time": "14:00", "text": "Florist delivery — bouquet to suite, boutonnieres labeled for 3:35, florals on altar cactus.", "to": ["mak"]}, {"id": "m9", "time": "14:15", "text": "Eat lunch + water — last break until dinner.", "to": ["mak"]}, {"id": "m10", "time": "14:25", "text": "Set their suite — water, snacks, tissues, mirror, chair, charger, bouquet.", "to": ["mak"]}, {"id": "m11", "time": "14:40", "text": "Music & mic check — processional, Erin’s walk, recessional, grand entrance, toasts.", "to": ["mak"]}, {"id": "m12", "time": "15:00", "text": "Final walk of both spaces; phone photos; check with captain — drinks 4:50, dinner 6:15.", "to": ["mak"]}, {"id": "m13", "time": "15:15", "text": "Head to drop-off entrance to meet Erin’s car.", "to": ["mak"]}, {"id": "m14", "time": "15:20", "text": "Meet the car — take license, rings, vows, tip envelopes; walk Erin + sister to suite.", "to": ["mak"]}, {"id": "m15", "time": "15:30", "text": "Greet Tyler’s group away from the suite.", "to": ["mak"]}, {"id": "m16", "time": "15:35", "text": "Pin boutonnieres — Tyler, his son, anyone wearing one.", "to": ["mak"]}, {"id": "m17", "time": "15:40", "text": "Kids’ walk-through — junior ushers, best man, flower girls.", "to": ["mak"]}, {"id": "m18", "time": "15:45", "text": "Heaters on.", "to": ["mak"]}, {"id": "m19", "time": "15:50", "text": "Officiant check-in — vows folder, license, rings.", "to": ["mak"]}, {"id": "m20", "time": "16:00", "text": "Text Jade the suite number; watch terrace door & cards table.", "to": ["mak"]}, {"id": "m21", "time": "16:25", "text": "Cue processional music; hand Tyler’s son the rings.", "to": ["mak"]}, {"id": "m22", "time": "16:30", "text": "Send Erin — then move to the back of the terrace.", "to": ["mak"]}, {"id": "m23", "time": "16:50", "text": "Bring license + black pen to signing; send guests inside for drinks.", "to": ["mak"]}, {"id": "m24", "time": "17:25", "text": "Couple portraits; check with captain dinner is on track.", "to": ["mak"]}, {"id": "m25", "time": "18:00", "text": "Cue grand entrance song; hand Jade her tip envelope.", "to": ["mak"]}, {"id": "m26", "time": "18:15", "text": "Check dinner pace with captain; eat.", "to": ["mak"]}, {"id": "m27", "time": "18:50", "text": "Line up toast-givers; hand off the mic.", "to": ["mak"]}, {"id": "m28", "time": "19:45", "text": "Send-off prep — stage wand basket; confirm suite has bags + after-party clothes.", "to": ["mak"]}, {"id": "m29", "time": "20:00", "text": "Last call; cue send-off song; start lining guests in the hallway.", "to": ["mak"]}, {"id": "m30", "time": "20:15", "text": "Run the send-off.", "to": ["mak"]}, {"id": "m31", "time": "20:20", "text": "Hand music person their tip envelope; point guests to Rodeo Exchange.", "to": ["mak"]}, {"id": "m32", "time": "20:30", "text": "Strike begins — pack decor; gifts/cards to family; heater & florist pickup tips.", "to": ["mak"]}, {"id": "m33", "time": "20:45", "text": "Drover captain walkthrough — captain envelope if tipping beyond service charge.", "to": ["mak"]}, {"id": "m34", "time": "21:00", "text": "Everyone out of Hotel Drover.", "to": ["mak"]}]};
+let state = JSON.parse(JSON.stringify(SEED));
+state.sent = state.sent || {};
+let filter = 'all';
+
+function load(){ try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.people) state = Object.assign(state, s); }catch(e){} }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+const uid = () => Math.random().toString(36).slice(2,9);
+
+/* ---------- rendering ---------- */
+function renderPeople(){
+  const el = $('#peopleList');
+  if(!state.people.length){ el.innerHTML = '<span class="people-empty">No people yet — paste your list above and hit “Add these people”.</span>'; }
+  else el.innerHTML = state.people.map(p =>
+    `<span class="person"><span>${esc(p.name)} <span class="role">${esc(p.role||'')}</span>${p.phone?` <span class="phone">${esc(p.phone)}</span>`:''}</span><button class="editp" title="Edit phone / email" data-edit-person="${p.id}">✎</button><button title="Remove" data-del-person="${p.id}">×</button></span>`).join('');
+  renderCues();
+  renderPreview();
+}
+function renderCues(){
+  const el = $('#cues');
+  if(!state.cues.length){ el.innerHTML = '<div class="people-empty">No cues yet. Add a cue or start from the classic timeline.</div>'; return; }
+  el.innerHTML = state.cues.map((c, i) => `
+    <div class="cue" data-i="${i}">
+      <input type="time" class="t" value="${c.time||''}" data-f="time">
+      <div>
+        <textarea data-f="text" placeholder="Message that gets sent, e.g. “Hair and makeup in 15 minutes — please head to the suite.”" style="min-height:54px">${esc(c.text||'')}</textarea>
+      </div>
+      <div class="togs">${state.people.map(p =>
+        `<span class="tog ${c.to.includes(p.id)?'on':''}" data-tog="${p.id}">${esc(p.name.split(' ')[0])}<span class="r">${esc((p.role||'').slice(0,10))}</span></span>`).join('') || '<span class="hint">Add people first</span>'}</div>
+      <div class="sendcol"><button class="sendbtn ${sentOf(c.id)?'sent':''}" data-send-cue="${c.id}">${sentOf(c.id)?'Sent ✓':'Send now'}</button><span class="sendstatus ${sentOf(c.id)&&sentOf(c.id).err?'err':''}">${sentStatus(c.id)}</span></div>
+      <button class="x" data-del-cue="${c.id}" title="Delete cue">×</button>
+    </div>`).join('');
+}
+function renderFilters(){
+  const el = $('#filters');
+  const opts = [['all','Everyone'], ...state.people.map(p=>[p.id, p.name])];
+  el.innerHTML = opts.map(([id,label]) => `<span class="pill ${filter===id?'on':''}" data-filter="${id}">${esc(label)}</span>`).join('');
+}
+function sortedCues(){
+  return [...state.cues].filter(c=>c.time).sort((a,b)=> a.time.localeCompare(b.time));
+}
+function renderPreview(){
+  renderFilters();
+  const list = sortedCues().filter(c => filter==='all' || c.to.includes(filter));
+  const tl = $('#timeline');
+  if(!list.length){ tl.innerHTML = '<div class="empty">Nothing scheduled yet.</div>'; }
+  else tl.innerHTML = list.map(c => {
+    const who = state.people.filter(p=>c.to.includes(p.id)).map(p=>p.name).join(', ');
+    return `<div class="item"><div class="tl-time">${fmtTime(c.time)}</div><div><div class="tl-msg">${esc(c.text||'')}</div><div class="who"><b>→</b> ${esc(who||'—')}</div></div></div>`;
+  }).join('');
+  const n = state.cues.filter(c=>c.time).length;
+  $('#previewTitle').textContent = state.name ? `${state.name} — timeline` : 'Timeline preview';
+  $('#previewSub').textContent = n ? `${n} cue${n===1?'':'s'} · date ${state.date ? fmtDate(state.date) : '—'}` : '';
+  $('#schedLine').textContent = n ? `${n} cue${n===1?'':'s'} ready for ${state.date ? fmtDate(state.date) : 'your date'}${state.name ? ' · '+state.name : ''}.` : 'Add a date, people, and cues above.';
+  renderDayMode();
+  if($("#liveStatus")) updateLiveStatus();
+}
+
+function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmtTime(t){ // "14:30" -> "2:30 PM"
+  if(!t) return '';
+  const [h,m] = t.split(':').map(Number);
+  const ap = h >= 12 ? 'PM' : 'AM'; const hh = ((h+11)%12)+1;
+  return `${hh}:${String(m).padStart(2,'0')} ${ap}`;
+}
+function fmtDate(d){ const dt = new Date(d+'T12:00:00'); return dt.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}); }
+
+
+/* ---------- live texting ---------- */
+let autoTimer = null, autoOn = false, sending = false;
+function sentOf(id){ return (state.sent||{})[id]; }
+function sentStatus(id){
+  const r=sentOf(id); if(!r) return '';
+  if(r.err) return 'Failed: '+(r.err||'').slice(0,40);
+  const ok=(r.results||[]).filter(x=>x.ok).length, n=(r.results||[]).length;
+  return `Sent ${fmtTime(r.at)} · ${ok}/${n}`;
+}
+function toastMsg(m){ const el=$('#liveStatus'); if(el) el.textContent=m; }
+function phoneOf(p){ return (p.phone||'').replace(/[^\d+]/g,''); }
+function recipientsFor(cue){ return state.people.filter(p=>cue.to.includes(p.id) && phoneOf(p)); }
+function saveSoon(){ save(); }
+
+async function sendCue(cue, {silent=false}={}){
+  const recips = recipientsFor(cue);
+  if(!recips.length){ if(!silent) toastMsg('No phone numbers for this cue yet. Tap ✎ on a person to add their phone.'); return {ok:false, err:'No phone numbers'}; }
+  toastMsg(`Sending "${(cue.text||'').slice(0,40)}…" to ${recips.length}…`);
+  try{
+    const res = await fetch('/api/send-sms', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ to: recips.map(p=>({name:p.name, phone:p.phone})), body: cue.text || '' })});
+    const data = await res.json().catch(()=>({ok:false, error:'Server error '+res.status}));
+    const results = data.results || [];
+    const failed = results.filter(x=>!x.ok);
+    const rec = { at: new Date().toTimeString().slice(0,5), results, err: failed.length && results.length===failed.length ? (failed[0].error||data.error||'Send failed') : (data.error || '') };
+    state.sent = state.sent || {}; state.sent[cue.id] = rec; save();
+    renderCues(); renderPreview();
+    toastMsg(rec.err ? ('Send failed: '+rec.err) : `Sent ${results.filter(x=>x.ok).length}/${results.length} text(s) for ${fmtTime(cue.time)}.`);
+    return rec;
+  }catch(e){ toastMsg('Could not reach the texting service: '+e.message); return {ok:false, err:e.message}; }
+}
+function nextDueCue(){
+  const now = new Date(); const today = state.date || '';
+  const [hh,mm] = [now.getHours(), now.getMinutes()];
+  const due = sortedCues().filter(c=> !sentOf(c.id) && c.time && (state.date !== new Date().toISOString().slice(0,10) || (Number(c.time.split(':')[0])*60+Number(c.time.split(':')[1])) <= hh*60+mm));
+  if(state.date === new Date().toISOString().slice(0,10)) return due[0] || null;
+  return sortedCues().find(c=>!sentOf(c.id)) || null;
+}
+async function sendNext(){
+  if(sending) return; const c = nextDueCue();
+  if(!c){ toastMsg('All cues are marked sent.'); return; }
+  sending = true; await sendCue(c); sending = false;
+}
+function toggleAuto(){
+  autoOn = !autoOn;
+  if(autoOn){ autoTimer = setInterval(()=>{ const c=nextDueCue(); if(c && !sending){ sending=true; sendCue(c,{silent:true}).then(()=>{sending=false;}); } }, 30000); }
+  else { clearInterval(autoTimer); autoTimer=null; }
+  $('#toggleAuto').textContent = 'Auto-send: ' + (autoOn?'On':'Off');
+  updateLiveStatus();
+}
+function updateLiveStatus(){
+  const total = state.cues.filter(c=>c.time).length;
+  const sentN = state.cues.filter(c=>sentOf(c.id)).length;
+  const withPhone = state.people.filter(p=>phoneOf(p)).length;
+  $('#liveStatus').textContent = `${sentN} of ${total} cues sent · ${withPhone} of ${state.people.length} people have a phone number` + (autoOn ? ' · Auto-send checks every 30s for due cues.' : '');
+}
+
+/* ---------- interactions ---------- */
+function addPeopleFromText(){
+  const lines = ($('#peopleInput').value||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  let added = 0;
+  lines.forEach(line=>{
+    const parts = line.split(/\t|,|\s\|\s/).map(s=>s.trim()).filter(Boolean);
+    if(!parts.length) return;
+    const name = parts[0];
+    let role = '', phone = '', email = '';
+    parts.slice(1).forEach(p=>{
+      if(/@/.test(p)) email = p;
+      else if(/^[+()\d\s.-]{7,}$/.test(p) && p.replace(/\D/g,'').length>=7) phone = p;
+      else role = role ? role+' '+p : p;
+    });
+    state.people.push({ id: uid(), name, role, phone, email });
+    added++;
+  });
+  if(added){ $('#peopleInput').value=''; save(); renderPeople(); }
+}
+function classicTimeline(){
+  // sample cue structure for a wedding day — edit freely
+  const ppl = state.people;
+  const all = ppl.map(p=>p.id);
+  const cues = [
+    { time:'09:45', text:'Good morning! Today is the day. Your hair and makeup team arrives at 9:45 — please be up and in your robe with clean, dry hair.', to: all },
+    { time:'13:45', text:'Hair and makeup done — hard stop. Hand the artists their tip envelopes and grab a bite before you get dressed.', to: all },
+    { time:'14:35', text:'Leaving for the venue now. Text your coordinator “Leaving.” 45-min buffer for traffic.', to: all },
+    { time:'15:20', text:'Arrived at Hotel Drover — stay tucked in the suite until your coordinator comes to get you.', to: all },
+    { time:'16:00', text:'Photographer is here — dress and bouquet details in the suite now.', to: all },
+    { time:'16:20', text:'Line up inside by the terrace door.', to: all },
+    { time:'16:25', text:'Processional music starts — you are next to walk. Deep breath!', to: all },
+    { time:'16:30', text:'ERIN WALKS DOWN THE AISLE!', to: all },
+    { time:'16:50', text:'Sign the marriage license, then guests head inside for drinks.', to: all },
+    { time:'18:00', text:'Grand entrance!', to: all },
+    { time:'19:00', text:'Toasts begin.', to: all },
+    { time:'20:00', text:'Last call — head to the hallway for the send-off.', to: all },
+    { time:'20:15', text:'Send-off — walk through the wands!', to: all }
+  ];
+  state.cues = cues.map(c=>({ id: uid(), ...c }));
+  save(); renderCues(); renderPreview();
+}
+
+function buildICS(){
+  const lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MAK(e) It Happen Moments//Day-of Timeline//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+  const pad = n => String(n).padStart(2,'0');
+  sortedCues().forEach(c=>{
+    const [h,m] = c.time.split(':').map(Number);
+    const d = (state.date||'2027-01-17').replace(/-/g,'');
+    const who = state.people.filter(p=>c.to.includes(p.id)).map(p=>p.name).join(', ');
+    const stamp = `${d}T${pad(h)}${pad(m)}00`;
+    const endStamp = `${d}T${pad(h)}${pad(m)}00`; // zero-length marker
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:${c.id}@makeithappenmoments.com`);
+    lines.push(`DTSTAMP:${d}T000000Z`);
+    lines.push(`DTSTART;TZID=America/Chicago:${stamp}`);
+    lines.push(`DTEND;TZID=America/Chicago:${endStamp}`);
+    lines.push(`SUMMARY:${(c.text||'Cue').replace(/,/g,'\\,').replace(/\n/g,' ')}`);
+    lines.push(`DESCRIPTION:For: ${who.replace(/,/g,'\\,')}`);
+    lines.push('BEGIN:VALARM','TRIGGER:-PT5M','ACTION:DISPLAY',`DESCRIPTION:${(c.text||'Cue').slice(0,100).replace(/,/g,'\\,')}`,'END:VALARM');
+    lines.push('END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
+function download(name, data, type){
+  const blob = new Blob([data], {type: type||'text/plain'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- day mode ---------- */
+function renderDayMode(){
+  const now = new Date();
+  const cur = state.date ? new Date(state.date+'T'+pad2(now.getHours())+':'+pad2(now.getMinutes())) : null;
+  $('#clock').textContent = state.date ? `${fmtDate(state.date)} · ${now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}` : '';
+  const list = sortedCues();
+  let next = null;
+  if(cur){
+    const mins = now.getHours()*60+now.getMinutes();
+    next = list.find(c => { const [h,m]=c.time.split(':').map(Number); return h*60+m >= mins; });
+  }
+  if(next){
+    $('#nextTime').textContent = fmtTime(next.time);
+    $('#nextMsg').textContent = next.text || '';
+    $('#nextWho').textContent = '→ ' + state.people.filter(p=>next.to.includes(p.id)).map(p=>p.name).join(', ');
+  } else {
+    $('#nextTime').textContent = list.length ? 'All cues sent' : '—';
+    $('#nextMsg').textContent = ''; $('#nextWho').textContent = '';
+  }
+  $('#dayHint').textContent = list.length ? `${list.length} cues loaded. Open this page on your phone on the day.` : '';
+}
+function pad2(n){ return String(n).padStart(2,'0'); }
+setInterval(renderDayMode, 30000);
+
+/* ---------- events ---------- */
+load();
+$('#wDate').value = state.date; $('#wName').value = state.name || ''; $('#wRole').value = state.role;
+renderPeople();
+$('#wDate').addEventListener('change', e=>{ state.date = e.target.value; save(); renderPreview(); });
+$('#wName').addEventListener('input', e=>{ state.name = e.target.value; save(); renderPreview(); });
+$('#wRole').addEventListener('change', e=>{ state.role = e.target.value; save(); });
+$('#addPeople').addEventListener('click', ()=>{ addPeopleFromText(); });
+$('#peopleInterface') ;
+$('#peopleList').addEventListener('click', e=>{
+  const ed=e.target.closest('[data-edit-person]');
+  if(ed){ const p=state.people.find(x=>x.id===ed.dataset.editPerson); if(!p) return; const phone=prompt('Phone number for '+p.name+' (e.g. 817-555-0100):', p.phone||''); if(phone===null) return; p.phone=phone.trim(); const email=prompt('Email for '+p.name+' (optional):', p.email||''); if(email!==null) p.email=email.trim(); save(); renderPeople(); return; }
+  const b=e.target.closest('[data-del-person]'); if(!b) return; const id=b.dataset.delPerson; state.people=state.people.filter(p=>p.id!==id); state.cues.forEach(c=>c.to=c.to.filter(x=>x!==id)); save(); renderPeople();
+});
+$('#addCue').addEventListener('click', ()=>{ state.cues.push({ id:uid(), time:'12:00', text:'', to: state.people.map(p=>p.id) }); save(); renderCues(); renderPreview(); });
+$('#classic').addEventListener('click', ()=>{ classicTimeline(); });
+$('#cues').addEventListener('input', e=>{
+  const row=e.target.closest('.cue'); if(!row) return; const i=+row.dataset.i; const f=e.target.dataset.f;
+  if(f==='time') state.cues[i].time=e.target.value;
+  if(f==='text') state.cues[i].text=e.target.value;
+  save(); renderPreview();
+});
+$('#cues').addEventListener('click', async e=>{
+  const send=e.target.closest('[data-send-cue]');
+  if(send){ const c=state.cues.find(x=>x.id===send.dataset.sendCue); if(c && !sending){ sending=true; send.disabled=true; await sendCue(c); sending=false; } return; }
+  const tog=e.target.closest('[data-tog]');
+  if(tog){ const row=tog.closest('.cue'); const i=+row.dataset.i; const id=tog.dataset.tog; const arr=state.cues[i].to; const idx=arr.indexOf(id); if(idx>=0) arr.splice(idx,1); else arr.push(id); save(); renderCues(); renderPreview(); return; }
+  const del=e.target.closest('[data-del-cue]');
+  if(del){ state.cues=state.cues.filter(c=>c.id!==del.dataset.delCue); save(); renderCues(); renderPreview(); }
+});
+$('#filters').addEventListener('click', e=>{ const p=e.target.closest('[data-filter]'); if(!p) return; filter=p.dataset.filter; renderPreview(); });
+$('#scheduleBtn').addEventListener('click', ()=>{ save(); renderPreview(); document.querySelector('.preview').scrollIntoView({behavior:'smooth'}); });
+$('#icsBtn').addEventListener('click', ()=>{ if(!state.cues.length){ alert('Add some cues first.'); return; } download((state.name||'Wedding') + ' — day-of timeline.ics', buildICS(), 'text/calendar'); });
+$('#printBtn').addEventListener('click', ()=>window.print());
+$('#csvBtn').addEventListener('click', ()=>{
+  const rows = [['time','message','to']];
+  sortedCues().forEach(c=>rows.push([c.time, (c.text||'').replace(/"/g,'""'), state.people.filter(p=>c.to.includes(p.id)).map(p=>p.name).join('; ')]));
+  download((state.name||'Wedding') + ' — cues.csv', '\uFEFF' + rows.map(r=>r.map(v=>`"${(v||'').toString().replace(/"/g,'""')}"`).join(',')).join('\r\n'), 'text/csv');
+});
+$('#sendNext').addEventListener('click', sendNext);
+$('#toggleAuto').addEventListener('click', toggleAuto);
+$('#resetLive').addEventListener('click', ()=>{ if(!confirm('Clear sent status for every cue? Texts already sent are not recalled.')) return; state.sent={}; save(); renderCues(); renderPreview(); });
+$('#testText').addEventListener('click', async ()=>{
+  const phone=prompt('Send a test text to which number?'); if(!phone) return;
+  toastMsg('Sending test text…');
+  try{ const res=await fetch('/api/send-sms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:[{name:'Test',phone}],body:'Test from MAK(e) It Happen Moments live run of show ✅'})}); const d=await res.json(); toastMsg(d.ok?'Test text sent.':'Test failed: '+(d.error||JSON.stringify(d.results||''))); }catch(e){ toastMsg('Error: '+e.message); }
+});
+</script>
+</body>
+</html>
