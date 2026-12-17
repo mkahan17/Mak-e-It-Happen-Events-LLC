@@ -738,7 +738,8 @@ function sunsetTime(iso, lat = 32.78, lng = -97.1) {
   const n = Math.round((Date.UTC(y, mo - 1, dd) - Date.UTC(y, 0, 0)) / 864e5), g = 2 * Math.PI / 365 * (n - 1 + 0.75);
   const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
   const dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
-  const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(dec)) - Math.tan(lat * rad) * Math.tan(dec)) / rad;
+  // 90.833° plus the horizon dip for DFW's ~200 m elevation, so it matches published tables (Fort Worth, Jan 17, 2027: 5:49–5:50 PM).
+  const ha = Math.acos(Math.cos((90.833 + 0.0293 * Math.sqrt(200)) * rad) / (Math.cos(lat * rad) * Math.cos(dec)) - Math.tan(lat * rad) * Math.tan(dec)) / rad;
   const t = new Date(Date.UTC(y, mo - 1, dd) + Math.round(720 - 4 * (lng - ha) - eq) * 60000);
   try { return t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }); } catch (e) { return ''; }
 }
