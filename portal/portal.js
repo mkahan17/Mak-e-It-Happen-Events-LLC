@@ -109,7 +109,7 @@ const PLANS = {
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
     [-45, 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
-    [-45, 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
+    [-45, 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, ushers and your officiant, with names, phone numbers and photos.'],
     [-45, 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
     [-45, "Add your vendors' contacts and contracts", 'client', 'On your Team tab, tap each vendor to add their point of contact (name, phone, email) and upload their signed contract.'],
     [-30, 'Send your vendor list and wedding details', 'client', 'Vendor contacts, arrival times, family notes and must-have moments.'],
@@ -126,7 +126,7 @@ const PLANS = {
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
     [-45, 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
-    [-45, 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
+    [-45, 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, ushers and your officiant, with names, phone numbers and photos.'],
     [-45, 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
     [-42, 'Kickoff meeting', 'mak', 'I step in 4 to 6 weeks out.'],
     [-35, 'Send your vendor contracts and contacts', 'client', 'On your Team tab, tap each vendor to add their point of contact and upload their signed contract, so I can confirm every detail.'],
@@ -142,7 +142,7 @@ const PLANS = {
     ['b+0', "You're booked!", 'mak', 'Agreement signed and your date is reserved.'],
     ['b+0', 'Pay your 50% deposit', 'client', 'Your deposit holds your date.'],
     [-45, 'Let Mak get to know you', 'client', 'On Home, tap Let Mak get to know you: add your photo, answer 5 fun questions (your coffee order, favorite flowers, snacks and more) and share your colors and Pinterest board.'],
-    [-45, 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, with names, phone numbers and photos.'],
+    [-45, 'Add your family & wedding party', 'client', 'On your Team tab: parents, grandparents, bridesmaids and groomsmen, ushers and your officiant, with names, phone numbers and photos.'],
     [-45, 'Tell Mak about your special moments', 'client', 'Grandparents, loved ones you want to honor, special dances and traditions, plus your day-of point person.'],
     ['b+7', 'Vision and budget meeting', 'mak', 'We dream big and set the budget.'],
     ['b+21', 'Design concept for your review', 'mak', 'Colors, mood and the overall look.'],
@@ -268,6 +268,8 @@ const Demo = (() => {
         ['party', 'p1', 'Maid of honor', 'Abby Thompson', '817-555-0121', { hair: 'Yes', walks: 'Ryan Lee' }], ['party', 'p1', 'Bridesmaid', 'Megan Ortiz', '817-555-0122', { hair: 'Yes' }],
         ['party', 'p2', 'Best man', 'Ryan Lee', '817-555-0131', { attire: 'Renting · fitted', rings: true }], ['party', 'p2', 'Groomsman', 'Chris Patel', '817-555-0132', { attire: 'Renting · not fitted yet' }],
         ['little', null, 'Flower girl', 'Lily Carter', '817-555-0141', { parent: 'Jess Carter' }],
+        ['little', null, 'Ring bearer', 'Max Carter', '817-555-0141', { parent: 'Jess Carter' }],
+        ['ceremony', null, 'Officiant', 'Pastor Dan Reyes', '817-555-0151'], ['ceremony', null, 'Usher', 'Tyler Thompson', '817-555-0152'],
       ].map(([grp, side, role, name, phone, details], i) => ({ id: uid(), client_id: id, grp, side, role, name, phone, details: details || {}, sort: i, added_by: 'client', created_at: new Date().toISOString() })),
       client_about: [{ client_id: id, photo: null, photo_thumb: null, answers: { p1: { drink: 'Iced vanilla latte, oat milk', snack: 'Sour gummy worms', flower: 'Peonies' }, p2: { drink: 'Dr Pepper' }, dayof: { name: 'Aunt Lisa', relation: 'Sarah’s aunt', phone: '817-555-0150' }, folders: [{ id: 'ex-insp', name: 'Inspiration' }, { id: 'ex-guests', name: 'Guest list' }] }, updated_at: new Date().toISOString() }],
     };
@@ -562,7 +564,10 @@ function autoPairs(c, people) {
     const d = p.details || {}, q = find(d.walks, sideOf(p) === 'p1' ? R : L) || find(d.together, sideOf(p) === 'p1' ? R : L);
     if (q) requested.push(sideOf(p) === 'p1' ? take(p, q, 'requested') : take(q, p, 'requested'));
   });
-  const hl = L.find(p => !used.has(p.id) && HONOR_ROLES.includes(p.role)), hr = R.find(p => !used.has(p.id) && HONOR_ROLES.includes(p.role));
+  let hl = L.find(p => !used.has(p.id) && HONOR_ROLES.includes(p.role)), hr = R.find(p => !used.has(p.id) && HONOR_ROLES.includes(p.role));
+  // No best man (or maid of honor) named yet: the honor attendant still walks last, with someone from the other side who isn't paired yet.
+  const spare = list => list.find(p => !used.has(p.id) && !JUNIOR_ROLES.includes(p.role));
+  if (hl && !hr) hr = spare(R); else if (hr && !hl) hl = spare(L);
   const honor = hl || hr ? take(hl, hr, 'honor') : null;
   const heights = PEOPLE_GROUPS.party.details.find(x => x[0] === 'height')[3];
   const hv = p => heights.indexOf((p.details || {}).height);
@@ -570,7 +575,9 @@ function autoPairs(c, people) {
   const zip = jr => { const a = order(L.filter(p => !used.has(p.id) && JUNIOR_ROLES.includes(p.role) === jr)), b = order(R.filter(p => !used.has(p.id) && JUNIOR_ROLES.includes(p.role) === jr)); const out = []; for (let i = 0; i < Math.max(a.length, b.length); i++) out.push(take(a[i], b[i], jr ? 'junior' : '')); return out; };
   const isHonor = x => [x.a, x.b].some(id => HONOR_ROLES.includes((party.find(p => p.id === id) || {}).role));
   const jr = zip(true), reg = zip(false);
-  return [...jr, ...requested.filter(x => !isHonor(x)), ...reg, ...requested.filter(isHonor), ...(honor ? [honor] : [])];
+  // Uneven sides: anyone walking solo leads the wedding party in, so the pairs stay together.
+  const solo = x => !x.a || !x.b, lead = [...jr, ...requested.filter(x => !isHonor(x)), ...reg];
+  return [...lead.filter(solo), ...lead.filter(x => !solo(x)), ...requested.filter(isHonor), ...(honor ? [honor] : [])];
 }
 function defaultProcessional(c, people) {
   const n1 = sideName(c, 'p1'), n2 = sideName(c, 'p2'), ps = people || [];
@@ -578,13 +585,17 @@ function defaultProcessional(c, people) {
   const names = list => list.map(p => p.name).join(' & ');
   const off = ps.filter(p => p.grp === 'ceremony' && p.role === 'Officiant');
   const esc2 = list => list.map(p => (p.details || {}).escort).filter(Boolean).join(', ');
+  // Order (Mak, Dec 16, 2026): officiant, ushers seating the family, the groom, the wedding party pairs, ring bearers, flower girls, the bride.
+  const ush = ps.filter(p => p.grp === 'ceremony' && p.role === 'Usher');
   const steps = [];
+  steps.push({ title: off.length ? names(off) + ' (officiant)' : 'Officiant', notes: 'Takes their place at the front' });
+  steps.push({ title: ush.length ? 'Ushers: ' + names(ush) : 'Ushers', notes: 'Walk in and seat the family, grandparents first' });
   if (of('grandparents', 'p2').length) steps.push({ title: `${n2}’s grandparents: ${names(of('grandparents', 'p2'))}`, notes: esc2(of('grandparents', 'p2')) ? 'Escort: ' + esc2(of('grandparents', 'p2')) : 'Escorted by an usher or grandchild' });
   if (of('grandparents', 'p1').length) steps.push({ title: `${n1}’s grandparents: ${names(of('grandparents', 'p1'))}`, notes: esc2(of('grandparents', 'p1')) ? 'Escort: ' + esc2(of('grandparents', 'p1')) : 'Escorted by an usher or grandchild' });
-  if (of('parents', 'p2').length) steps.push({ title: `${n2}’s parents: ${names(of('parents', 'p2'))}`, notes: 'Walk together and sit in the front row' });
-  if (of('parents', 'p1').length) steps.push({ title: `${n1}’s parents: ${names(of('parents', 'p1'))}`, notes: `Seated last, right before the wedding party. Whoever walks ${n1} down comes later.` });
-  steps.push({ title: `${off.length ? names(off) + ' (officiant)' : 'Officiant'} and ${n2} take their places`, notes: 'Enter from the side and stand at the front' });
-  steps.push({ title: 'Wedding party pairs walk in order', notes: 'Pair 1 first. Start walking when the pair ahead is halfway down the aisle.' });
+  if (of('parents', 'p2').length) steps.push({ title: `${n2}’s parents: ${names(of('parents', 'p2'))}`, notes: 'Escorted by an usher to the front row' });
+  if (of('parents', 'p1').length) steps.push({ title: `${n1}’s parents: ${names(of('parents', 'p1'))}`, notes: `Seated last, right before ${n2}. Whoever walks ${n1} down comes at the end.` });
+  steps.push({ title: n2, notes: 'Takes their place at the front with the officiant' });
+  steps.push({ title: 'Wedding party pairs walk in order', notes: 'Pair 1 first, honor attendants last. Start walking when the pair ahead is halfway down the aisle.' });
   const rb = ps.filter(p => p.grp === 'little' && p.role === 'Ring bearer'), fg = ps.filter(p => p.grp === 'little' && p.role === 'Flower girl');
   if (rb.length) steps.push({ title: `Ring bearer: ${names(rb)}`, notes: 'Carries a pillow with fake rings. The real rings stay with the best man.' });
   if (fg.length) steps.push({ title: `Flower girl: ${names(fg)}`, notes: 'A parent waits at the front row to scoop them up' });
@@ -604,18 +615,22 @@ function defaultRecessional(c, people, pairs) {
 }
 const toMin = t => { const m = String(t || '').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m?\.?$/i); if (!m) return null; let h = Number(m[1]) % 12; if (/p/i.test(m[3])) h += 12; return h * 60 + Number(m[2] || 0); };
 const fromMin = n => { n = ((n % 1440) + 1440) % 1440; const h = Math.floor(n / 60), mm = n % 60; return `${h % 12 || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+// The night before, minute by minute (Mak, Dec 16, 2026: super specific, so nobody is guessing). Times count from the
+// rehearsal start; Mak gets there first to set the space. A booked setup day rolls straight into this in one visit.
 function defaultRehearsalRows(start) {
   const s0 = toMin(start); const at = m => s0 === null ? '' : fromMin(s0 + m);
   return [
-    [0, 'Everyone arrives', 'Wedding party, parents and grandparents who are walking, officiant, readers, ushers, and the flower girl and ring bearer with a parent'],
-    [5, 'Welcome and the plan', 'Mak introduces herself and the officiant and goes over how the next hour runs'],
-    [10, 'Places at the front', 'Where everyone stands, how to hold bouquets, hands folded, angled toward the couple'],
-    [20, 'Recessional practice', 'Easiest first: walk out from the front in recessional order'],
-    [30, 'Processional practice, round 1', 'From the top: family, officiant, wedding party pairs, flower girl and ring bearer, then the big entrance'],
-    [40, 'Ceremony walk-through', 'Officiant runs the order: welcome, readings, vows, ring exchange, the kiss. Readers practice walking up.'],
-    [50, 'Processional practice, round 2', 'One more time with the music cues'],
-    [55, 'Final notes for tomorrow', 'Arrival and photo times, hair and makeup order, who holds the rings, bouquets and boutonnieres. Reminder: bring the license, rings, vows and tip envelopes tomorrow.'],
-    [60, 'Rehearsal wraps', 'Enjoy your rehearsal dinner!'],
+    [-45, 'Mak arrives and sets the ceremony space', 'Walks it with the venue contact: the aisle, the entrances, where everyone stands at the front, where the family sits and the music cues. If you booked a setup day, setup rolls straight into this.'],
+    [-15, 'Everyone arrives', 'Wedding party, parents and grandparents who are walking, the officiant, ushers and readers, and the flower girls and ring bearers with a parent. Restrooms, water, and phones away.'],
+    [0, 'Welcome and the plan', 'Mak introduces herself and the officiant and goes over how the next hour runs. Everyone meets their walking partner.'],
+    [5, 'Places at the front', 'Where everyone stands and how far apart, angled toward the couple. Bridesmaids hold bouquets at the belly button; groomsmen fold their hands in front.'],
+    [15, 'Recessional practice', 'Easiest first: from the front, walk out in recessional order. The couple, flower girls and ring bearers, the pairs (honor attendants first), parents, grandparents, then the officiant.'],
+    [20, 'Line up in walking order', 'Everyone heads to the back and lines up first to last, the same order as your walking order chart. Ushers practice seating the family.'],
+    [25, 'Processional practice, round 1', 'From the top: officiant, ushers and family, the groom, wedding party pairs, ring bearers and flower girls, then the big entrance. Each pair starts when the pair ahead is halfway down the aisle.'],
+    [35, 'Ceremony walk-through', 'The officiant runs the order: welcome, readings, vows, ring exchange, the kiss. Readers practice walking up, and the maid of honor practices taking the bouquet and fixing the dress.'],
+    [45, 'Processional practice, round 2', 'One more time with the real music cues, all the way through to the recessional.'],
+    [55, 'Final notes for tomorrow', 'Arrival and photo times, hair and makeup order, who holds the rings, bouquets and boutonnieres. Bring the marriage license, both rings, vows and tip envelopes tomorrow; Mak doesn’t collect anything tonight.'],
+    [60, 'Rehearsal wraps', 'Head to the rehearsal dinner, if you’re having one. Get some sleep, tomorrow’s the big day!'],
   ].map(([m, title, notes]) => ({ time: at(m), title, notes }));
 }
 // The plan as sections: each pair, each processional and recessional step, and each line of the timeline.
@@ -633,6 +648,52 @@ function rehearsalSections(r, people) {
   (b.rows || []).forEach((x, i) => out.push({ key: 'row' + i, head: i === 0 ? ['Rehearsal timeline', ''] : null, label: [x.time, x.title].filter(Boolean).join(' · ') || 'Line ' + (i + 1),
     html: `<span style="flex:none;width:86px;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span>` }));
   return out;
+}
+/* Walking order chart (Mak, Dec 16, 2026): every wedding portal's Rehearsal tab shows everyone who walks down the aisle,
+   first to last: the officiant, the ushers (who seat the family), the groom, the wedding party in pairs (honor attendants
+   last), ring bearers, flower girls, then the bride. It fills in as the couple adds people: their own "walking with"
+   requests stay together and the rest are paired up automatically. Once Mak shares a rehearsal plan, its pairs are used.
+   Tap anyone to open their card; the empty officiant, usher and flower girl spots are add buttons. */
+const walkName = p => { const n = String((p && p.name) || '').trim(); return personIsPlaceholder(p) ? n.replace(/^add\s+(your\s+)?/i, '').replace(/^./, s => s.toUpperCase()) : n; };
+function walkingOrderHTML(c, people, pairs) {
+  const ps = people || [], byId = {}; ps.forEach(p => { byId[p.id] = p; });
+  const n1 = sideName(c, 'p1'), n2 = sideName(c, 'p2');
+  const party = ps.filter(p => p.grp === 'party'), s1 = party.filter(p => p.side !== 'p2'), s2 = party.filter(p => p.side === 'p2');
+  const groom = /^groomsm/.test(partyWord(c, 'p2', s2)), bride = /^bridesmaid/.test(partyWord(c, 'p1', s1));
+  const role = (g, r) => ps.filter(p => p.grp === g && p.role === r);
+  const who = p => { const ph = personIsPlaceholder(p); return `<button class="wk-p${ph ? ' todo' : ''}" data-person="${esc(p.id)}">${avatarHTML(p.photo_thumb || p.photo, ph ? '?' : (p.name || '?')[0], 'sm')}<span class="wk-pn"><b>${esc(walkName(p))}</b>${ph ? '<span class="sub">Name to come</span>' : ''}</span></button>`; };
+  const couple = n => `<span class="wk-p">${avatarHTML(null, (n || '?')[0], 'sm')}<span class="wk-pn"><b>${esc(n)}</b></span></span>`;
+  const add = (grp, r, label) => `<button class="wk-add" data-add="${esc(grp)}" data-role="${esc(r)}"><span class="plus">+</span>${esc(label)}</button>`;
+  const face = (id, name, r) => { const p = byId[id];
+    if (!p && !name) return `<span class="pp solo"><span class="avatar"><span>–</span></span><b>Walks solo</b></span>`;
+    if (!p) return `<span class="pp">${avatarHTML(null, name[0], '')}<b>${esc(name)}</b><span class="sub">${esc(r || '')}</span></span>`;
+    const ph = personIsPlaceholder(p);
+    return `<button class="pp${ph ? ' todo' : ''}" data-person="${esc(p.id)}">${avatarHTML(p.photo_thumb || p.photo, ph ? '?' : (p.name || '?')[0], '')}<b>${esc(walkName(p))}</b><span class="sub">${esc(ph ? 'Name to come' : (p.role || r || ''))}</span></button>`; };
+  const steps = [];
+  const off = role('ceremony', 'Officiant'), ush = role('ceremony', 'Usher');
+  steps.push({ lbl: 'Officiant', html: off.length ? off.map(who).join('') : add('ceremony', 'Officiant', 'Add your officiant'), note: 'Takes their place at the front' });
+  const fam = [], of = (g, s) => ps.filter(p => p.grp === g && (p.side || 'p1') === s);
+  if (of('grandparents', 'p2').length) fam.push(`${n2}’s grandparents`);
+  if (of('grandparents', 'p1').length) fam.push(`${n1}’s grandparents`);
+  if (of('parents', 'p2').length) fam.push(`${n2}’s parents`);
+  if (of('parents', 'p1').length) fam.push(`${n1}’s parents (seated last)`);
+  steps.push({ lbl: ush.length === 1 ? 'Usher' : 'Ushers', html: ush.map(who).join('') + add('ceremony', 'Usher', ush.length ? 'Add an usher' : 'Add your ushers'),
+    note: fam.length ? 'Walk in and seat the family: ' + fam.join(', then ') : 'Walk in and seat the family: grandparents first, then parents' });
+  steps.push({ lbl: groom ? 'The groom' : n2, html: couple(n2), note: groom ? 'Takes his place at the front with the officiant' : 'Takes their place at the front with the officiant' });
+  const list = (pairs || []).filter(x => x.a || x.b || x.an || x.bn);
+  if (list.length) list.forEach((x, i) => {
+    const honor = [x.a, x.b].some(id => HONOR_ROLES.includes((byId[id] || {}).role)) || HONOR_ROLES.includes(x.ar) || HONOR_ROLES.includes(x.br);
+    steps.push({ pair: true, first: i === 0, lbl: `Pair ${i + 1}${honor ? ' · honor attendants' : ''}${(x.a || x.an) && (x.b || x.bn) ? '' : ' · walks solo'}`,
+      html: `<span class="pair">${face(x.a, x.an, x.ar)}<span class="amp">&amp;</span>${face(x.b, x.bn, x.br)}</span>` });
+  });
+  else steps.push({ lbl: 'Wedding party', html: '', note: 'Add your bridesmaids and groomsmen below, and your pairs show up here.' });
+  const rb = role('little', 'Ring bearer'), fg = role('little', 'Flower girl');
+  if (rb.length) steps.push({ lbl: rb.length > 1 ? 'Ring bearers' : 'Ring bearer', html: rb.map(who).join(''), note: 'Right before the flower girls' });
+  if (fg.length) steps.push({ lbl: fg.length > 1 ? 'Flower girls' : 'Flower girl', html: fg.map(who).join(''), note: 'A parent waits at the front row to scoop them up' });
+  if (!rb.length && !fg.length) steps.push({ lbl: 'Ring bearers & flower girls', html: add('little', '', 'Add a flower girl or ring bearer'), note: 'Not having any? Just skip this one.' });
+  steps.push({ lbl: bride ? 'The bride' : n1, html: couple(n1), note: 'Last down the aisle. Everyone stands!' });
+  return `<div class="walk">${steps.map((s, i) => `<div class="wk-step${s.pair ? ' is-pair' : ''}"><span class="wk-n">${i + 1}</span><div class="wk-body">
+      <span class="wk-lbl">${esc(s.lbl)}</span>${s.first ? `<div class="wk-sides"><span>${esc(n1)}’s side</span><span>${esc(n2)}’s side</span></div>` : ''}${s.html ? `<div class="wk-who">${s.html}</div>` : ''}${s.note ? `<span class="wk-note">${esc(s.note)}</span>` : ''}</div></div>`).join('')}</div>`;
 }
 const sectionHeadHTML = h => h ? `<div class="rn-head"><b>${esc(h[0])}</b>${h[1] ? `<span>${esc(h[1])}</span>` : ''}</div>` : '';
 // Rows grouped into lists, with a heading wherever a section starts a new part (pairs, processional…).
@@ -1059,9 +1120,13 @@ function peopleHTML(c, people, about, seg, admin, noDone, opts = {}) {
   const a = ans(about), done = a.done || {};
   const bar = admin ? '' : fillBarHTML(seg);
   const row = p => `<button class="row" data-person="${esc(p.id)}">${avatarHTML(p.photo, (p.name || '?')[0], 'sm')}<span class="grow"><b>${esc(p.name)}</b><span class="sub">${esc(personLabel(c, p))}${personFacts(p).length ? ' · ' + personFacts(p).map(esc).join(' · ') : ''}</span></span>${tapCueHTML(personIsPlaceholder(p) ? 'Fill in' : 'Edit', personIsPlaceholder(p))}</button>`;
+  const addRow = (add, note) => `<button class="row add-row" data-add="${esc(add.grp)}" data-side="${esc(add.side || '')}" data-role="${esc(add.role || '')}"><span class="plus">+</span><span class="grow"><b style="color:var(--tint)">${esc(add.label)}</b>${note ? `<span class="sub">${esc(note)}</span>` : ''}</span></button>`;
   const block = (title, list, add, note) => `<div class="section-title">${esc(title)}${list.length ? ` · ${list.length}` : ''}</div>
-    <div class="list">${list.sort(byPerson).map(row).join('')}<button class="row add-row" data-add="${esc(add.grp)}" data-side="${esc(add.side || '')}"><span class="plus">+</span><span class="grow"><b style="color:var(--tint)">${esc(add.label)}</b>${note ? `<span class="sub">${esc(note)}</span>` : ''}</span></button></div>`;
+    <div class="list">${list.sort(byPerson).map(row).join('')}${(Array.isArray(add) ? add : [add]).map((x, i) => addRow(x, i ? '' : note)).join('')}</div>`;
   const of = (grp, side) => people.filter(p => p.grp === grp && (!side || (p.side || 'p1') === side));
+  // Officiant, ushers & readers (Mak, Dec 16, 2026): its own "Add an usher" in every portal, and "Add your officiant" until there is one.
+  const cer = of('ceremony'), cerAdd = [...(cer.some(p => p.role === 'Officiant') ? [] : [{ grp: 'ceremony', role: 'Officiant', label: 'Add your officiant' }]),
+    { grp: 'ceremony', role: 'Usher', label: 'Add an usher' }, { grp: 'ceremony', label: 'Add a reader or musician' }];
   const doneBtn = noDone ? '' : done.people ? `<p class="hub-note"><span class="pill ok">✓ Marked done</span> ${admin ? '' : 'You can still add people anytime.'}</p>` : `<div class="actions" style="margin-top:16px"><button class="btn block" data-done="people">✓ That’s everyone for now</button></div>`;
   if (seg === 'party') {
     const s1 = of('party', 'p1'), s2 = of('party', 'p2'), lit = of('little');
@@ -1069,7 +1134,7 @@ function peopleHTML(c, people, about, seg, admin, noDone, opts = {}) {
       ${block(sideName(c, 'p1') + '’s side', s1, { grp: 'party', side: 'p1', label: 'Add to ' + sideName(c, 'p1') + '’s side' })}
       ${c.partner ? block(sideName(c, 'p2') + '’s side', s2, { grp: 'party', side: 'p2', label: 'Add to ' + sideName(c, 'p2') + '’s side' }) : ''}
       ${block('Flower girls & ring bearers', lit, { grp: 'little', label: PEOPLE_GROUPS.little.add })}
-      ${block('Officiant, ushers & readers', of('ceremony'), { grp: 'ceremony', label: PEOPLE_GROUPS.ceremony.add })}
+      ${block('Officiant, ushers & readers', cer, cerAdd)}
       ${opts.reh ? '' : `<div class="section-title">Getting-ready spots</div>
       <div class="qcard">${coupleNames(c).map((n, i) => qInput('ready', [i ? 'p2' : 'p1', `Where is ${n} getting ready?`, 'Bridal suite, a hotel room, home…'], (a.ready || {})[i ? 'p2' : 'p1'])).join('')}</div>`}
       ${doneBtn}`;
@@ -1223,16 +1288,16 @@ function fillFromWords(c, seg, opts) {
     } catch (err) { e.target.disabled = false; e.target.textContent = 'Fill it in for me'; toast(errMsg(err)); }
   });
 }
-function openPerson({ c, p, grp, side, admin, preview, onSaved }) {
+function openPerson({ c, p, grp, side, role: preset, admin, preview, onSaved }) {
   const g = PEOPLE_GROUPS[(p && p.grp) || grp] || PEOPLE_GROUPS.vip, gk = (p && p.grp) || grp;
-  const det = (p && p.details) || {}, role = (p && p.role) || '';
+  const det = (p && p.details) || {}, role = (p && p.role) || preset || '';
   const custom = role && !g.roles.includes(role);
   let photo = p ? { photo: p.photo, thumb: p.photo_thumb } : { photo: null, thumb: null };
   const sideSel = g.sided && c.partner ? `<label class="f">Whose side<select data-pf="side">${[['p1', sideName(c, 'p1') + '’s'], ['p2', sideName(c, 'p2') + '’s'], ['both', 'Both']].map(([v, l]) => `<option value="${v}" ${((p && p.side) || side || 'p1') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : '';
   const detail = ([k, label, type, opts]) => type === 'check' ? `<label class="c"><input type="checkbox" data-pd="${k}" ${det[k] ? 'checked' : ''}>${esc(label)}</label>`
     : type === 'select' ? `<label class="f">${esc(label)}<select data-pd="${k}">${opts.map(o => `<option value="${esc(o)}" ${String(det[k] || '') === o ? 'selected' : ''}>${esc(o || 'Choose…')}</option>`).join('')}</select></label>`
     : `<label class="f">${esc(label)}<input type="text" data-pd="${k}" value="${esc(det[k] || '')}"></label>`;
-  const m = modal(`<header><div><div class="eyebrow">${esc(g.title)}</div><h2>${esc(p ? p.name : g.add)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
+  const m = modal(`<header><div><div class="eyebrow">${esc(g.title)}</div><h2>${esc(p ? p.name : preset === 'Officiant' ? 'Add your officiant' : preset ? 'Add a' + (/^[aeiou]/i.test(preset) ? 'n ' : ' ') + preset.toLowerCase() : g.add)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
     <div class="photo-card" style="padding:14px"><label class="avatar lg" style="cursor:pointer" id="pPhoto">${photo.photo ? `<img alt="" src="${esc(photo.photo)}">` : '<span>+</span>'}<span class="cam">${ICONS.upload.replace('<svg', '<svg width="14" height="14"')}</span><input type="file" accept="image/*" hidden id="pFile"></label><span class="dim" style="font-size:14px">${photo.photo ? 'Tap to change their photo' : 'Add their photo (optional). It helps Mak find them on the day.'}</span></div>
     <div class="form-grid">
       <label class="f">Name<input type="text" data-pf="name" value="${esc((p && p.name) || '')}" placeholder="First and last name" autocomplete="name"></label>
@@ -1396,7 +1461,7 @@ function wireAbout(root, c, state, { admin, preview, onSaved }) {
     if (await save({ answers: a }, true)) { toast(admin ? 'Marked done' : 'Thank you! That’s checked off.'); onSaved(); }
   }));
   root.querySelectorAll('[data-person]').forEach(b => b.addEventListener('click', () => openPerson({ c, p: state.people.find(x => x.id === b.dataset.person), admin, preview, onSaved })));
-  root.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => openPerson({ c, grp: b.dataset.add, side: b.dataset.side, admin, preview, onSaved })));
+  root.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => openPerson({ c, grp: b.dataset.add, side: b.dataset.side, role: b.dataset.role, admin, preview, onSaved })));
   root.querySelectorAll('[data-fill]').forEach(b => b.addEventListener('click', () => (b.dataset.fill === 'words' ? fillFromWords : fillFromContacts)(c, b.dataset.fseg, { admin, preview, onSaved })));
 }
 
@@ -1950,14 +2015,31 @@ function renderClient(root, c, d, reload, preview) {
           ${notPaired.length ? `<div class="tip-card"><b>Not in your pairs yet: ${esc(notPaired.map(p => p.name).join(', '))}</b><span class="dim">Mak sees this and will add ${notPaired.length === 1 ? 'them' : 'everyone'} to an updated plan for you to approve.</span></div>` : ''}
           ${peopleHTML(c, d.people, d.about, 'party', false, true, { reh: true })}`;
       const whenHTML = when || (mt && mt.location) ? `<div class="list"><div class="row with-icon"><span class="ico">${ICONS.cal}</span><span class="grow"><b>${esc(when || 'Rehearsal')}</b><span class="sub">${esc((mt && mt.location) || c.venue || '')}${mt && mt.notes ? '<br>' + esc(mt.notes) : ''}</span></span></div></div>` : '';
-      const body = plan ? `${whenHTML}
+      // The walking order chart: the shared plan's pairs once there is one, otherwise paired up live from their wedding party.
+      const planPairs = plan && Array.isArray(b.pairs) && b.pairs.length ? b.pairs : null;
+      const walkHTML = `<div class="section-title" id="rehWalk">Your walking order</div>
+          <p class="hub-note" style="margin-top:0">Everyone who walks down the aisle, first to last. ${planPairs ? 'The pairs come from your rehearsal plan.' : 'Anyone you said walks together stays together, and the rest are paired up for you. Mak finalizes it in your rehearsal plan for you to approve.'} Tap anyone to add their photo or details.</p>
+          ${walkingOrderHTML(c, d.people, planPairs || autoPairs(c, d.people))}`;
+      const planSecs = plan ? rehearsalSections(plan, d.people).filter(x => !/^pair/.test(x.key)) : [];
+      // The rehearsal-day timeline (Mak, Dec 16, 2026), shown until Mak shares her plan (whose timeline then shows instead):
+      // the standard rehearsal, minute by minute from their start time, plus the rehearsal dinner from their wedding website.
+      const mtTime = mt && mt.starts_at ? new Date(mt.starts_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
+      const rehStart = b.start || (ans(d.about).venue || {}).rehStart || mtTime;
+      const rDin = (ans(d.about).events || []).find(x => /rehearsal dinner/i.test(x.title || ''));
+      const tlRows = defaultRehearsalRows(rehStart || '5:00 PM');
+      if (rDin) tlRows.push({ time: rDin.time || '', title: 'Rehearsal dinner', notes: [rDin.place, rDin.notes].filter(Boolean).join(' · ') });
+      const tlDay = st ? fmtDate(st.due_date, { weekday: 'long', month: 'long', day: 'numeric' }) : mt && mt.starts_at ? fmtDate(mt.starts_at, { weekday: 'long', month: 'long', day: 'numeric' }) : 'The day before';
+      const timelineHTML = `<div class="section-title" id="rehTimeline">Your rehearsal timeline</div>
+          <p class="hub-note" style="margin-top:0">${esc(tlDay)}, minute by minute. ${rehStart ? '' : 'Times are based on a 5:00 PM start and move once your rehearsal time is set. '}Mak fine-tunes it in your rehearsal plan.</p>
+          <div class="list">${tlRows.map(x => `<div class="row" style="align-items:flex-start"><span class="ros-time">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span></div>`).join('')}</div>`;
+      const body = plan ? `${whenHTML}${walkHTML}
           <div class="section-title">${esc(plan.title || 'Your rehearsal plan')} ${statusPill(plan.status)}${plan.version > 1 ? ` <span class="pill dim">Version ${esc(plan.version)}</span>` : ''}</div>
           ${b.text ? `<div class="tip-card"><p class="eyebrow" style="margin:0">A note from Mak</p>${String(b.text).split(/\n{2,}/).map(p => `<p style="margin:0">${esc(p)}</p>`).join('')}</div>` : ''}
-          <div class="reh-plan">${sectionsHTML(rehearsalSections(plan, d.people), x => `<div class="row" style="align-items:flex-start">${x.html}</div>`) || '<div class="list"><div class="row"><span class="grow muted">Mak is filling in the plan.</span></div></div>'}</div>
+          <div class="reh-plan">${sectionsHTML(planSecs, x => `<div class="row" style="align-items:flex-start">${x.html}</div>`) || '<div class="list"><div class="row"><span class="grow muted">Mak is filling in the plan.</span></div></div>'}</div>
           <button class="btn ${plan.status === 'pending' ? 'primary' : ''} block" data-review="${esc(plan.id)}" style="margin-top:14px">${plan.status === 'pending' ? 'Review and approve your rehearsal' : plan.status === 'changes' ? 'See your requested changes' : 'Open your rehearsal plan and comments'}</button>
           ${partyHTML}`
-        : `${whenHTML}<div class="section-title">Your rehearsal plan</div>
-          <div class="list"><div class="row with-icon"><span class="ico">${ICONS.reh}</span><span class="grow"><b>Your rehearsal plan goes here</b><span class="sub">Who walks with who (with their photos), the order everyone walks in and out, and how the rehearsal runs, minute by minute. ${party.length ? 'Your wedding party is below, and Mak pairs everyone up from it' : 'Add your wedding party below, and Mak pairs everyone up'} and shares the plan here for you to approve. Want certain people to walk together? Note it on their card and Mak will keep them paired.</span></span></div></div>
+        : `${whenHTML}${walkHTML}${timelineHTML}<div class="section-title">Your rehearsal plan</div>
+          <div class="list"><div class="row with-icon"><span class="ico">${ICONS.reh}</span><span class="grow"><b>Your rehearsal plan goes here</b><span class="sub">Your final pairs, the walk in and out, and your rehearsal timeline, all in one place. ${party.length ? 'Mak builds it from your wedding party below' : 'Add your wedding party below, and Mak builds it from there'} and shares it here for you to approve. Want certain people to walk together? Note it on their card and Mak will keep them paired.</span></span></div></div>
           ${partyHTML}`;
       return `${title('Your <em>rehearsal</em>', 'Who walks with who, the order in and out, and how the night before goes.', 'The night before')}
         ${body}`;

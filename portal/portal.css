@@ -611,6 +611,34 @@ a.soc { display: inline-block; padding: 6px 12px; border: 1px solid var(--frame,
 .pair .pp.solo b { color: var(--muted); font-weight: 500; }
 .pair .amp { flex: none; font-family: var(--display); font-size: 22px; color: var(--tint); }
 .rn-sec .pair + .rn-add { margin-left: auto; }
+/* Walking order chart (Dec 16, 2026): numbered steps down a hairline "aisle", first to last */
+.walk { border: 1px solid var(--frame, #E3E3E8); background: var(--card, #fff); padding: 4px 0; }
+.wk-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 14px; padding: 16px 16px; position: relative; }
+.wk-step + .wk-step { border-top: 1px solid var(--sep, #ECE9E3); }
+.wk-step:not(:last-child)::after { content: ""; position: absolute; left: 29.5px; top: 44px; bottom: -16px; width: 1px; background: var(--frame, #CDEBE7); z-index: 0; }
+.wk-n { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--ink, #111); color: #fff; font-variant-numeric: tabular-nums; }
+.wk-step:first-child .wk-n, .wk-step:last-child .wk-n { background: var(--tint, #127F77); }
+.wk-body { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.wk-lbl { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 600; color: var(--tint, #127F77); }
+.wk-who { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.wk-note { font-size: 14px; color: var(--muted, #666461); line-height: 1.45; }
+.wk-p { display: inline-flex; align-items: center; gap: 10px; min-width: 0; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; }
+button.wk-p { cursor: pointer; }
+.wk-pn { display: flex; flex-direction: column; min-width: 0; }
+.wk-pn b { font-size: 16px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+.wk-pn .sub, .wk-step .pp.todo .sub { font-size: 12.5px; color: var(--amber, #8A5A00); }
+.wk-p.todo b, .wk-step .pp.todo b { color: var(--muted, #666461); font-style: italic; }
+.wk-add { display: inline-flex; align-items: center; gap: 8px; background: none; border: 1px dashed var(--brand, #3FBFB5); color: var(--tint, #127F77); padding: 7px 12px; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; border-radius: 0; }
+.wk-add .plus { font-size: 18px; line-height: 1; }
+.wk-sides { display: flex; justify-content: space-around; gap: 8px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim, #8F8C86); padding-bottom: 2px; }
+.wk-sides span { flex: 1 1 0; text-align: center; }
+.wk-step.is-pair .wk-body { gap: 6px; }
+.wk-step .pair { gap: 4px; }
+.wk-step .pair .pp { background: none; border: 0; padding: 0; font: inherit; color: inherit; }
+.wk-step .pair button.pp { cursor: pointer; }
+.wk-step .pair .pp .avatar { width: 54px; height: 54px; font-size: 20px; cursor: inherit; }
+.wk-step .pair .pp b { font-weight: 500; }
+@media (max-width: 380px) { .wk-step { padding: 14px 12px; column-gap: 10px; } .wk-step:not(:last-child)::after { left: 25.5px; } .wk-step .pair .pp .avatar { width: 46px; height: 46px; } }
 .rh-h { margin: 18px 0 4px; font-size: 17px; }
 .rh-h .dim { font-size: 13px; font-weight: 400; }
 .rh-pairs { display: flex; flex-direction: column; gap: 8px; }
