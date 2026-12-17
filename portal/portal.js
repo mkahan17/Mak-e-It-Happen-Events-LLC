@@ -439,13 +439,17 @@ function authScreen(root, { title, sub, admin, onIn }) {
       ${mode === 'signup' ? `<p class="msg" style="color:var(--muted)">${admin ? 'Use your business email (makeithappenevents.dfw@gmail.com).' : 'Use the email address Mak has on file for you (the one her invite was sent to).'}</p>` : ''}
       ${mode === 'signin' && !invited && !admin ? `<p class="msg" style="color:var(--muted)">The client portal is for booked MAK(e) It Happen clients. Your personal link to create a login comes from Mak once your agreement is signed.</p>` : ''}
       ${mode !== 'newpass' ? `<label class="f">Email<input type="email" name="email" autocomplete="email" required></label>` : ''}
-      ${mode !== 'reset' ? `<label class="f">${mode === 'signin' ? 'Password' : 'New password'}<input type="password" name="password" autocomplete="${mode === 'signin' ? 'current-password' : 'new-password'}" minlength="8" required></label>` : ''}
+      ${mode !== 'reset' ? `<label class="f">${mode === 'signin' ? 'Password' : 'New password'}<span style="position:relative;display:block"><input type="password" name="password" autocomplete="${mode === 'signin' ? 'current-password' : 'new-password'}" minlength="8" required style="padding-right:52px"><button type="button" data-pw-eye aria-label="Show password" title="Show password" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;padding:10px;cursor:pointer;color:var(--muted);line-height:0">${PW_EYE[0]}</button></span></label>` : ''}
       <button class="btn primary" type="submit">${t[1]}</button>
       <p class="msg ${cls || ''}" role="status">${esc(msg || '')}</p>
       <div class="actions" style="justify-content:space-between">
         ${mode === 'signin' ? `${invited ? `<button type="button" class="link" data-m="signup">${admin ? 'First time? Create your login' : 'First time? Create your login'}</button>` : ''}<button type="button" class="link" data-m="reset">Forgot password?</button>` : '<button type="button" class="link" data-m="signin">Back to sign in</button>'}
       </div></form></div>`;
     root.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.m; draw(); }));
+    root.querySelectorAll('[data-pw-eye]').forEach(b => b.addEventListener('click', e => {
+      e.preventDefault(); const i = b.parentElement.querySelector('input'), show = i.type === 'password';
+      i.type = show ? 'text' : 'password'; b.innerHTML = PW_EYE[show ? 1 : 0];
+      b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); b.title = b.getAttribute('aria-label'); i.focus(); }));
     root.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault();
       const f = new FormData(e.target), email = String(f.get('email') || '').trim(), pw = String(f.get('password') || '');
@@ -722,6 +726,34 @@ function sunsetTime(iso, lat = 32.78, lng = -97.1) {
   const t = new Date(Date.UTC(y, mo - 1, dd) + Math.round(720 - 4 * (lng - ha) - eq) * 60000);
   try { return t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }); } catch (e) { return ''; }
 }
+/* Password eye (Mak, Dec 17, 2026): tap the eye to see what you typed, tap again to hide it. */
+const PW_EYE = ['<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-7 0-11-7-11-7a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'];
+/* Newest version reminder (Mak, Dec 17, 2026): phones keep the portal's files for a few hours, so every time someone opens
+   the portal or comes back to it, it checks the website for a newer version and, if there is one, shows a reminder with a
+   Refresh button at the top of the screen. */
+(function updateReminder() {
+  const me = /portal\.js\?v=([\w.-]+)/.exec([...document.scripts].map(s => s.src || '').join(' '));
+  if (!me || !window.fetch || /[?&]example\b/.test(location.search)) return;
+  let shown = false, last = 0;
+  const check = async () => {
+    if (shown || document.hidden || Date.now() - last < 60000) return; last = Date.now();
+    try {
+      const html = await (await fetch(location.pathname, { cache: 'no-store' })).text();
+      const now = /portal\.js\?v=([\w.-]+)/.exec(html);
+      if (!now || now[1] === me[1]) return;
+      shown = true;
+      const bar = document.createElement('div'); bar.setAttribute('role', 'status');
+      bar.style.cssText = 'position:fixed;top:max(10px, env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;width:min(520px, calc(100% - 24px));background:#1C1C1E;color:#fff;border-radius:14px;padding:10px 10px 10px 16px;box-shadow:0 8px 24px rgba(0,0,0,.25);font:500 15px/1.3 var(--font, system-ui)';
+      bar.innerHTML = '<span>Your portal has an update. Refresh to see the newest version.</span><button type="button" style="flex:none;border:0;border-radius:10px;padding:9px 14px;background:#4FC9C0;color:#1C1C1E;font:600 15px var(--font, system-ui);cursor:pointer">Refresh</button>';
+      bar.querySelector('button').addEventListener('click', () => location.reload());
+      document.body.appendChild(bar);
+    } catch (e) { /* offline: try again next time they come back */ }
+  };
+  setTimeout(check, 1500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) check(); });
+})();
 const venueSplit = v => { const t = String(v || '').trim(), i = t.indexOf(','); return i > 0 ? [t.slice(0, i).trim(), t.slice(i + 1).trim()] : [t, '']; };
 function timelineCardHTML(t) {
   return `<div class="tl-card">
