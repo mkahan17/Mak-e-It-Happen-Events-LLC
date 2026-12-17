@@ -1390,7 +1390,7 @@ function reviewPeople(c, seg, list, { admin, onSaved, intro }) {
   });
 }
 async function fillFromContacts(c, seg, opts) {
-  if (opts.preview) return toast('Preview only: your client adds people from their own login.');
+  if (opts.preview) return contactCardSheet(c, seg, opts);  // Mak's preview shows the client's steps (saving stays off)
   if ('contacts' in navigator && 'ContactsManager' in window) {
     let props = ['name', 'tel', 'email'];
     try { const ok = await navigator.contacts.getProperties(); if (ok.includes('icon')) props.push('icon'); props = props.filter(x => ok.includes(x)); } catch (e) {}
@@ -2342,7 +2342,7 @@ function renderClient(root, c, d, reload, preview) {
     try { await downloadPDF(b.dataset.dl); toast('Downloaded! Check your Downloads (or Files on your phone).'); } catch (e) { toast(errMsg(e)); }
     finally { b.disabled = false; b.innerHTML = was; }
   }));
-  root.querySelectorAll('[data-review]').forEach(b => b.addEventListener('click', () => preview ? toast('Preview only: your client approves this from their own login.') : openClientReview(d.reviews.find(r => r.id === b.dataset.review), c, d, reload)));
+  root.querySelectorAll('[data-review]').forEach(b => b.addEventListener('click', () => openClientReview(d.reviews.find(r => r.id === b.dataset.review), c, d, reload, preview)));
   root.querySelectorAll('[data-file]').forEach(b => b.addEventListener('click', () => openFile(d.files.find(f => f.id === b.dataset.file))));
   if (clientTab === 'plan') wirePlan(root, c, d, reload, preview);
   if (clientTab === 'cal') {
@@ -2875,10 +2875,12 @@ function reviewSections(r, people) {
   return out;
 }
 const reviewDraftKey = r => 'mak-review-notes-' + r.id + '-v' + (r.version || 1);
-function openClientReview(r, c, d, reload) {
+// In Mak's client preview it opens exactly what the client sees: she can tap Add a note and the buttons, but nothing is saved or sent.
+function openClientReview(r, c, d, reload, preview) {
   if (!r) return;
   const comments = d.comments.filter(x => x.review_id === r.id), open = r.status === 'pending', secs = reviewSections(r, d.people);
-  let draft = {}; try { draft = JSON.parse(localStorage.getItem(reviewDraftKey(r)) || '{}') || {}; } catch (e) {}
+  let draft = {}; if (!preview) try { draft = JSON.parse(localStorage.getItem(reviewDraftKey(r)) || '{}') || {}; } catch (e) {}
+  const pvNote = preview ? `<div class="tip-card" style="margin:0"><b>Preview: this is exactly what ${esc(firstName(c.name) || 'your client')} sees.</b><span class="dim">Try Add a note and the buttons. Nothing is saved or sent from here; notes and approvals only count from ${esc(firstName(c.name) || 'their')}’s own login.</span></div>` : '';
   const noteBox = (key, label) => `<div class="rn" data-rn="${esc(key)}" ${draft[key] ? '' : 'hidden'}><textarea data-note="${esc(key)}" data-label="${esc(label)}" rows="2" placeholder="Your note or change for this part">${esc(draft[key] || '')}</textarea></div>`;
   const body = open && secs.length ? `<p class="dim rn-help">Tap <b>Add a note</b> on any part to ask for a change. Mak gets your notes by email the moment you send them.</p>
       ${r.kind === 'rehearsal' && (r.body || {}).text ? `<div class="doc">${String(r.body.text).split(/\n{2,}/).map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
@@ -2886,6 +2888,7 @@ function openClientReview(r, c, d, reload) {
       ${r.link ? `<div><a class="btn sm" href="${esc(r.link)}" target="_blank" rel="noopener">Open the full document</a></div>` : ''}`
     : reviewBodyHTML(r, d.people);
   const m = modal(`<header><div><div class="eyebrow">${r.kind === 'run-of-show' || r.kind === 'rehearsal' ? reviewKindLabel(r) : 'For your review'}${r.version > 1 ? ' · version ' + esc(r.version) : ''}</div><h2>${esc(r.title)}</h2><div style="margin-top:8px">${statusPill(r.status)}</div></div><button class="btn sm" data-close>Done</button></header>
+    ${pvNote}
     ${body}
     ${threadHTML(comments, c.name)}
     ${open ? `<div style="display:flex;flex-direction:column;gap:12px">
@@ -2897,7 +2900,7 @@ function openClientReview(r, c, d, reload) {
   const notes = () => [...m.querySelectorAll('[data-note]')].map(t => ({ key: t.dataset.note, label: t.dataset.label, text: t.value.trim() })).filter(x => x.text);
   const sync = () => {
     const n = notes(), lbl = m.querySelector('#apLbl'); if (lbl) lbl.textContent = n.length ? 'Approve with my notes' : 'Looks perfect, approve';
-    try { const o = {}; n.forEach(x => { o[x.key] = x.text; }); if (n.length) localStorage.setItem(reviewDraftKey(r), JSON.stringify(o)); else localStorage.removeItem(reviewDraftKey(r)); } catch (e) {}
+    if (!preview) try { const o = {}; n.forEach(x => { o[x.key] = x.text; }); if (n.length) localStorage.setItem(reviewDraftKey(r), JSON.stringify(o)); else localStorage.removeItem(reviewDraftKey(r)); } catch (e) {}
   };
   m.addEventListener('input', e => { if (e.target.matches('[data-note]')) sync(); });
   sync();
@@ -2905,6 +2908,7 @@ function openClientReview(r, c, d, reload) {
   m.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', async () => {
     const n = notes();
     if (b.dataset.act === 'changes' && !n.length) { toast('Add a note on the part you want changed first.'); const t = m.querySelector('[data-note="general"]'); if (t) t.focus(); return; }
+    if (preview) return toast(preview.example ? EXAMPLE_MSG : `Preview only: when ${firstName(c.name) || 'your client'} taps this, ${b.dataset.act === 'approved' ? 'it’s approved' : 'the notes go to you'} and you get an email.`);
     const parts = n.filter(x => x.key !== 'general'), gen = n.find(x => x.key === 'general');
     const note = (parts.length ? 'Notes by section:\n' + parts.map(x => '• ' + x.label + ': ' + x.text).join('\n') : '') + (gen ? (parts.length ? '\n\nAnything else: ' : '') + gen.text : '');
     m.querySelectorAll('[data-act]').forEach(x => { x.disabled = true; });
