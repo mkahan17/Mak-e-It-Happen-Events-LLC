@@ -36,13 +36,12 @@
       });
       var em = val(form, "email");
       if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { missing.push("a valid email"); first = first || form.elements.namedItem("email"); }
-      if (!form.elements.namedItem("consent").checked) { missing.push("your agreement to the Privacy Policy"); first = first || form.elements.namedItem("consent"); }
       if (missing.length) { status.textContent = "Please add " + missing.join(", ") + "."; if (first) first.focus(); return; }
       var d = {
         "Name": val(form, "name"), "Phone": val(form, "phone"), "Email": em, "Event type": val(form, "type"),
         "Event date": val(form, "date"), "Guest count": val(form, "guests"), "City or venue": val(form, "venue"),
         "Budget": val(form, "budget"), "How they heard about you": val(form, "source"),
-        "Agreed to Privacy Policy": "Yes", "Sent by": "Website form", "Anything else": val(form, "notes") || "(nothing added)"
+        "Agreed to Privacy Policy": "Yes", "SMS opt-in": form.elements.namedItem("consent").checked ? "Yes" : "No", "Sent by": "Website form", "Anything else": val(form, "notes") || "(nothing added)"
       };
       var subject = "New event inquiry: " + d["Event type"] + " on " + d["Event date"] + " (" + d["Name"] + ")";
       var btn = form.querySelector("button[type=submit]");
@@ -66,7 +65,6 @@
       var name = val(gf, "gname"), mail = val(gf, "gemail");
       if (!name) { gs.textContent = "Please add your name."; gf.elements.namedItem("gname").focus(); return; }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { gs.textContent = "Please add a valid email."; gf.elements.namedItem("gemail").focus(); return; }
-      if (!gf.elements.namedItem("gconsent").checked) { gs.textContent = "Please check the box to agree to the Privacy Policy."; return; }
       var btn = gf.querySelector("button[type=submit]");
       btn.disabled = true; gs.textContent = "One moment...";
       var show = function () { gs.textContent = "Thank you, " + name.split(" ")[0] + "! Your template is ready."; document.getElementById("guide-download").hidden = false; btn.hidden = true; };
@@ -74,7 +72,7 @@
       // Same subject format as the inquiry form, so the Client Book imports it as a new lead.
       send({ subject: "New event inquiry: " + (type || "Free timeline download") + " on " + (date || "date TBD") + " (" + name + ")", replyto: mail,
         "Name": name, "Phone": val(gf, "gphone"), "Email": mail, "Event type": type || "Free timeline download", "Event date": date,
-        "How they heard about you": "Free timeline template download", "Agreed to Privacy Policy": "Yes", "Sent by": "Free timeline template form",
+        "How they heard about you": "Free timeline template download", "Agreed to Privacy Policy": "Yes", "SMS opt-in": gf.elements.namedItem("gconsent").checked ? "Yes" : "No", "Sent by": "Free timeline template form",
         "Anything else": "Downloaded the free Day-of Timeline template from the website." })
         .then(show).catch(show).then(function () { btn.disabled = false; });
     });
