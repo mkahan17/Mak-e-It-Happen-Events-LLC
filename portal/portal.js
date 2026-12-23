@@ -961,8 +961,9 @@ function sectionsHTML(secs, rowFn, cls = 'list') {
   secs.forEach(x => { if (x.head || !open) { if (open) html += '</div>'; html += sectionHeadHTML(x.head) + `<div class="${cls}">`; open = true; } html += rowFn(x); });
   return html + (open ? '</div>' : '');
 }
-function reviewBodyHTML(r, people) {
+function reviewBodyHTML(r, people, comments) {
   const b = r.body || {};
+  if (b.picks) return picksHTML(r, sentPicks(r, comments), true);
   let html = '';
   if (r.kind === 'rehearsal') html += sectionsHTML(rehearsalSections(r, people), x => `<div class="row" style="align-items:flex-start">${x.html}</div>`);
   if (hasRows(r) && Array.isArray(b.rows) && b.rows.length) {
@@ -3011,10 +3012,135 @@ function reviewSections(r, people) {
   if (b.text) String(b.text).split(/\n{2,}/).filter(p => p.trim()).forEach((p, i) => { const w = p.trim().split(/\s+/); out.push({ key: 'p' + i, label: '“' + w.slice(0, 7).join(' ') + (w.length > 7 ? '…' : '') + '”', html: `<span class="grow doc-p">${esc(p)}</span>` }); });
   return out;
 }
+/* OPTIONS TO PICK FROM (Mak, Dec 23, 2026): a review document the client can tap through, laid out like Mak's options PDF.
+   Every option has a photo and a "See it and order" link, a Yes and a No box and its own note. The picks go to Mak as one
+   message (the same way notes do), so nothing new is needed in the database. It lives in body.picks on a 'document' review. */
+const pickSafeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
+const pickImg = u => pickSafeUrl(u) || (/^data:image\/(png|jpe?g|webp);base64,/i.test(String(u || '')) ? String(u) : '');
+const pickLines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+const pickItems = p => (p.groups || []).flatMap((g, gi) => (g.items || []).map((x, i) => Object.assign({ key: gi + '-' + i }, x)));
+// What was already sent, read back from the client's last message, so the boxes stay checked afterwards.
+function sentPicks(r, comments) {
+  const p = r.body.picks, last = [...(comments || [])].filter(c => c.author === 'client').sort(byDate('created_at')).pop(), out = { a: {}, n: {} };
+  if (!last) return out;
+  const lines = String(last.body || '').split('\n');
+  pickItems(p).forEach(x => { lines.forEach((l, i) => {
+    const m = l.startsWith('• ' + x.name + ': ') && l.slice(x.name.length + 4).match(/^(YES|NO|No answer yet)$/);
+    if (m) { if (m[1] !== 'No answer yet') out.a[x.key] = m[1] === 'YES' ? 'yes' : 'no'; const nx = (lines[i + 1] || '').match(/^   Note: (.*)$/); if (nx) out.n[x.key] = nx[1]; }
+  }); });
+  lines.forEach(l => { const o = l.match(/^Ordering: (.*)$/), d = l.match(/^Another idea: (.*)$/); if (o) out.order = o[1]; if (d) out.n.idea = d[1]; });
+  return out;
+}
+function picksHTML(r, st, locked) {
+  const p = r.body.picks, a = st.a || {}, n = st.n || {}, dis = locked ? 'disabled' : '';
+  const box = (key, v, lbl, name) => `<button type="button" class="pk-box ${v}" data-pk="${esc(key)}" data-v="${v}" aria-pressed="${a[key] === v}" aria-label="${lbl}: ${esc(name)}" ${dis}><i aria-hidden="true"></i>${lbl}</button>`;
+  let num = 0;
+  const card = (g, gi) => (x, i) => {
+    const key = gi + '-' + i, url = pickSafeUrl(x.link), img = pickImg(x.img); if (url) num++;
+    return `<div class="pk-card" data-card="${key}">
+      ${img ? (url ? `<a class="pk-img" href="${esc(url)}" target="_blank" rel="noopener" aria-label="See ${esc(x.name)}">` : '<span class="pk-img">') + `<img src="${esc(img)}" alt="${esc(x.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">` + (url ? '</a>' : '</span>') : ''}
+      <div class="pk-main"><h4>${url ? `<span class="pk-n">${num}</span>` : ''}${esc(x.name)}</h4>
+        ${x.shop || x.price ? `<p class="pk-shop">${esc(x.shop || '')}${x.shop && x.price ? ' · ' : ''}<b>${esc(x.price || '')}</b></p>` : ''}
+        ${x.text ? `<p>${esc(x.text)}</p>` : ''}${x.tip ? `<p class="pk-tip">${esc(x.tip)}</p>` : ''}
+        ${url ? `<a class="btn sm pk-link" href="${esc(url)}" target="_blank" rel="noopener">See it and order ↗</a>` : ''}</div>
+      <div class="pk-ans">${box(key, 'yes', 'Yes', x.name)}${box(key, 'no', 'No', x.name)}</div>
+      ${locked ? (n[key] ? `<p class="pk-sent"><b>Note:</b> ${esc(n[key])}</p>` : '') : `<input class="pk-note" type="text" data-pn="${key}" value="${esc(n[key] || '')}" placeholder="Add a note (optional)" aria-label="Note on ${esc(x.name)}">`}</div>`;
+  };
+  const row = l => { const [t, ...rest] = l.split('|').map(x => x.trim()); return `<li><b>${esc(t)}</b><span>${esc(rest.join(' | '))}</span></li>`; };
+  const bud = pickLines(p.budget).map(l => l.split('|').map(x => x.trim())), orders = pickLines(p.orders);
+  return `<div class="pk">
+    <div class="pk-top"><div><b>${esc(p.who || '')}</b>${p.where ? `<span>${esc(p.where)}</span>` : ''}${p.when ? `<span>${esc(p.when)}</span>` : ''}</div>${p.pdf && p.pdf.path ? `<button type="button" class="btn sm" data-pdf>Open the PDF</button>` : ''}</div>
+    ${p.intro ? `<p class="pk-intro">${esc(p.intro)}</p>` : ''}
+    ${(p.groups || []).map((g, gi) => `<div class="pk-h"><b>${esc(g.title)}</b><span>${esc(g.hint || '')}</span></div>${(g.items || []).map(card(g, gi)).join('')}`).join('')}
+    ${pickLines(p.plan).length ? `<div class="pk-h"><b>The plan at a glance</b></div><ul class="pk-plan">${pickLines(p.plan).map(row).join('')}</ul>` : ''}
+    ${bud.length > 1 ? `<div class="pk-h"><b>Budget for your guest count</b><span>${esc(p.budgetHint || '')}</span></div><div class="pk-scroll" tabindex="0"><table><thead><tr>${bud[0].map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${bud.slice(1).map(l => `<tr>${l.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${p.budgetNote ? `<p class="pk-fine">${esc(p.budgetNote)}</p>` : ''}` : ''}
+    ${pickLines(p.good).length ? `<div class="pk-h"><b>Good to know</b></div><ul class="pk-good">${pickLines(p.good).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    <div class="pk-h"><b>Have another idea?</b></div>
+    ${locked ? `<p class="pk-sent">${esc(n.idea || 'None sent.')}</p>` : `<textarea data-pn="idea" rows="2" placeholder="Tell me here and I’ll look into it" aria-label="Your idea">${esc(n.idea || '')}</textarea>`}
+    ${orders.length ? `<div class="pk-h"><b>Ordering</b><span>Pick one</span></div>${p.orderText ? `<p class="pk-p">${esc(p.orderText)}</p>` : ''}<div class="pk-orders">${orders.map(o => `<button type="button" class="pk-box yes" data-po="${esc(o)}" aria-pressed="${st.order === o}" ${dis}><i aria-hidden="true"></i>${esc(o)}</button>`).join('')}</div>` : ''}
+  </div>`;
+}
+const wirePdf = (m, p) => { const b = m.querySelector('[data-pdf]'); if (b) b.addEventListener('click', () => openFile(p.pdf)); };
+function picksMessage(p, st) {
+  const out = ['My picks:'];
+  (p.groups || []).forEach((g, gi) => { out.push('', g.title); (g.items || []).forEach((x, i) => { const k = gi + '-' + i; out.push('• ' + x.name + ': ' + (st.a[k] === 'yes' ? 'YES' : st.a[k] === 'no' ? 'NO' : 'No answer yet')); if (st.n[k]) out.push('   Note: ' + st.n[k]); }); });
+  if (st.order || st.n.idea) out.push('');
+  if (st.order) out.push('Ordering: ' + st.order);
+  if (st.n.idea) out.push('Another idea: ' + st.n.idea.replace(/\s*\n\s*/g, ' '));
+  return out.join('\n');
+}
+function openPicksReview(r, c, d, reload, preview) {
+  const p = r.body.picks, comments = d.comments.filter(x => x.review_id === r.id), open = r.status === 'pending', items = pickItems(p), key = reviewDraftKey(r) + '-picks';
+  let st = open ? { a: {}, n: {}, order: '' } : sentPicks(r, comments);
+  if (open && !preview) try { const s = JSON.parse(localStorage.getItem(key) || 'null'); if (s && s.a && s.n) st = s; } catch (e) {}
+  const who = esc(firstName(c.name) || 'your client');
+  const m = modal(`<header><div><div class="eyebrow">For your review${r.version > 1 ? ' · version ' + esc(r.version) : ''}</div><h2>${esc(r.title)}</h2><div style="margin-top:8px">${statusPill(r.status)}</div></div><button class="btn sm" data-close>Done</button></header>
+    ${preview ? `<div class="tip-card" style="margin:0"><b>Preview: this is exactly what ${who} sees.</b><span class="dim">Try the links, boxes and notes. Nothing is saved or sent from here.</span></div>` : ''}
+    ${picksHTML(r, st, !open)}
+    ${threadHTML(open ? comments : comments.filter(x => x.author !== 'client'), c.name)}
+    ${open ? `<div class="pk-foot"><p class="dim" id="pkCount" role="status" style="margin:0"></p><button class="btn primary block" id="pkSend">Send my picks to Mak</button></div>`
+      : `<p class="muted" style="margin:0">Mak has your picks. Need to change something? Text her at ${esc(CFG.PHONE)}.</p>`}`);
+  wirePdf(m, p);
+  if (!open) return;
+  const send = m.querySelector('#pkSend');
+  const sync = () => {
+    m.querySelectorAll('[data-pk]').forEach(b => b.setAttribute('aria-pressed', String(st.a[b.dataset.pk] === b.dataset.v)));
+    m.querySelectorAll('[data-po]').forEach(b => b.setAttribute('aria-pressed', String(st.order === b.dataset.po)));
+    m.querySelectorAll('[data-card]').forEach(x => { x.classList.toggle('is-yes', st.a[x.dataset.card] === 'yes'); x.classList.toggle('is-no', st.a[x.dataset.card] === 'no'); });
+    m.querySelector('#pkCount').textContent = `${items.filter(x => st.a[x.key]).length} of ${items.length} answered`;
+    delete send.dataset.sure; send.textContent = 'Send my picks to Mak';
+    if (!preview) try { localStorage.setItem(key, JSON.stringify(st)); } catch (e) {}
+  };
+  sync();
+  m.addEventListener('click', e => {
+    const b = e.target.closest('[data-pk]'), o = e.target.closest('[data-po]');
+    if (b) { st.a[b.dataset.pk] = st.a[b.dataset.pk] === b.dataset.v ? '' : b.dataset.v; sync(); }
+    if (o) { st.order = st.order === o.dataset.po ? '' : o.dataset.po; sync(); }
+  });
+  m.addEventListener('input', e => { if (e.target.matches('[data-pn]')) { st.n[e.target.dataset.pn] = e.target.value.trim(); sync(); } });
+  send.addEventListener('click', async () => {
+    const left = items.filter(x => !st.a[x.key]).length, yes = items.some(x => st.a[x.key] === 'yes');
+    if (left === items.length && !st.n.idea) return toast('Tap Yes or No on the options first.');
+    if (left && !send.dataset.sure) { send.dataset.sure = '1'; send.textContent = `${left} still blank. Tap again to send anyway`; return; }
+    if (preview) return toast(preview.example ? EXAMPLE_MSG : `Preview only: when ${firstName(c.name) || 'your client'} taps this, the picks go to you and you get an email.`);
+    send.disabled = true;
+    // At least one Yes finishes the review; all No's or just an idea comes back to Mak as "Changes requested".
+    try { await DB.respond(r.id, yes ? 'approved' : 'changes', picksMessage(p, st)); pingNotify(); try { localStorage.removeItem(key); } catch (e) {} closeModal(); toast('Sent! Mak just got your picks by email.'); reload(); }
+    catch (e) { send.disabled = false; toast(errMsg(e)); }
+  });
+}
+// Mak's editor for an options document: everything on it can be changed, added to or removed.
+function picksEditor(box, start) {
+  const p = JSON.parse(JSON.stringify(start || { groups: [{ title: '1 · Your options', hint: 'Pick one', items: [{}] }] }));
+  const F = [['name', 'Option'], ['shop', 'Shop'], ['price', 'Price'], ['link', 'Link to see it and order (https://)'], ['img', 'Photo link (optional)'], ['text', 'Description', 1], ['tip', 'Teal tip line (optional)', 1]];
+  const T = [['who', 'Names at the top'], ['where', 'Place'], ['when', 'Date and time'], ['intro', 'Intro', 1], ['plan', 'Plan at a glance (one per line: 8:15 PM | Send-off!)', 1], ['budget', 'Budget table (first line is the headings, | between columns)', 1], ['budgetHint', 'Budget side note'], ['budgetNote', 'Budget small print', 1], ['good', 'Good to know (one per line)', 1], ['orderText', 'Ordering message', 1], ['orders', 'Ordering choices (one per line)', 1]];
+  const fld = (at, v, l, big) => `<label class="f">${esc(l)}${big ? `<textarea ${at} rows="2">${esc(v || '')}</textarea>` : `<input type="text" ${at} value="${esc(v || '')}">`}</label>`;
+  const photo = v => /^data:/.test(v || '') ? '(photo already added)' : v;
+  const draw = () => {
+    box.innerHTML = `${p.groups.map((g, gi) => `<div class="pk-ed"><div class="form-grid">${fld(`data-g="${gi}" data-gf="title"`, g.title, 'Section title')}${fld(`data-g="${gi}" data-gf="hint"`, g.hint, 'Side note (Pick one…)')}</div>
+      ${(g.items || []).map((x, i) => `<details class="pk-edi" ${x.name ? '' : 'open'}><summary>${esc(x.name || 'New option')}</summary><div class="form-grid">${F.map(([k, l, big]) => fld(`data-g="${gi}" data-i="${i}" data-if="${k}"`, k === 'img' ? photo(x[k]) : x[k], l, big)).join('')}</div><button type="button" class="btn sm danger" data-del="${gi}-${i}">Remove this option</button></details>`).join('')}
+      <div class="actions"><button type="button" class="btn sm" data-addi="${gi}">Add an option</button><button type="button" class="btn sm danger" data-delg="${gi}">Remove section</button></div></div>`).join('')}
+      <button type="button" class="btn sm" data-addg>Add a section</button>
+      <details class="pk-edi"><summary>Everything else on the page</summary>${T.map(([k, l, big]) => fld(`data-tf="${k}"`, p[k], l, big)).join('')}</details>`;
+  };
+  box.addEventListener('input', e => { const x = e.target.dataset, v = e.target.value;
+    if (x.tf) p[x.tf] = v; else if (x.gf) p.groups[+x.g][x.gf] = v;
+    else if (x.if && !(x.if === 'img' && v === '(photo already added)')) p.groups[+x.g].items[+x.i][x.if] = v; });
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const x = b.dataset;
+    if (x.addi !== undefined) (p.groups[+x.addi].items = p.groups[+x.addi].items || []).push({});
+    else if (x.addg !== undefined) p.groups.push({ title: '', hint: '', items: [{}] });
+    else if ((x.del !== undefined || x.delg !== undefined) && !x.sure) { x.sure = '1'; b.textContent = 'Tap again to remove'; return; }
+    else if (x.del !== undefined) { const [g, i] = x.del.split('-'); p.groups[+g].items.splice(+i, 1); }
+    else if (x.delg !== undefined) p.groups.splice(+x.delg, 1); else return;
+    draw(); });
+  draw();
+  return () => { const o = JSON.parse(JSON.stringify(p)); o.groups = o.groups.map(g => Object.assign(g, { items: (g.items || []).filter(x => String(x.name || '').trim()).map(x => Object.assign(x, { name: x.name.trim() })) })).filter(g => g.items.length); return o; };
+}
 const reviewDraftKey = r => 'mak-review-notes-' + r.id + '-v' + (r.version || 1);
 // In Mak's client preview it opens exactly what the client sees: she can tap Add a note and the buttons, but nothing is saved or sent.
 function openClientReview(r, c, d, reload, preview) {
   if (!r) return;
+  if ((r.body || {}).picks) return openPicksReview(r, c, d, reload, preview);
   const comments = d.comments.filter(x => x.review_id === r.id), open = r.status === 'pending', secs = reviewSections(r, d.people);
   let draft = {}; if (!preview) try { draft = JSON.parse(localStorage.getItem(reviewDraftKey(r)) || '{}') || {}; } catch (e) {}
   const pvNote = preview ? `<div class="tip-card" style="margin:0"><b>Preview: this is exactly what ${esc(firstName(c.name) || 'your client')} sees.</b><span class="dim">Try Add a note and the buttons. Nothing is saved or sent from here; notes and approvals only count from ${esc(firstName(c.name) || 'their')}’s own login.</span></div>` : '';
@@ -3487,11 +3613,12 @@ async function startAdmin() {
   function adminReview(r) {
     const d = state.data, comments = d.comments.filter(x => x.review_id === r.id);
     const m = modal(`<header><div><div class="eyebrow">${reviewKindLabel(r)} · v${esc(r.version || 1)}</div><h2>${esc(r.title)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
-      <div>${statusPill(r.status, true)}</div>${reviewBodyHTML(r, d.people)}${threadHTML(comments, state.cur.name)}
+      <div>${statusPill(r.status, true)}</div>${reviewBodyHTML(r, d.people, comments)}${threadHTML(comments, state.cur.name)}
       ${r.status === 'draft' ? `<div class="tip-card"><b>Draft: only you can see this.</b><span class="dim">${esc(firstName(state.cur.name) || 'Your client')} can’t see it and no email has gone out. When it’s ready, share it: it shows on their Timeline and Review tabs and they get an email to look it over.</span></div>
       <div class="actions"><button class="btn primary" id="shareDraft">Share with ${esc(firstName(state.cur.name) || 'them')}</button><button class="btn" id="edit">Edit the draft</button><button class="btn danger" id="del">Delete</button></div>`
       : `<label class="f">Message to your client<textarea id="reply" placeholder="Updated the first look to 2:00!"></textarea></label>
       <div class="actions"><button class="btn primary" id="send">Send message</button><button class="btn" id="edit">Edit and share a new version</button><button class="btn danger" id="del">Delete</button></div>`}`);
+    if ((r.body || {}).picks) wirePdf(m, r.body.picks);
     const sh = m.querySelector('#shareDraft');
     if (sh) sh.addEventListener('click', async () => {
       if (!sh.dataset.sure) { sh.dataset.sure = '1'; sh.textContent = 'Tap again to share it and email ' + (firstName(state.cur.name) || 'them'); return; }
@@ -3595,15 +3722,17 @@ async function startAdmin() {
     let rows = Array.isArray(b.rows) ? b.rows.map(x => Object.assign({}, x)) : [{ time: '', title: '', notes: '' }];
     const m = modal(`<header><div><div class="eyebrow">${isNew ? 'Share for review' : 'New version'}</div><h2>${isNew ? 'Share something with ' + esc(firstName(state.cur.name)) : esc(r.title)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
       <div class="form-grid"><label class="f">Title<input type="text" id="rt" value="${esc(r ? r.title : (preset && preset.title) || 'Run of show')}"></label>
-      <label class="f">Type<select id="rk"><option value="run-of-show" ${(r ? r.kind : (preset && preset.kind) || 'run-of-show') === 'run-of-show' ? 'selected' : ''}>Run of show (time-by-time)</option><option value="schedule" ${(r ? r.kind : preset && preset.kind) === 'schedule' ? 'selected' : ''}>One person’s schedule (bride or groom)</option><option value="document" ${r && r.kind === 'document' ? 'selected' : ''}>Document or note</option></select></label>
+      <label class="f">Type<select id="rk"><option value="run-of-show" ${(r ? r.kind : (preset && preset.kind) || 'run-of-show') === 'run-of-show' ? 'selected' : ''}>Run of show (time-by-time)</option><option value="schedule" ${(r ? r.kind : preset && preset.kind) === 'schedule' ? 'selected' : ''}>One person’s schedule (bride or groom)</option><option value="document" ${r && r.kind === 'document' && !b.picks ? 'selected' : ''}>Document or note</option><option value="picks" ${b.picks ? 'selected' : ''}>Options to pick from (Yes / No boxes and links)</option></select></label>
       <label class="f" id="whoBox">Whose schedule<select id="rw"><option value="p1" ${b.who !== 'p2' ? 'selected' : ''}>${esc(whoName('p1'))}</option><option value="p2" ${b.who === 'p2' ? 'selected' : ''}>${esc(whoName('p2'))}</option></select></label></div>
-      <div id="rosBox"></div>
-      <label class="f">Note or details<textarea id="rx" placeholder="Anything you want them to read">${esc(b.text || '')}</textarea></label>
+      <div id="rosBox"></div><div id="pkBox"></div>
+      <label class="f" id="rxBox">Note or details<textarea id="rx" placeholder="Anything you want them to read">${esc(b.text || '')}</textarea></label>
       <label class="f">Link (Canva, Google Doc, PDF) <input type="url" id="rl" value="${esc(r ? r.link || '' : '')}" placeholder="https://"></label>
       ${isNew ? '' : `<label class="f">Message about this version<input type="text" id="rm" placeholder="What changed?"></label>`}
       <div class="actions"><button class="btn primary" id="rs">${isNew || wasDraft ? 'Share for review' : 'Share new version'}</button><button class="btn" id="rdft">${wasDraft ? 'Save the draft' : 'Save as a draft (only you see it)'}</button></div>`);
     const box = m.querySelector('#rosBox'), kind = m.querySelector('#rk'), whoBox = m.querySelector('#whoBox');
+    const pkBox = m.querySelector('#pkBox'), readPicks = picksEditor(pkBox, b.picks);
     const drawRows = () => {
+      pkBox.hidden = kind.value !== 'picks'; m.querySelector('#rxBox').hidden = kind.value === 'picks';
       box.hidden = kind.value !== 'run-of-show' && kind.value !== 'schedule'; whoBox.hidden = kind.value !== 'schedule';
       box.innerHTML = `<div class="ros-edit"><div class="dim" style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Time · What's happening · Notes</div>${rows.map((x, i) => `<div class="r" data-i="${i}"><input type="text" data-rf="time" value="${esc(x.time)}" placeholder="4:30 PM"><input type="text" data-rf="title" value="${esc(x.title)}" placeholder="Guests arrive"><input type="text" data-rf="notes" value="${esc(x.notes)}" placeholder="Notes"><button class="btn sm danger" data-rx="${i}" aria-label="Remove row">✕</button></div>`).join('')}<div><button class="btn sm" id="addRow">Add a row</button></div></div>`;
       box.querySelectorAll('[data-rf]').forEach(inp => inp.addEventListener('input', () => { rows[+inp.closest('[data-i]').dataset.i][inp.dataset.rf] = inp.value; }));
@@ -3616,7 +3745,8 @@ async function startAdmin() {
       const body = { text: m.querySelector('#rx').value.trim() };
       if (kind.value === 'run-of-show' || kind.value === 'schedule') body.rows = rows.filter(x => x.time || x.title || x.notes);
       if (kind.value === 'schedule') { body.who = m.querySelector('#rw').value; body.name = whoName(body.who); }
-      const patch = { title, kind: kind.value, body, link: m.querySelector('#rl').value.trim(), status: draft ? 'draft' : 'pending', updated_at: new Date().toISOString() };
+      if (kind.value === 'picks') { body.picks = readPicks(); if (!body.picks.groups.length) return toast('Add at least one option.'); }
+      const patch = { title, kind: kind.value === 'picks' ? 'document' : kind.value, body, link: m.querySelector('#rl').value.trim(), status: draft ? 'draft' : 'pending', updated_at: new Date().toISOString() };
       if (r && r.kind === 'design') { patch.kind = 'design'; body.image_path = b.image_path; }
       try {
         if (draft || wasDraft) {
