@@ -138,6 +138,7 @@ textarea{min-height:92px;resize:vertical}
 .person .editp{border:0;background:#fff;border-radius:50%;width:22px;height:22px;cursor:pointer;color:var(--teal);font-size:12px}
 .cue input.t{padding:9px 7px}.cue select.dsel{padding:6px 4px;font-size:12px}
 .togs details{flex-basis:100%;font-size:12px;color:var(--teal)}.togs summary{cursor:pointer;padding:4px 0}.togs details .tog{display:inline-block;margin:0 5px 5px 0}
+.att{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--teal);margin-top:6px}.att select{width:auto;padding:5px 8px;font-size:12.5px}
 .cue .appr{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--teal);margin-top:7px;cursor:pointer}
 .cue .appr input{accent-color:var(--teal);width:16px;height:16px;margin:0}
 .cue .pre{font-size:11px;font-weight:700;margin-top:5px;color:var(--teal)}
@@ -209,6 +210,21 @@ textarea{min-height:92px;resize:vertical}
     </div>
   </section>
 
+  <!-- SCHEDULE PDFS -->
+  <section class="step" id="pdfs">
+    <div class="step-head"><div class="num">✓</div><div><h2>Schedule PDFs</h2><p>These go out with any text set to PDF. The couple's come straight from the schedules on their portal. Each vendor gets their own, with only what you type for them here. The DJ's includes every cue and script.</p></div></div>
+    <label class="fld" for="vKind">Which vendor</label><select id="vKind"></select>
+    <label class="fld" for="vRows">Their schedule (one line each: time | what | details)</label>
+    <textarea id="vRows" style="min-height:220px" placeholder="12:00 PM | Setup begins | Load-in door, parking"></textarea>
+    <div class="row-actions">
+      <button class="btn ghost small" id="vFill">Start this one for me</button>
+      <button class="btn ghost small" data-look="p1">See the bride's PDF</button>
+      <button class="btn ghost small" data-look="p2">See the groom's PDF</button>
+      <button class="btn ghost small" data-look="vendor">See this vendor's PDF</button>
+      <span class="hint" id="pdfLine" role="status"></span>
+    </div>
+  </section>
+
   <!-- PRESET -->
   <section class="sched" id="preset">
     <h2>Preset the texts</h2>
@@ -273,7 +289,7 @@ const $ = s => document.querySelector(s);
 const BRAND = 'MAK(e) It Happen Moments';
 const OLD_KEY = 'mak-dayof-v1', KEY = 'mak-texts-v2'; // this device's copy, one per client
 const TZ = 'America/Chicago';
-const BLANK = () => ({ clientId:'', date:'', name:'', role:'Day-of coordinator / planner (pro)', people:[], cues:[], sent:{}, sched:{}, savedAt:0 });
+const BLANK = () => ({ clientId:'', date:'', name:'', role:'Day-of coordinator / planner (pro)', people:[], cues:[], sent:{}, sched:{}, vdocs:{}, pdf:{}, savedAt:0 });
 let state = BLANK(), filter = 'all', clients = [], sb = null, cloudOK = false;
 // Client texts live in the portal's private file storage (Mak's login only), never in this page's code, which is public.
 const FILES = 'portal-files', pathFor = id => `mak-texts/${id}.json`;
@@ -316,13 +332,14 @@ async function openClient(id){
     if(old && old.date===state.date) old.people.forEach(o=>{ const p=state.people.find(x=>x.id===o.id); if(p && !p.phone && o.phone) p.phone=o.phone; });
   }catch(e){}
   filter = 'all'; saveLocal(); renderAll();
+  freshPDFs().then(()=>{ if(state.clientId===id){ renderCues(); renderPreview(); } }).catch(e=>{ $('#pdfLine').textContent=e.message; });
 }
 async function start(){
   renderAll();
   try{
     sb = window.supabase.createClient(PORTAL_CONFIG.SUPABASE_URL, PORTAL_CONFIG.SUPABASE_ANON_KEY);
     const { data } = await sb.rpc('is_admin'); cloudOK = !!data;
-    if(cloudOK) clients = ((await sb.from('clients').select('id,name,partner,phone,email,event_date,status')).data || []).sort((a,b)=>String(a.event_date).localeCompare(String(b.event_date)));
+    if(cloudOK) clients = ((await sb.from('clients').select('id,name,partner,phone,email,event_date,status,venue')).data || []).sort((a,b)=>String(a.event_date).localeCompare(String(b.event_date)));
   }catch(e){}
   const last = local().last;
   if(!cloudOK){
@@ -365,7 +382,7 @@ const uid = () => Math.random().toString(36).slice(2,9);
 function e164(raw){ let d=String(raw||'').replace(/\D/g,''); if(d.length===11&&d[0]==='1') d=d.slice(1); return d.length===10 ? '+1'+d : ''; }
 const goodPhone = raw => !!e164(raw);
 const pretty = raw => { const d=e164(raw).slice(2); return d ? `${d.slice(0,3)}-${d.slice(3,6)}-${d.slice(6)}` : ''; };
-function renderAll(){ $('#wDate').value = state.date||''; $('#wName').value = state.name||''; $('#wRole').value = state.role||''; renderPeople(); }
+function renderAll(){ showDoc(); $('#pdfLine').textContent=''; $('#wDate').value = state.date||''; $('#wName').value = state.name||''; $('#wRole').value = state.role||''; renderPeople(); }
 
 /* ---------- rendering ---------- */
 function renderPeople(){
@@ -387,6 +404,7 @@ function renderCues(){
         <label class="appr"><input type="checkbox" data-ok="${c.id}" ${c.ok?'checked':''}> Approved</label><div class="pre ${preState(c).warn?'warn':''}" data-pre="${c.id}">${esc(preState(c).text)}</div></div>
       <div>
         <textarea data-f="text" placeholder="Message that gets sent, e.g. “Hair and makeup in 15 minutes — please head to the suite.”" style="min-height:54px">${esc(c.text||'')}</textarea>
+        <label class="att">PDF: <select data-f="att">${[['','None'],['own','Their own schedule'],['vendor','Their own vendor schedule']].map(([v,l])=>`<option value="${v}" ${(c.att||'')===v?'selected':''}>${l}</option>`).join('')}</select></label>
       </div>
       <div class="togs">${tog(c,true) || '<span class="hint">Nobody picked yet</span>'}<details><summary>Change who gets it</summary>${tog(c,false)}</details></div>
       <div class="sendcol"><button class="sendbtn ${isDone(c.id)?'sent':''}" data-send-cue="${c.id}">${isDone(c.id)?'Sent ✓':(sentOf(c.id)?'Retry':'Send now')}</button><span class="sendstatus ${sentOf(c.id)&&sentOf(c.id).err?'err':''}">${sentStatus(c.id)}</span></div>
@@ -417,11 +435,83 @@ function cueWhen(c){ // the cue's real moment, always on Dallas-Fort Worth time
 }
 function whenLabel(c){ return (cueDay(c) ? DAYS[cueDay(c)].toLowerCase() + ', ' : '') + fmtTime(c.time); }
 
+/* ---------- schedule PDFs that go with a text ---------- */
+// state.vdocs = { glam|photo|music|venue|other: 'time | what | details' lines }, one per vendor kind.
+// state.pdf = { p1|p2|v-<kind>: { path, name, id } }; the id changes whenever the schedule changes, so an old preset shows as changed.
+const KINDS = {glam:['Hair & makeup',/hair|makeup|make-up|glam|stylist|\bmua\b/i], photo:['Photo & video',/photo|video/i], music:['Music / DJ',/music|\bdj\b|band|musician/i], venue:['Venue & catering',/venue|captain|banquet|hotel|catering/i], other:['Other vendors',/./]};
+const kindOf = p => Object.keys(KINDS).find(k=>KINDS[k][1].test(p.role||'x'));
+const docRows = k => String((state.vdocs||{})[k]||'').split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(r=>r[0]||r[1]).map(r=>({time:r[0]||'', title:r[1]||'', notes:r.slice(2).join(' | ')}));
+const docBlank = k => (String((state.vdocs||{})[k]||'').match(/\[[^\]]+\]/)||[])[0] || '';
+const whoFor = (c, p) => c.att==='vendor' ? 'v-'+kindOf(p) : c.att==='own' ? (/\bgroom\b|partner|fianc/i.test(p.role||'') ? 'p2' : /\bbride\b/i.test(p.role||'') ? 'p1' : '') : '';
+let jsPDFp = null;
+const loadJsPDF = () => jsPDFp || (jsPDFp = new Promise((ok,no)=>{ if(window.jspdf) return ok(window.jspdf); const t=document.createElement('script'); t.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; t.onload=()=>ok(window.jspdf); t.onerror=()=>{ jsPDFp=null; no(new Error('The PDF maker did not load. Try again in a moment.')); }; document.head.appendChild(t); }));
+const plain = v => String(v??'').replace(/[‘’′]/g,"'").replace(/[“”″]/g,'"').replace(/[–—]/g,'-').replace(/…/g,'...').replace(/[^\x20-\x7E\xA0-\xFF]/g,'');
+function showDoc(){ const el=$('#vKind'); if(!el.options.length) el.innerHTML=Object.keys(KINDS).map(k=>`<option value="${k}">${esc(KINDS[k][0])}</option>`).join(''); $('#vRows').value=(state.vdocs||{})[el.value]||''; }
+function startDoc(k, rows){ // a first draft for one vendor, from the couple's run of show (titles only, so private notes stay out) and their own texts
+  const mins = t => { const m=/(\d+):(\d+)\s*(AM|PM)/i.exec(t||''); return m ? (m[1]%12+(/pm/i.test(m[3])?12:0))*60+Number(m[2]) : -1; };
+  const day = rows.filter(r=>mins(r.time)>=0 && !/^(sat|sun|fri|mon|tue|wed|thu)|night/i.test(r.time) && !/bag|license|tip/i.test(r.title)), cer = mins((day.find(r=>/^ceremony/i.test(r.title))||{}).time);
+  const line = r => `${r.time} | ${r.title}`;
+  if(k==='music'){ const ids = state.people.filter(p=>kindOf(p)==='music').map(p=>p.id);
+    const cues = sortedCues().filter(c=>cueDay(c)===0 && /5-MIN WARNING/.test(c.text) && (c.to.some(i=>ids.includes(i)) || /mic|song/i.test(c.text))).map(c=>`${fmtTime(c.time)} | 5-minute warning | ${c.text.replace(/^.*?WARNING:\s*/,'')}`);
+    return ['[ARRIVAL TIME] | Arrive and set up | [WHERE]', ...cues].join('\n'); }
+  if(k==='glam') return day.filter(r=>(cer<0||mins(r.time)<cer) && /hair|makeup|dress|leave/i.test(r.title)).map(line).join('\n');
+  if(k==='photo') return day.filter(r=>cer<0||mins(r.time)>=cer-60).map(line).join('\n');
+  return day.map(line).join('\n');
+}
+async function schedules(){ // what each PDF should say right now
+  const out = {}, c = clients.find(x=>x.id===state.clientId)||{};
+  const base = {names: state.name, day: state.date ? new Date(state.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}) : '', venue: c.venue||''};
+  const r = await sb.from('reviews').select('kind,body,version,updated_at,status').eq('client_id', state.clientId).eq('kind','schedule'); if(r.error) throw new Error(r.error.message);
+  ['p1','p2'].forEach(w=>{ const x = (r.data||[]).filter(k=>k.status!=='draft' && (k.body||{}).who===w).sort((a,b)=>(Number(b.version)||0)-(Number(a.version)||0) || String(b.updated_at).localeCompare(String(a.updated_at)))[0];
+    const full = w==='p2' ? c.partner : c.name, nm = (x&&x.body.name) || String(full||'').split(' ')[0];
+    if(x) out[w] = {...base, title: nm+"'s wedding day schedule", file: nm+' Wedding Day Schedule.pdf', rows: (x.body.rows||[]).filter(q=>q.time||q.title)}; });
+  Object.keys(KINDS).forEach(k=>{ const v = docRows(k); if(v.length) out['v-'+k] = {...base, title: KINDS[k][0]+(k==='music'?' schedule & scripts':' schedule'), file:'Wedding Day Schedule - '+KINDS[k][0].replace(/&/g,'and').replace(/\//g,'and').replace(/\s+/g,' ')+'.pdf', rows:v}; });
+  return out;
+}
+async function makePDF(t){
+  const lib = await loadJsPDF(), doc = new lib.jsPDF({unit:'pt',format:'letter'}), W=612, H=792, M=50, BOT=H-58; let y=M;
+  const f=(a,b,z)=>{doc.setFont(a,b);doc.setFontSize(z);}, col=(...c)=>doc.setTextColor(...c);
+  const head = first => {
+    doc.setFillColor(79,201,192); doc.roundedRect(M,y,30,30,7,7,'F'); f('helvetica','bold',19); col(34,38,42); doc.text('M',M+15,y+21.5,{align:'center'});
+    const lx=M+40; f('helvetica','bold',16); doc.text('MAK',lx,y+15); let w=doc.getTextWidth('MAK'); col(79,201,192); doc.text('(e)',lx+w,y+15); w+=doc.getTextWidth('(e)'); col(17,17,17); doc.text(' It Happen',lx+w,y+15);
+    f('helvetica','bold',6.5); col(154,161,162); doc.text('MOMENTS, LLC',lx,y+26,{charSpace:1.4});
+    if(!first){ f('helvetica','normal',9); col(110,108,104); doc.text(plain(t.title+' (continued)'),W-M,y+18,{align:'right'}); y+=50; return; }
+    y+=60; f('times','italic',28); col(18,127,119); doc.text(plain(t.title),M,y+8); y+=30; f('times','normal',18); col(17,17,17); doc.text(plain(t.names),M,y+4); y+=20;
+    f('helvetica','normal',10.5); col(80,78,75); [t.day,t.venue].filter(Boolean).forEach(l=>{ const q=doc.splitTextToSize(plain(l),W-2*M); doc.text(q,M,y+4); y+=15*q.length; });
+    doc.setDrawColor(205,235,231); doc.line(M,y+6,W-M,y+6); y+=24;
+  };
+  head(true);
+  t.rows.forEach(r=>{ const X=M+92, BW=W-M-X; f('helvetica','bold',11.5); const a=doc.splitTextToSize(plain(r.title),BW); f('helvetica','normal',10.5); const b=r.notes?doc.splitTextToSize(plain(r.notes),BW):[];
+    const h=8+a.length*14+b.length*13+10; if(y+h>BOT){ doc.addPage(); y=M; head(false); }
+    f('helvetica','bold',10.5); col(18,127,119); doc.text(plain(r.time),M+66,y+9,{align:'right'}); doc.setFillColor(79,201,192); doc.circle(M+79,y+6,3.4,'F');
+    f('helvetica','bold',11.5); col(17,17,17); doc.text(a,X,y+9); f('helvetica','normal',10.5); col(80,78,75); if(b.length) doc.text(b,X,y+10+a.length*14); y+=h; });
+  const n=doc.getNumberOfPages(); for(let i=1;i<=n;i++){ doc.setPage(i); f('helvetica','normal',9); col(110,108,104); doc.text('Questions? Text Mak at 281-772-1356',M,H-26); doc.text(`Page ${i} of ${n}`,W-M,H-26,{align:'right'}); }
+  return doc.output('blob');
+}
+async function freshPDFs(all){ // rebuild any schedule that changed since its PDF was made
+  if(!cloudOK || !state.clientId) return;
+  const used = new Set(all||state.cues.flatMap(c=>state.people.filter(p=>c.to.includes(p.id)).map(p=>whoFor(c,p))).filter(Boolean)); if(!used.size) return;
+  const now = await schedules(); state.pdf = state.pdf||{}; let changed=false;
+  for(const w of used){ const t = now[w];
+    if(!t){ if(state.pdf[w]){ delete state.pdf[w]; changed=true; } continue; }
+    const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('v1'+JSON.stringify(t))))].slice(0,8).map(b=>b.toString(16).padStart(2,'0')).join('');
+    if((state.pdf[w]||{}).id===id) continue;
+    const path = `mak-texts/files/${state.clientId}/${w}-${id}.pdf`;
+    const up = await sb.storage.from(FILES).upload(path, await makePDF(t), {upsert:true, contentType:'application/pdf'}); if(up.error) throw new Error(up.error.message);
+    state.pdf[w] = {path, id, name:t.file}; changed=true; }
+  if(changed) save();
+}
+async function pdfLink(path){ // private link that lasts past the send time
+  const nm = (Object.values(state.pdf||{}).find(x=>x.path===path)||{}).name || 'Schedule.pdf';
+  const { data, error } = await sb.storage.from(FILES).createSignedUrl(path, 45*86400, {download:nm}); if(error) throw new Error(error.message); return data.signedUrl;
+}
+const byMedia = list => Object.values(list.reduce((m,x)=>((m[x.media||'']=m[x.media||'']||[]).push(x),m),{}));
+
 /* ---------- preset texts (held by Twilio) ---------- */
 const AHEAD_MIN = 17*60e3, AHEAD_MAX = 35*864e5 - 10*60e3;
 const itemsOf = c => ((state.sched||{})[c.id]||[]);
 const live = c => itemsOf(c).filter(x=>x.status!=='canceled');
-const wantKey = (phone, at, body) => phone+'|'+at+'|'+body;
+const wantKey = (phone, at, body, media) => phone+'|'+at+'|'+body+'|'+(media||'');
 function plan(c){ // what should be waiting at Twilio for this text, or why nothing is
   const w = cueWhen(c), body = (c.text||'').trim(), blank = body.match(/\[[^\]]+\]/);
   if(!c.ok) return {why:'Not approved yet'};
@@ -434,8 +524,10 @@ function plan(c){ // what should be waiting at Twilio for this text, or why noth
   const ahead = w.getTime()-Date.now();
   if(ahead < AHEAD_MIN) return {why:'Too close to preset; use Send now', past:true};
   if(ahead > AHEAD_MAX) return {why:'Opens '+new Date(w.getTime()-34*864e5).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric'})};
-  const at = w.toISOString();
-  return {want: people.map(p=>({name:p.name, phone:e164(p.phone), at, body})), missing: state.people.filter(p=>c.to.includes(p.id)&&!goodPhone(p.phone)).length};
+  const at = w.toISOString(), pdf = p => { const k = whoFor(c,p); return k ? ((state.pdf||{})[k]||{}).path || '?' : ''; };
+  if(c.att==='vendor'){ const b = people.map(p=>docBlank(kindOf(p))).find(Boolean); if(b) return {why:`Fill in ${b} in their vendor schedule`}; }
+  if(people.some(p=>pdf(p)==='?')) return {why:'Its schedule PDF is not ready. Check the Schedule PDFs section'};
+  return {want: people.map(p=>({name:p.name, phone:e164(p.phone), at, body, media:pdf(p)})), missing: state.people.filter(p=>c.to.includes(p.id)&&!goodPhone(p.phone)).length};
 }
 function preState(c){
   const have = live(c), pl = plan(c);
@@ -444,8 +536,8 @@ function preState(c){
       const bad = have.filter(x=>/failed|undelivered/.test(x.status||'')).length, ok = have.filter(x=>x.status==='delivered').length;
       return bad ? {text:`${bad} of ${have.length} did not go through`, warn:true} : {text: ok ? `Delivered ${ok}/${have.length}` : `Went out to ${have.length}`};
     }
-    const keys = new Set((pl.want||[]).map(x=>wantKey(x.phone,x.at,x.body)));
-    if(!pl.past && (!pl.want || have.length!==keys.size || have.some(x=>!keys.has(wantKey(x.phone,x.at,x.body))))) return {text:'Changed. The OLD version is still set to go. Tap Preset approved texts.', warn:true};
+    const keys = new Set((pl.want||[]).map(x=>wantKey(x.phone,x.at,x.body,x.media)));
+    if(!pl.past && (!pl.want || have.length!==keys.size || have.some(x=>!keys.has(wantKey(x.phone,x.at,x.body,x.media))))) return {text:'Changed. The OLD version is still set to go. Tap Preset approved texts.', warn:true};
     return {text:`✓ Preset for ${have.length}` + (pl.missing ? ` (${pl.missing} missing a number)` : ''), warn:false};
   }
   if(isDone(c.id)) return {text:''};
@@ -474,6 +566,7 @@ async function cancelItems(c, items){ // true when none of them can still go out
 }
 async function presetAll(){
   if(dirty) await saveCloud(); await pullLatest();
+  presetMsg('Getting the schedule PDFs ready…'); await freshPDFs();
   const cues = sortedCues(), ready = cues.filter(c=>plan(c).want && !isDone(c.id));
   const n = ready.reduce((t,c)=>t+plan(c).want.length,0);
   if(!ready.length && !cues.some(c=>live(c).some(x=>Date.parse(x.at)>Date.now()))) return presetMsg('Nothing is ready yet. Approve a text, fill in its [BRACKETS] and add phone numbers first.');
@@ -484,20 +577,20 @@ async function presetAll(){
   for(const c of cues){
     const pl = plan(c), want = isDone(c.id) ? [] : (pl.want||[]), future = live(c).filter(x=>Date.parse(x.at)>Date.now());
     if(pl.past) continue; // already out, or too close to touch
-    const keys = new Set(want.map(x=>wantKey(x.phone,x.at,x.body)));
-    const stale = future.filter(x=>!keys.has(wantKey(x.phone,x.at,x.body)));
+    const keys = new Set(want.map(x=>wantKey(x.phone,x.at,x.body,x.media)));
+    const stale = future.filter(x=>!keys.has(wantKey(x.phone,x.at,x.body,x.media)));
     if(stale.length){ if(!await cancelItems(c, stale)){ bad.push(`${whenLabel(c)}: the old version could not be canceled, so the new one was not set`); continue; } stale.forEach(x=>pool.delete(x.sid)); gone+=stale.length; }
-    const have = new Set(live(c).map(x=>wantKey(x.phone,x.at,x.body))); kept += have.size;
+    const have = new Set(live(c).map(x=>wantKey(x.phone,x.at,x.body,x.media))); kept += have.size;
     const mine = new Set(cues.flatMap(k=>itemsOf(k).map(x=>x.sid)));
     const need = [];
-    want.filter(x=>!have.has(wantKey(x.phone,x.at,x.body))).forEach(x=>{ // already waiting from another device? keep it, don't double up
+    want.filter(x=>!have.has(wantKey(x.phone,x.at,x.body,x.media))).forEach(x=>{ // already waiting from another device? keep it, don't double up
       const twin = [...pool.values()].find(w=>w.to===x.phone && w.body===x.body && !mine.has(w.sid));
       if(twin){ pool.delete(twin.sid); (state.sched[c.id]=itemsOf(c)).push({...x, sid:twin.sid, status:'scheduled'}); kept++; } else need.push(x); });
-    if(need.length){
+    for(const grp of byMedia(need)){
       presetMsg(`Setting ${whenLabel(c)}…`);
-      const d = await api({to:need.map(x=>({name:x.name,phone:x.phone})), body:need[0].body, sendAt:need[0].at});
+      const d = await api({to:grp.map(x=>({name:x.name,phone:x.phone})), body:grp[0].body, sendAt:grp[0].at, ...(grp[0].media?{mediaUrl:await pdfLink(grp[0].media)}:{})});
       if(!d.results) throw new Error(d.error);
-      d.results.forEach((r,k)=>{ if(r.ok){ (state.sched[c.id]=itemsOf(c)).push({...need[k], sid:r.sid, status:r.status}); made++; } else bad.push(`${whenLabel(c)}, ${need[k].name}: ${r.error}`); });
+      d.results.forEach((r,k)=>{ if(r.ok){ (state.sched[c.id]=itemsOf(c)).push({...grp[k], sid:r.sid, status:r.status}); made++; } else bad.push(`${whenLabel(c)}, ${grp[k].name}: ${r.error}`); });
       save();
     }
   }
@@ -602,16 +695,22 @@ async function sendCue(cue, {silent=false}={}){
   if(!recips.length){ if(!silent) toastMsg('No phone numbers for this cue yet. Tap ✎ on a person to add their phone.'); return {ok:false, err:'No phone numbers'}; }
   toastMsg(`Sending "${(cue.text||'').slice(0,40)}…" to ${recips.length}…`);
   try{
-    const res = await postSMS({ to: recips.map(p=>({name:p.name, phone:p.phone})), body: cue.text || '' });
-    const data = await res.json().catch(()=>({ok:false, error:'Server error '+res.status}));
-    const results = data.results || [];
+    if(cue.att==='vendor'){ const b = recips.map(p=>docBlank(kindOf(p))).find(Boolean); if(b) throw new Error(`fill in ${b} in their vendor schedule first`); }
+    if(cue.att) await freshPDFs();
+    const data = {}, results = [];
+    for(const grp of byMedia(recips.map(p=>{ const k = whoFor(cue,p); return {name:p.name, phone:p.phone, media: k ? ((state.pdf||{})[k]||{}).path || '?' : ''}; }))){
+      if(grp[0].media==='?') throw new Error('its schedule PDF is not ready');
+      const res = await postSMS({ to: grp.map(p=>({name:p.name, phone:p.phone})), body: cue.text || '', ...(grp[0].media?{mediaUrl:await pdfLink(grp[0].media)}:{}) });
+      const d = await res.json().catch(()=>({ok:false, error:'Server error '+res.status}));
+      if(d.error) data.error = d.error; results.push(...(d.results||[]));
+    }
     const failed = results.filter(x=>!x.ok);
     const rec = { at: new Date().toTimeString().slice(0,5), results, err: failed.length && results.length===failed.length ? (failed[0].error||data.error||'Send failed') : (data.error || '') };
     state.sent = state.sent || {}; state.sent[cue.id] = rec; save();
     renderCues(); renderPreview();
     toastMsg(rec.err ? ('Send failed: '+rec.err) : `Sent ${results.filter(x=>x.ok).length}/${results.length} text(s) for ${fmtTime(cue.time)}.`);
     return rec;
-  }catch(e){ toastMsg('Could not reach the texting service: '+e.message); return {ok:false, err:e.message}; }
+  }catch(e){ toastMsg('Not sent: '+e.message); return {ok:false, err:e.message}; }
 }
 function dueCues(){ // unsent cues whose date and time have come
   const now = Date.now();
@@ -696,10 +795,10 @@ async function classicTimeline(){
   const cues = [
     { day:-2, time:'10:00', to: couple, text: B+`Hi ${bn} & ${gn}! 2 days to go! Today: 1) Get your decor packed and labeled. 2) Put your marriage license, both rings and your vows together in one safe spot. 3) Look over your wedding-day schedules in your portal. 4) Make sure someone is set to bring [FLOWERS, CAKE, SEND-OFF ITEMS]. Rehearsal is TOMORROW at [REHEARSAL TIME] at [REHEARSAL PLACE]. Anything changed? Text me at ${CELL}, not this number. Reply STOP to opt out.` },
     // one per vendor company, so nobody sees another vendor's times
-    ...[glam, photo, music].filter(g=>g.length).map(g=>({ day:-2, time:'11:00', to:g, text: B+`Hi! It's Mak, ${bn} & ${gn}'s wedding coordinator. We're 2 days out! I have you arriving at [TIME] at [PLACE, ADDRESS]. Load-in and parking: [DETAILS]. Please text me at ${CELL} today to confirm that works. Reply STOP to opt out.` })),
+    ...[glam, photo, music].filter(g=>g.length).map(g=>({ day:-2, time:'11:00', to:g, att:'vendor', text: B+`Hi! It's Mak, ${bn} & ${gn}'s wedding coordinator. We're 2 days out! I have you arriving at [TIME] at [PLACE, ADDRESS]. Load-in and parking: [DETAILS]. Your schedule is attached. Please text me at ${CELL} today to confirm that works. Reply STOP to opt out.` })),
     { day:-1, time:'08:00', to: mak, text: B+`Mak, ${bn} & ${gn}'s wedding is TOMORROW! Pack today: drinks and snacks, your camera attachment and light, phone charger and battery pack, your name tag, and one big bag to carry it all. Also: 2 black-ink pens, the vows folder, the zip pouch for the license, rings and tips, your vendor tip list and your day-of emergency kit. Print: the run of show, the couple's schedules, the day-of contact sheet, the family photo list and the processional order. In the live app: fill in the last blanks and tap Preset approved texts.` },
     { day:-1, time:'10:00', to:[...couple, ...party, ...officiant], text: B+`Hi! It's Mak, ${bn} & ${gn}'s wedding coordinator. The rehearsal is TODAY at [REHEARSAL TIME] at [REHEARSAL PLACE] and takes about an hour, so please be on time. Wear comfy shoes. Kids in the ceremony come too: flower girls, bring your baskets to practice with. ${bn} & ${gn}, keep your license, rings, vows and tip envelopes with you tonight. Questions? Text Mak at ${CELL}. Reply STOP to opt out.` },
-    { day:-1, time:'20:00', to: couple, text: B+`Hi ${bn} & ${gn}! Tomorrow's the big day! Tonight pack ONE wedding-day bag: the original marriage license, both rings, your vows, the labeled vendor tip envelopes and both photo IDs. ${bn}, also pack snacks, water and your phone charger for yourself. Hair, makeup and driver tips stay in your purse to hand out yourself. Bring the bag and hand it to me at [VENUE]. Questions? Text me at ${CELL}, not this number.` },
+    { day:-1, time:'20:00', to: couple, att:'own', text: B+`Hi ${bn} & ${gn}! Tomorrow's the big day! Tonight pack ONE wedding-day bag: the original marriage license, both rings, your vows, the labeled vendor tip envelopes and both photo IDs. ${bn}, also pack snacks, water and your phone charger for yourself. Hair, makeup and driver tips stay in your purse to hand out yourself. Your own schedule is attached, so save it on your phone. Bring the bag and hand it to me at [VENUE]. Questions? Text me at ${CELL}, not this number.` },
     ...pick(/helper|assistant|team|worker|1099|mak\s*\(?e\)?\s*it\s*happen/i).map(id=>{ const h = ppl.find(p=>p.id===id); return { day:0, time:'07:00', to:[id], text: B+`${h.hi || 'Hey '+h.name.split(' ')[0]}! Today is ${bn} & ${gn}'s wedding at [VENUE, ADDRESS]! Please bring: your name tag, drinks and snacks for yourself, your phone charger and a battery pack, comfy closed-toe shoes and a warm layer. If you're not riding with me, be there by [ARRIVAL TIME] and text me at ${CELL} when you park. Thank you so much for helping me!` }; }),
     { day:0, time:'08:45', to: glam, text: B+`Good morning! It's Mak, ${bn}'s day-of coordinator. Today at [GETTING-READY PLACE, ADDRESS], room [ROOM #]. Parking: [PARKING / VALET]. Start times: [ARTIST, TIME, ORDER]. Hard stop [TIME]: ${bn} HAS to be in the car to [VENUE] by [TIME]. If we're 15+ min behind, shorten a mom's look, never the bride's. ${ARRIVE} Reply STOP to opt out.` },
     { day:0, time:'09:00', to: bride, text: B+`Good morning, ${bn}! Today's the day! Eat a real breakfast before hair. Your hair [TIME], makeup [TIME], all done by [TIME]. Lunch in your robe, dress at [TIME], in the car at [TIME]. Keep the wedding-day bag with you. I'll meet you at [VENUE]! Text me at ${CELL}.` },
@@ -786,6 +885,15 @@ setInterval(renderDayMode, 30000);
 
 /* ---------- events ---------- */
 $('#wClient').addEventListener('change', e=>openClient(e.target.value));
+$('#vRows').addEventListener('input', e=>{ (state.vdocs=state.vdocs||{})[$('#vKind').value]=e.target.value; save(); });
+$('#vRows').addEventListener('change', ()=>freshPDFs().then(renderCues).catch(x=>{ $('#pdfLine').textContent=x.message; }));
+$('#vKind').addEventListener('change', showDoc);
+$('#vFill').addEventListener('click', async ()=>{ const k=$('#vKind').value; if(!cloudOK) return; if((state.vdocs||{})[k] && !confirm('Replace this vendor schedule with a fresh start?')) return;
+  const r = await sb.from('reviews').select('body,updated_at').eq('client_id',state.clientId).eq('kind','run-of-show').order('updated_at',{ascending:false}).limit(1); const b = r.data&&r.data[0]&&r.data[0].body;
+  const t = startDoc(k, (b&&b.rows)||[]); if(!t) return $('#pdfLine').textContent='Nothing to start from yet. Add their run of show on the portal first.';
+  (state.vdocs=state.vdocs||{})[k]=t; save(); showDoc(); $('#pdfLine').textContent='Started. Read it over and take out anything this vendor should not see.'; });
+$('#pdfs').addEventListener('click', async e=>{ const b=e.target.closest('[data-look]'); if(!b) return; const w=window.open('','_blank'); $('#pdfLine').textContent='Making it…';
+  try{ const t=(await schedules())[b.dataset.look==='vendor' ? 'v-'+$('#vKind').value : b.dataset.look]; if(!t) throw new Error('No schedule to show yet.'); w.location=URL.createObjectURL(await makePDF(t)); $('#pdfLine').textContent=''; }catch(x){ w.close(); $('#pdfLine').textContent=x.message; } });
 $('#pullPeople').addEventListener('click', pullPeople);
 $('#presetBtn').addEventListener('click', ()=>withBusy(presetAll));
 $('#cancelAll').addEventListener('click', ()=>withBusy(cancelEverything));
@@ -811,6 +919,7 @@ $('#cues').addEventListener('input', e=>{
   if(f==='time') state.cues[i].time=e.target.value;
   if(f==='text'){ state.cues[i].text=e.target.value; fitText(e.target); }
   if(f==='day') state.cues[i].day=Number(e.target.value);
+  if(f==='att'){ state.cues[i].att=e.target.value; freshPDFs().then(()=>{ renderCues(); renderPreview(); }).catch(x=>{ $('#pdfLine').textContent=x.message; }); }
   const pre=row.querySelector('[data-pre]'), ps=preState(state.cues[i]); pre.textContent=ps.text; pre.classList.toggle('warn',!!ps.warn);
   save(); renderPreview();
 });

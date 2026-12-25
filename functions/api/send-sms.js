@@ -117,6 +117,15 @@ export async function onRequestPost({ request, env }) {
   if (body.length > 1600) return json({ ok: false, error: 'That text is over 1,600 characters.' }, 400);
   if (!to.length || to.length > 40) return json({ ok: false, error: 'Pick 1 to 40 people' }, 400);
 
+  // A schedule PDF to go with the text: only a private, signed link from the portal's own storage.
+  let media = '';
+  if (payload.mediaUrl) {
+    let u; try { u = new URL(payload.mediaUrl); } catch {}
+    if (!u || u.protocol !== 'https:' || u.hostname !== 'eiyqqnrpntcsengursdn.supabase.co' || !u.pathname.startsWith('/storage/v1/object/sign/portal-files/mak-texts/')) return json({ ok: false, error: 'That attachment is not from the portal.' }, 400);
+    if (!await unlocked(request, env)) return json({ ok: false, error: 'Access code required' }, 401);
+    media = u.href;
+  }
+
   const results = [];
   for (const person of to) {
     const phone = normalizePhone(person && (person.phone || person));
@@ -124,6 +133,7 @@ export async function onRequestPost({ request, env }) {
     const params = new URLSearchParams({ To: phone, Body: body });
     if (messagingServiceSid) params.set('MessagingServiceSid', messagingServiceSid);
     else params.set('From', from);
+    if (media) params.set('MediaUrl', media);
     if (sendAt) { params.set('ScheduleType', 'fixed'); params.set('SendAt', sendAt); }
 
     try {
