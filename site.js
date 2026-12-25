@@ -20,9 +20,59 @@
   }
   function val(f, k) { return String(new FormData(f).get(k) || "").trim(); }
 
+  // ---- Spam protection ----
+  // Known fake submissions. To block another one, add it to a list below.
+  var BLOCK_PHONES = ["8908743", "3151046"];            // last 7 digits of the phone number
+  var BLOCK_EMAILS = ["fdgfhb@gmail.com", "fdgvhb@gmail.com"];
+  var BLOCK_DOMAINS = ["team.delandfirm.co", "team.briershaw.co"];
+  var BLOCK_VENUES = ["dcvb"];                          // only an exact match is blocked
+  var BLOCKED_MSG = "This form couldn't be sent. Please text 817-458-8699 or email " + EMAIL + " instead.";
+  function isBlocked(phone, email, venue) {
+    var p = String(phone || "").replace(/\D/g, ""), m = String(email || "").trim().toLowerCase(), v = String(venue || "").trim().toLowerCase();
+    return (p.length >= 7 && BLOCK_PHONES.indexOf(p.slice(-7)) > -1) || BLOCK_EMAILS.indexOf(m) > -1 ||
+      BLOCK_DOMAINS.indexOf(m.split("@")[1] || "") > -1 || BLOCK_VENUES.indexOf(v) > -1;
+  }
+
+  // "I am human" check (hCaptcha). This is the shared site key Web3Forms gives free accounts.
+  var CAPTCHA_KEY = "50b2fe65-b00b-4b9e-ad62-3ba471098be2", captchaLoad = null;
+  function loadCaptcha() {
+    if (!captchaLoad) captchaLoad = new Promise(function (ok, fail) {
+      window.mihCaptchaReady = function () { ok(window.hcaptcha); };
+      var s = document.createElement("script");
+      s.src = "https://js.hcaptcha.com/1/api.js?render=explicit&onload=mihCaptchaReady";
+      s.async = true; s.onerror = function () { captchaLoad = null; s.remove(); fail(new Error("captcha")); };
+      document.head.appendChild(s);
+    });
+    return captchaLoad;
+  }
+  // Adds the check above a form's button. It loads only once someone opens or starts the form.
+  function addCaptcha(form, before, theme) {
+    var box = document.createElement("div"), id = null, started = false;
+    box.className = "human-check"; box.style.cssText = "min-height:78px;margin:0 0 16px";
+    before.parentNode.insertBefore(box, before);
+    function start() {
+      if (started) return; started = true;
+      loadCaptcha().then(function (h) { id = h.render(box, { sitekey: CAPTCHA_KEY, theme: theme, size: box.clientWidth && box.clientWidth < 303 ? "compact" : "normal" }); }).catch(function () { started = false; });
+    }
+    form.addEventListener("focusin", start); form.addEventListener("pointerdown", start);
+    var drop = form.closest("details");
+    if (drop) { drop.addEventListener("toggle", function () { if (drop.open) start(); }); if (drop.open) start(); }
+    return {
+      ready: function () { start(); return id !== null; },
+      token: function () { return id === null ? "" : window.hcaptcha.getResponse(id); },
+      reset: function () { if (id !== null) window.hcaptcha.reset(id); }
+    };
+  }
+  function captchaMsg(c) {
+    return c.ready() ? "Please check the \"I am human\" box above the button."
+      : "The \"I am human\" check is still loading. Please try again in a moment, or email " + EMAIL + ".";
+  }
+  // ---- End spam protection ----
+
   var form = document.getElementById("inquiry");
   if (form) {
     var status = document.getElementById("inquiry-status");
+    var human = addCaptcha(form, form.querySelector("button[type=submit]"), "dark");
     var REQ = [["name", "your name"], ["phone", "your phone number"], ["email", "your email"], ["type", "the event type"], ["date", "the event date"], ["guests", "the guest count"], ["venue", "the city or venue"], ["budget", "your budget"]];
     form.addEventListener("input", function (e) { if (e.target.setAttribute) e.target.setAttribute("aria-invalid", "false"); });
     form.addEventListener("submit", function (e) {
@@ -37,6 +87,9 @@
       var em = val(form, "email");
       if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { missing.push("a valid email"); first = first || form.elements.namedItem("email"); }
       if (missing.length) { status.textContent = "Please add " + missing.join(", ") + "."; if (first) first.focus(); return; }
+      if (isBlocked(val(form, "phone"), em, val(form, "venue"))) { status.textContent = BLOCKED_MSG; return; }
+      var token = human.token();
+      if (!token) { status.textContent = captchaMsg(human); return; }
       var d = {
         "Name": val(form, "name"), "Phone": val(form, "phone"), "Email": em, "Event type": val(form, "type"),
         "Event date": val(form, "date"), "Guest count": val(form, "guests"), "City or venue": val(form, "venue"),
@@ -46,31 +99,35 @@
       var subject = "New event inquiry: " + d["Event type"] + " on " + d["Event date"] + " (" + d["Name"] + ")";
       var btn = form.querySelector("button[type=submit]");
       btn.disabled = true; status.textContent = "Sending your details...";
-      send(Object.assign({ subject: subject, replyto: em }, d)).then(function () {
+      send(Object.assign({ subject: subject, replyto: em, "h-captcha-response": token }, d)).then(function () {
         status.textContent = "Thank you, " + d["Name"].split(" ")[0] + "! Your details are on their way, and I'll be in touch within a day.";
         form.reset();
       }).catch(function () {
         var body = Object.keys(d).map(function (k) { return k + ": " + d[k]; }).join("\n");
         status.innerHTML = "My form is having trouble, but nothing is lost. <a href=\"mailto:" + EMAIL + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body) + "\">Email me your details</a> or text 817-458-8699.";
-      }).then(function () { btn.disabled = false; });
+      }).then(function () { btn.disabled = false; human.reset(); });
     });
   }
 
   var gf = document.getElementById("guide-form");
   if (gf) {
     var gs = document.getElementById("guide-status");
+    var ghuman = addCaptcha(gf, gf.querySelector("button[type=submit]"), "light");
     gf.addEventListener("submit", function (e) {
       e.preventDefault();
       if (val(gf, "botcheck")) return;
       var name = val(gf, "gname"), mail = val(gf, "gemail");
       if (!name) { gs.textContent = "Please add your name."; gf.elements.namedItem("gname").focus(); return; }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { gs.textContent = "Please add a valid email."; gf.elements.namedItem("gemail").focus(); return; }
+      if (isBlocked(val(gf, "gphone"), mail, "")) { gs.textContent = BLOCKED_MSG; return; }
+      var token = ghuman.token();
+      if (!token) { gs.textContent = captchaMsg(ghuman); return; }
       var btn = gf.querySelector("button[type=submit]");
       btn.disabled = true; gs.textContent = "One moment...";
-      var show = function () { gs.textContent = "Thank you, " + name.split(" ")[0] + "! Your template is ready."; document.getElementById("guide-download").hidden = false; btn.hidden = true; };
+      var show = function () { gs.textContent = "Thank you, " + name.split(" ")[0] + "! Your template is ready."; document.getElementById("guide-download").hidden = false; btn.hidden = true; gf.querySelector(".human-check").hidden = true; };
       var type = val(gf, "gtype"), date = val(gf, "gdate");
       // Same subject format as the inquiry form, so the Client Book imports it as a new lead.
-      send({ subject: "New event inquiry: " + (type || "Free timeline download") + " on " + (date || "date TBD") + " (" + name + ")", replyto: mail,
+      send({ subject: "New event inquiry: " + (type || "Free timeline download") + " on " + (date || "date TBD") + " (" + name + ")", replyto: mail, "h-captcha-response": token,
         "Name": name, "Phone": val(gf, "gphone"), "Email": mail, "Event type": type || "Free timeline download", "Event date": date,
         "How they heard about you": "Free timeline template download", "Agreed to Privacy Policy": "Yes", "SMS opt-in": gf.elements.namedItem("gconsent").checked ? "Yes" : "No", "Sent by": "Free timeline template form",
         "Anything else": "Downloaded the free Day-of Timeline template from the website." })

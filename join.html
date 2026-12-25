@@ -286,6 +286,57 @@
   var $ = function (n) { return form.elements.namedItem(n); };
   var val = function (n) { var el = $(n); return el ? String(el.value || "").trim() : ""; };
   var today = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+
+  // ---- Spam protection ----
+  // Known fake submissions. To block another one, add it to a list below.
+  var BLOCK_PHONES = ["8908743", "3151046"];            // last 7 digits of the phone number
+  var BLOCK_EMAILS = ["fdgfhb@gmail.com", "fdgvhb@gmail.com"];
+  var BLOCK_DOMAINS = ["team.delandfirm.co", "team.briershaw.co"];
+  var BLOCK_VENUES = ["dcvb"];                          // only an exact match is blocked
+  var BLOCKED_MSG = "This form couldn't be sent. Please text 817-458-8699 or email " + EMAIL + " instead.";
+  function isBlocked(phone, email, venue) {
+    var p = String(phone || "").replace(/\D/g, ""), m = String(email || "").trim().toLowerCase(), v = String(venue || "").trim().toLowerCase();
+    return (p.length >= 7 && BLOCK_PHONES.indexOf(p.slice(-7)) > -1) || BLOCK_EMAILS.indexOf(m) > -1 ||
+      BLOCK_DOMAINS.indexOf(m.split("@")[1] || "") > -1 || BLOCK_VENUES.indexOf(v) > -1;
+  }
+
+  // "I am human" check (hCaptcha). This is the shared site key Web3Forms gives free accounts.
+  var CAPTCHA_KEY = "50b2fe65-b00b-4b9e-ad62-3ba471098be2", captchaLoad = null;
+  function loadCaptcha() {
+    if (!captchaLoad) captchaLoad = new Promise(function (ok, fail) {
+      window.mihCaptchaReady = function () { ok(window.hcaptcha); };
+      var s = document.createElement("script");
+      s.src = "https://js.hcaptcha.com/1/api.js?render=explicit&onload=mihCaptchaReady";
+      s.async = true; s.onerror = function () { captchaLoad = null; s.remove(); fail(new Error("captcha")); };
+      document.head.appendChild(s);
+    });
+    return captchaLoad;
+  }
+  // Adds the check above a form's button. It loads only once someone opens or starts the form.
+  function addCaptcha(form, before, theme) {
+    var box = document.createElement("div"), id = null, started = false;
+    box.className = "human-check"; box.style.cssText = "min-height:78px;margin:0 0 16px";
+    before.parentNode.insertBefore(box, before);
+    function start() {
+      if (started) return; started = true;
+      loadCaptcha().then(function (h) { id = h.render(box, { sitekey: CAPTCHA_KEY, theme: theme, size: box.clientWidth && box.clientWidth < 303 ? "compact" : "normal" }); }).catch(function () { started = false; });
+    }
+    form.addEventListener("focusin", start); form.addEventListener("pointerdown", start);
+    var drop = form.closest("details");
+    if (drop) { drop.addEventListener("toggle", function () { if (drop.open) start(); }); if (drop.open) start(); }
+    return {
+      ready: function () { start(); return id !== null; },
+      token: function () { return id === null ? "" : window.hcaptcha.getResponse(id); },
+      reset: function () { if (id !== null) window.hcaptcha.reset(id); }
+    };
+  }
+  function captchaMsg(c) {
+    return c.ready() ? "Please check the \"I am human\" box above the button."
+      : "The \"I am human\" check is still loading. Please try again in a moment, or email " + EMAIL + ".";
+  }
+  // ---- End spam protection ----
+  var human = addCaptcha(form, form.querySelector(".actions"), "dark");
+
   $("sign_date").value = today;
   document.getElementById("dateEcho").textContent = today;
 
@@ -371,21 +422,24 @@
     e.preventDefault();
     if (val("botcheck")) return;
     if (!check()) return;
+    if (isBlocked(val("phone"), val("email"), "")) { status.className = "bad"; status.textContent = BLOCKED_MSG; return; }
+    var token = human.token();
+    if (!token) { status.className = "bad"; status.textContent = captchaMsg(human); return; }
     var d = payload();
     sendBtn.disabled = true; sendBtn.textContent = "Sending...";
     status.className = ""; status.textContent = "Sending your signed agreement...";
     fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify(Object.assign({ access_key: W3F_KEY, subject: d.subject, from_name: "MAK(e) It Happen website", replyto: val("email"), botcheck: "" }, d.p))
+      body: JSON.stringify(Object.assign({ access_key: W3F_KEY, subject: d.subject, from_name: "MAK(e) It Happen website", replyto: val("email"), botcheck: "", "h-captcha-response": token }, d.p))
     }).then(function (r) { return r.json(); }).then(function (res) {
       if (!res || String(res.success) !== "true") throw new Error("not sent");
       document.getElementById("thanksName").textContent = val("legal_name").split(" ")[0];
       document.getElementById("thanks").hidden = false;
-      form.querySelector(".actions").style.display = "none"; status.textContent = "";
+      form.querySelector(".actions").style.display = "none"; form.querySelector(".human-check").style.display = "none"; status.textContent = "";
       Array.prototype.forEach.call(form.querySelectorAll("input,select,textarea"), function (el) { el.disabled = true; });
       document.getElementById("thanks").scrollIntoView({ behavior: "smooth", block: "center" });
-    }).catch(function () { fallback(d); }).then(function () { sendBtn.disabled = false; sendBtn.textContent = "Sign and send to Mak"; });
+    }).catch(function () { fallback(d); }).then(function () { sendBtn.disabled = false; sendBtn.textContent = "Sign and send to Mak"; human.reset(); });
   });
 
   document.getElementById("printCopy").addEventListener("click", function () { window.print(); });
