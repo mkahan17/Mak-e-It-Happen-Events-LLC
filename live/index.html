@@ -514,7 +514,7 @@ async function pdfLink(path){ // private link that lasts past the send time
 }
 const byMedia = list => Object.values(list.reduce((m,x)=>{ const k=(x.media||'')+'|'+x.body; (m[k]=m[k]||[]).push(x); return m; },{})); // same PDF and same words go together
 // Everyone's first text carries the link to sign the text agreement (Mak, Dec 28, 2026). It's added on the way out, so it never has to be typed.
-const OPTIN = 'First text from me? Please tap here to sign and opt in to my texts: https://makeithappenmoments.com/texts';
+const OPTIN = 'IMPORTANT: Please tap here to sign and opt in to my texts: https://makeithappenmoments.com/texts This allows me to text you the week of and the day of the wedding to keep you in the loop!';
 // Only texts that are really going out count, so an unapproved or missed one can't use up the link.
 const goesOut = c => isDone(c.id) || live(c).length>0 || (!!c.ok && cueWhen(c) > new Date());
 function firstCue(p, me){ if(/coordinator|planner/i.test(p.role||'')) return null; return state.cues.filter(c=>c.time && c.to.includes(p.id) && (c.text||'').trim() && (c===me || goesOut(c))).sort((a,b)=>(cueDay(a)-cueDay(b)) || a.time.localeCompare(b.time))[0] || null; }
@@ -534,7 +534,7 @@ function plan(c){ // what should be waiting at Twilio for this text, or why noth
   if(!w) return {why:'Needs a date and time'};
   if(!body) return {why:'Empty text'};
   if(blank) return {why:`Fill in ${blank[0]}`};
-  if(body.length>1600-OPTIN.length-2) return {why:'Too long. Keep it under 1,490 characters'};
+  if(body.length>1600-OPTIN.length-2) return {why:'Too long. Keep it under 1,400 characters'};
   const people = recipientsFor(c);
   if(!people.length) return {why:'No phone number yet'};
   const ahead = w.getTime()-Date.now();
