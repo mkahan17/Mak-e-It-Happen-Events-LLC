@@ -136,7 +136,7 @@ textarea{min-height:92px;resize:vertical}
 .livebox .live-status{font-size:13px;color:var(--muted);margin-top:10px;white-space:pre-wrap}
 .person .phone{font-size:11px;color:var(--muted);margin-left:4px}
 .person .editp{border:0;background:#fff;border-radius:50%;width:22px;height:22px;cursor:pointer;color:var(--teal);font-size:12px}
-.cue input.t{padding:9px 7px}.cue select.dsel{padding:6px 4px;font-size:12px}
+.cue input.dpick{margin-top:6px;padding:6px 4px;font-size:12px}.person .okd{color:var(--teal);font-weight:700;font-size:11px}.cue input.t{padding:9px 7px}.cue select.dsel{padding:6px 4px;font-size:12px}
 .togs details{flex-basis:100%;font-size:12px;color:var(--teal)}.togs summary{cursor:pointer;padding:4px 0}.togs details .tog{display:inline-block;margin:0 5px 5px 0}
 .att{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--teal);margin-top:6px}.att select{width:auto;padding:5px 8px;font-size:12.5px}
 .cue .appr{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--teal);margin-top:7px;cursor:pointer}
@@ -206,6 +206,7 @@ textarea{min-height:92px;resize:vertical}
     <div id="cues"></div>
     <div class="row-actions">
       <button class="btn ghost small" id="addCue">+ Add a cue</button>
+      <button class="btn ghost small" id="addDated">+ Add a reminder on any date</button>
       <button class="btn ghost small" id="classic">Start from the big-reminders timeline</button>
     </div>
   </section>
@@ -228,7 +229,7 @@ textarea{min-height:92px;resize:vertical}
   <!-- PRESET -->
   <section class="sched" id="preset">
     <h2>Preset the texts</h2>
-    <p>Approved texts are handed to Twilio and go out on their own at the time you set, even if this page is closed and your phone is off. You can preset up to 35 days ahead, and change or cancel until 15 minutes before.</p>
+    <p>Approved texts are handed to Twilio, and you get an email copy each time one goes out. They go out on their own at the time you set, even if this page is closed and your phone is off. You can preset up to 35 days ahead, and change or cancel until 15 minutes before.</p>
     <div class="row-actions">
       <button class="btn" id="presetBtn">Preset approved texts</button>
       <button class="btn ghost" id="approveAll">Approve all</button>
@@ -352,6 +353,7 @@ async function start(){
   $('#wClient').innerHTML = clients.map(c=>`<option value="${c.id}" ${pick&&c.id===pick.id?'selected':''}>${esc([c.name,c.partner].filter(Boolean).join(' & '))}${c.event_date?' · '+fmtDate(c.event_date):''}${c.status==='booked'?'':' (not booked)'}</option>`).join('');
   cloudLine('Saves to your private portal storage.');
   if(pick) openClient(pick.id);
+  loadConsents().catch(()=>{});
 }
 async function pullPeople(){
   if(!cloudOK || !state.clientId) return cloudLine('Sign in to your portal admin first, then refresh.');
@@ -389,7 +391,7 @@ function renderPeople(){
   const el = $('#peopleList');
   if(!state.people.length){ el.innerHTML = '<span class="people-empty">No people yet — paste your list above and hit “Add these people”.</span>'; }
   else el.innerHTML = state.people.map(p =>
-    `<span class="person"><span>${esc(p.name)} <span class="role">${esc(p.role||'')}</span>${p.phone?` <span class="phone">${esc(p.phone)}</span>`:''}</span><button class="editp" title="Edit phone / email" data-edit-person="${p.id}">✎</button><button title="Remove" data-del-person="${p.id}">×</button></span>`).join('');
+    `<span class="person"><span>${esc(p.name)} <span class="role">${esc(p.role||'')}</span>${p.phone?` <span class="phone">${esc(p.phone)}</span>`:''}${agreed(p)?' <span class="okd" title="Signed the text agreement">✓ opted in</span>':''}</span><button class="editp" title="Edit phone / email" data-edit-person="${p.id}">✎</button><button title="Remove" data-del-person="${p.id}">×</button></span>`).join('');
   renderCues();
   renderPreview();
 }
@@ -400,7 +402,7 @@ function renderCues(){
   const rows = state.cues.map((c,i)=>({c,i})).sort((a,b)=> (cueDay(a.c)-cueDay(b.c)) || String(a.c.time).localeCompare(String(b.c.time)));
   el.innerHTML = rows.map(({c,i}) => (cueDay(c)!==lastDay ? (lastDay=cueDay(c), `<div class="dayhead">${dayTitle(c)}</div>`) : '') + `
     <div class="cue" data-i="${i}">
-      <div><input type="time" class="t" value="${c.time||''}" data-f="time"><select class="mini dsel" data-f="day" title="Which day">${[-2,-1,0,1].map(d=>`<option value="${d}" ${cueDay(c)===d?'selected':''}>${DAYS[d]}</option>`).join('')}</select>
+      <div><input type="time" class="t" value="${c.time||''}" data-f="time"><select class="mini dsel" data-f="day" title="Which day">${[-2,-1,0,1].map(d=>`<option value="${d}" ${!c.date&&cueDay(c)===d?'selected':''}>${DAYS[d]}</option>`).join('')}<option value="date" ${c.date?'selected':''}>Pick a date…</option></select>${c.date?`<input type="date" class="dpick" value="${c.date}" data-f="date" aria-label="Send on this date">`:''}
         <label class="appr"><input type="checkbox" data-ok="${c.id}" ${c.ok?'checked':''}> Approved</label><div class="pre ${preState(c).warn?'warn':''}" data-pre="${c.id}">${esc(preState(c).text)}</div></div>
       <div>
         <textarea data-f="text" placeholder="Message that gets sent, e.g. “Hair and makeup in 15 minutes — please head to the suite.”" style="min-height:54px">${esc(c.text||'')}</textarea>
@@ -420,12 +422,15 @@ function renderFilters(){
   const opts = [['all','Everyone'], ...state.people.map(p=>[p.id, p.name])];
   el.innerHTML = opts.map(([id,label]) => `<span class="pill ${filter===id?'on':''}" data-filter="${id}">${esc(label)}</span>`).join('');
 }
-function cueDay(c){ return Number(c.day||0); }
+// A cue is either set by its day (2 days before … day after) or on its own date (c.date), for reminders sent earlier.
+const daysApart = (a,b) => Math.round((Date.parse(a+'T12:00:00Z')-Date.parse(b+'T12:00:00Z'))/864e5);
+function cueDay(c){ return c.date ? (state.date ? daysApart(c.date, state.date) : 0) : Number(c.day||0); }
 const DAYS = {'-2':'2 days before','-1':'Day before','0':'Wedding day','1':'Day after'};
-function cueDate(c){ if(!state.date) return ''; const d = new Date(state.date+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+cueDay(c)); return d.toISOString().slice(0,10); }
-function dayTitle(c){ return DAYS[cueDay(c)] + (state.date ? ' · ' + fmtDate(cueDate(c)) : ''); }
+function dayName(c){ const n = cueDay(c); return DAYS[n] || (n<0 ? `${-n} days before` : `${n} days after`); }
+function cueDate(c){ if(c.date) return c.date; if(!state.date) return ''; const d = new Date(state.date+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+cueDay(c)); return d.toISOString().slice(0,10); }
+function dayTitle(c){ return dayName(c) + (cueDate(c) ? ' · ' + fmtDate(cueDate(c)) : ''); }
 function cueWhen(c){ // the cue's real moment, always on Dallas-Fort Worth time
-  if(!state.date || !c.time) return null;
+  if(!cueDate(c) || !c.time) return null;
   const want = Date.parse(cueDate(c)+'T'+c.time+':00Z'); let t = want;
   for(let n=0;n<2;n++){ // walk to the UTC moment that reads as the wanted time in Central
     const q = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(t)).map(x=>[x.type,x.value]));
@@ -433,7 +438,7 @@ function cueWhen(c){ // the cue's real moment, always on Dallas-Fort Worth time
   }
   return new Date(t);
 }
-function whenLabel(c){ return (cueDay(c) ? DAYS[cueDay(c)].toLowerCase() + ', ' : '') + fmtTime(c.time); }
+function whenLabel(c){ return (c.date ? fmtDate(c.date).replace(/, \d{4}$/,'') + ', ' : cueDay(c) ? dayName(c).toLowerCase() + ', ' : '') + fmtTime(c.time); }
 
 /* ---------- schedule PDFs that go with a text ---------- */
 // state.vdocs = { glam|photo|music|venue|other: 'time | what | details' lines }, one per vendor kind.
@@ -544,6 +549,15 @@ function preState(c){
   return pl.want ? {text:'Ready to preset'+(pl.missing?` (${pl.missing} missing a number)`:'')} : {text:pl.why, warn: !!c.ok && !pl.past};
 }
 function presetMsg(m){ $('#presetLine').textContent = m; }
+// Every text that is set or sent is listed in the portal database, so Mak gets an email when each one goes out.
+async function logTexts(rows){
+  if(!cloudOK || !rows.length) return true;
+  const { error } = await sb.from('text_log').upsert(rows.map(x=>({sid:x.sid, client_id:state.clientId||null, name:x.name||'', phone:x.phone, body:x.body, send_at:x.at, media:!!x.media, status:x.status||'scheduled'})), {onConflict:'sid', ignoreDuplicates:true});
+  return !error;
+}
+let consents = {};
+async function loadConsents(){ if(!cloudOK) return; const { data } = await sb.from('sms_consents').select('phone,name,signed_at').order('signed_at'); consents = Object.fromEntries((data||[]).map(x=>[x.phone,x])); renderPeople(); }
+const agreed = p => consents[e164(p.phone)];
 let presetBusy = false;
 async function withBusy(fn){
   if(presetBusy) return; presetBusy = true;
@@ -562,6 +576,8 @@ async function cancelItems(c, items){ // true when none of them can still go out
     const d = await api({action:'cancel', sids:items.slice(n,n+40).map(x=>x.sid)});
     d.results.forEach(r=>{ const it=items.find(x=>x.sid===r.sid); if(!it) return; if(r.ok) it.status='canceled'; else clean=false; });
   }
+  const gone = items.filter(x=>x.status==='canceled').map(x=>x.sid);
+  if(cloudOK && gone.length) await sb.from('text_log').update({status:'canceled'}).in('sid', gone);
   state.sched[c.id] = itemsOf(c).filter(x=>x.status!=='canceled'); save(); return clean;
 }
 async function presetAll(){
@@ -595,6 +611,7 @@ async function presetAll(){
     }
   }
   await saveCloud();
+  if(!await logTexts(cues.flatMap(c=>live(c).filter(x=>Date.parse(x.at)>Date.now())))) bad.push('The texts are set, but the email copies could not be. Tap Preset approved texts again to retry.');
   const wait = cues.filter(c=>!plan(c).want && !plan(c).past && !isDone(c.id));
   presetMsg([`Done: ${made} new, ${kept} already set, ${gone} old version${gone===1?'':'s'} canceled.`, bad.length?'Needs a look:\n• '+bad.join('\n• '):'', wait.length?'Not preset yet:\n• '+wait.map(c=>whenLabel(c)+': '+plan(c).why).join('\n• '):''].filter(Boolean).join('\n'));
 }
@@ -630,7 +647,7 @@ function renderPreview(){
   if(!list.length){ tl.innerHTML = '<div class="empty">Nothing scheduled yet.</div>'; }
   else tl.innerHTML = list.map(c => {
     const who = state.people.filter(p=>c.to.includes(p.id)).map(p=>p.name).join(', ');
-    return `<div class="item"><div class="tl-time">${cueDay(c)?`<div class="tl-day">${DAYS[cueDay(c)]}</div>`:''}${fmtTime(c.time)}</div><div><div class="tl-msg">${esc(c.text||'')}</div><div class="who"><b>→</b> ${esc(who||'—')}</div></div></div>`;
+    return `<div class="item"><div class="tl-time">${cueDay(c)?`<div class="tl-day">${c.date ? fmtDate(c.date) : dayName(c)}</div>`:''}${fmtTime(c.time)}</div><div><div class="tl-msg">${esc(c.text||'')}</div><div class="who"><b>→</b> ${esc(who||'—')}</div></div></div>`;
   }).join('');
   const n = state.cues.filter(c=>c.time).length;
   $('#previewTitle').textContent = state.name ? `${state.name} — timeline` : 'Timeline preview';
@@ -703,6 +720,7 @@ async function sendCue(cue, {silent=false}={}){
       const res = await postSMS({ to: grp.map(p=>({name:p.name, phone:p.phone})), body: cue.text || '', ...(grp[0].media?{mediaUrl:await pdfLink(grp[0].media)}:{}) });
       const d = await res.json().catch(()=>({ok:false, error:'Server error '+res.status}));
       if(d.error) data.error = d.error; results.push(...(d.results||[]));
+      logTexts((d.results||[]).filter(x=>x.ok&&x.sid).map(x=>({sid:x.sid, name:x.name, phone:x.phone, body:cue.text, at:new Date().toISOString(), media:grp[0].media, status:'queued'}))).catch(()=>{});
     }
     const failed = results.filter(x=>!x.ok);
     const rec = { at: new Date().toTimeString().slice(0,5), results, err: failed.length && results.length===failed.length ? (failed[0].error||data.error||'Send failed') : (data.error || '') };
@@ -770,8 +788,8 @@ async function myTeam(){ // Mak's own helpers, with how she greets them; kept in
 async function classicTimeline(){
   // Mak's standard texts for every wedding: 2 days before, the day before, the wedding day and the day after (Dec 25, 2026).
   // Big reminders only, combined, a few per person; vendors text Mak when they arrive; 5-minute warnings to the DJ and Mak before big cues.
-  if(state.cues.some(c=>live(c).length)) return presetMsg('Cancel the presets first, then load the starter.');
-  if(state.cues.length && !confirm('Replace the texts with the standard wedding texts? Your people stay.')) return;
+  if(state.cues.some(c=>!c.date && live(c).length)) return presetMsg('Cancel the wedding presets first, then load the starter.');
+  if(state.cues.length && !confirm('Replace the wedding texts with the standard set? Your people and any reminders on their own dates stay.')) return;
   const start = prompt('Ceremony time (24-hour, like 16:00 for 4:00 PM):', '16:00');
   if(!start || !/^\d{1,2}:\d{2}$/.test(start.trim())) return;
   (await myTeam()).forEach(m=>{ const p = state.people.find(x=>x.name.toLowerCase()===m.name.toLowerCase()); if(p) p.hi = m.hi; else state.people.push({id:uid(), name:m.name, role:m.role, phone:m.phone, email:'', hi:m.hi}); });
@@ -825,8 +843,9 @@ async function classicTimeline(){
     dj(295, `vendors out in 5 minutes. Last load-out, please. Thank you so much for today!`),
     { day:1, time:'11:00', to: couple, text: B+`Good morning, newlyweds! Congratulations, ${bn} & ${gn}! Thank you so much for trusting me and letting me MAK(e) It Happen for you. It was an honor to be part of your day!\n\nA few last things:\n\n1) Don't forget your marriage license! The signed original has to be back at the county clerk by ${back}, so check whether your officiant is returning it or you are.\n\n2) Wrap up anything still open, like final vendor payments, tips, rental returns or items left at the venue.\n\n3) If you have a minute, I'd love a Google review: https://makeithappenmoments.com/review\n\nIt means the world to my small business! Text me anytime at ${CELL}.\n\nLove, Mak` }
   ];
-  state.cues = cues.map(c=>({ id: uid(), ok:false, ...c }));
-  state.sent = {}; state.sched = {};
+  const keep = state.cues.filter(c=>c.date), only = o => Object.fromEntries(keep.filter(c=>(o||{})[c.id]).map(c=>[c.id,o[c.id]])); // reminders on their own dates stay
+  state.cues = [...keep, ...cues.map(c=>({ id: uid(), ok:false, ...c }))];
+  state.sent = only(state.sent); state.sched = only(state.sched);
   save(); renderPeople();
   presetMsg('Standard texts loaded. Set each time to match this run of show, fill in every [BRACKET], then check Approved.');
 }
@@ -913,17 +932,19 @@ $('#peopleList').addEventListener('click', e=>{
   const b=e.target.closest('[data-del-person]'); if(!b) return; const id=b.dataset.delPerson; state.people=state.people.filter(p=>p.id!==id); state.cues.forEach(c=>c.to=c.to.filter(x=>x!==id)); save(); renderPeople();
 });
 $('#addCue').addEventListener('click', ()=>{ state.cues.push({ id:uid(), day:0, time:'12:00', text:'', to: [] }); save(); renderCues(); renderPreview(); });
+$('#addDated').addEventListener('click', ()=>{ state.cues.push({ id:uid(), date:new Date(Date.now()+864e5).toLocaleDateString('en-CA',{timeZone:TZ}), time:'11:00', text:'', to: state.people.filter(p=>/^bride$|^groom$|partner|fianc/i.test(p.role||'')).map(p=>p.id) }); save(); renderCues(); renderPreview(); });
 $('#classic').addEventListener('click', ()=>{ classicTimeline(); });
 $('#cues').addEventListener('input', e=>{
   const row=e.target.closest('.cue'); if(!row) return; const i=+row.dataset.i; const f=e.target.dataset.f;
   if(f==='time') state.cues[i].time=e.target.value;
   if(f==='text'){ state.cues[i].text=e.target.value; fitText(e.target); }
-  if(f==='day') state.cues[i].day=Number(e.target.value);
+  if(f==='day'){ const c=state.cues[i]; if(e.target.value==='date') c.date = cueDate(c) || new Date().toLocaleDateString('en-CA',{timeZone:TZ}); else { delete c.date; c.day=Number(e.target.value); } }
+  if(f==='date' && e.target.value) state.cues[i].date=e.target.value;
   if(f==='att'){ state.cues[i].att=e.target.value; freshPDFs().then(()=>{ renderCues(); renderPreview(); }).catch(x=>{ $('#pdfLine').textContent=x.message; }); }
   const pre=row.querySelector('[data-pre]'), ps=preState(state.cues[i]); pre.textContent=ps.text; pre.classList.toggle('warn',!!ps.warn);
   save(); renderPreview();
 });
-$('#cues').addEventListener('change', e=>{ if(e.target.dataset.ok){ state.cues.find(c=>c.id===e.target.dataset.ok).ok=e.target.checked; save(); renderCues(); renderPreview(); } else if(e.target.dataset.f==='day'||e.target.dataset.f==='time') renderCues(); });
+$('#cues').addEventListener('change', e=>{ if(e.target.dataset.ok){ state.cues.find(c=>c.id===e.target.dataset.ok).ok=e.target.checked; save(); renderCues(); renderPreview(); } else if(['day','time','date'].includes(e.target.dataset.f)) renderCues(); });
 $('#cues').addEventListener('click', async e=>{
   const send=e.target.closest('[data-send-cue]');
   if(send){ const c=state.cues.find(x=>x.id===send.dataset.sendCue); if(c && !sending){ sending=true; send.disabled=true; await sendCue(c); sending=false; } return; }
@@ -939,7 +960,7 @@ $('#icsBtn').addEventListener('click', ()=>{ if(!state.cues.length){ alert('Add 
 $('#printBtn').addEventListener('click', ()=>window.print());
 $('#csvBtn').addEventListener('click', ()=>{
   const rows = [['day','time','message','to']];
-  sortedCues().forEach(c=>rows.push([DAYS[cueDay(c)], c.time, (c.text||'').replace(/"/g,'""'), state.people.filter(p=>c.to.includes(p.id)).map(p=>p.name).join('; ')]));
+  sortedCues().forEach(c=>rows.push([c.date || dayName(c), c.time, (c.text||'').replace(/"/g,'""'), state.people.filter(p=>c.to.includes(p.id)).map(p=>p.name).join('; ')]));
   download((state.name||'Wedding') + ' — cues.csv', '\uFEFF' + rows.map(r=>r.map(v=>`"${(v||'').toString().replace(/"/g,'""')}"`).join(',')).join('\r\n'), 'text/csv');
 });
 $('#sendNext').addEventListener('click', sendNext);

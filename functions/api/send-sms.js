@@ -134,6 +134,7 @@ export async function onRequestPost({ request, env }) {
     if (messagingServiceSid) params.set('MessagingServiceSid', messagingServiceSid);
     else params.set('From', from);
     if (media) params.set('MediaUrl', media);
+    params.set('StatusCallback', 'https://makeithappenmoments.com/api/sms-status'); // tells us when it goes out (functions/api/sms-status.js)
     if (sendAt) { params.set('ScheduleType', 'fixed'); params.set('SendAt', sendAt); }
 
     try {
