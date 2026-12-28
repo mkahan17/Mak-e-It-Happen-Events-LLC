@@ -29,7 +29,7 @@ function normalizePhone(raw) {
   return d ? '+' + d : '';
 }
 
-const API = 'https://api.twilio.com/2010-04-01/Accounts/';
+export const API = 'https://api.twilio.com/2010-04-01/Accounts/';
 const MIN_AHEAD = 16 * 60e3, MAX_AHEAD = 35 * 864e5 - 60e3; // Twilio holds a text from 15 minutes up to 35 days ahead
 
 async function unlocked(request, env) {
@@ -37,7 +37,7 @@ async function unlocked(request, env) {
   const key = request.headers.get('x-live-key') || new URL(request.url).searchParams.get('key');
   return key === env.LIVE_KEY || cookieValue(request, 'mak_live') === await liveFingerprint(env.LIVE_KEY);
 }
-async function twilio(env, url, form) {
+export async function twilio(env, url, form) {
   const res = await fetch(url, {
     method: form ? 'POST' : 'GET',
     headers: {
@@ -50,7 +50,7 @@ async function twilio(env, url, form) {
   return { ok: res.ok, status: res.status, data, error: res.ok ? '' : (data.message || `Twilio error ${res.status}`) };
 }
 // Presets need the messaging service (the one the approved campaign is on). Use the saved one, or find the one holding our number.
-async function findService(env) {
+export async function findService(env) {
   if (env.TWILIO_MESSAGING_SERVICE_SID) return { sid: env.TWILIO_MESSAGING_SERVICE_SID };
   const list = await twilio(env, 'https://messaging.twilio.com/v1/Services?PageSize=20');
   if (!list.ok) return { error: list.error };

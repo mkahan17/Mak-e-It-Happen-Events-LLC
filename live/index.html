@@ -229,7 +229,7 @@ textarea{min-height:92px;resize:vertical}
   <!-- PRESET -->
   <section class="sched" id="preset">
     <h2>Preset the texts</h2>
-    <p>Approved texts are handed to Twilio, and you get an email copy each time one goes out. They go out on their own at the time you set, even if this page is closed and your phone is off. You can preset up to 35 days ahead, and change or cancel until 15 minutes before.</p>
+    <p>Approved texts are handed to Twilio, and you get an email copy each time one goes out. They go out on their own at the time you set, even if this page is closed and your phone is off. Set them as early as you like, and change or cancel until 15 minutes before. Texts with a schedule PDF open 35 days ahead. Everyone's first text gets the link to sign and opt in.</p>
     <div class="row-actions">
       <button class="btn" id="presetBtn">Preset approved texts</button>
       <button class="btn ghost" id="approveAll">Approve all</button>
@@ -320,6 +320,7 @@ async function pullLatest(){ // the other device may have changed or preset some
   if(!cloudOK || !state.clientId || dirty) return;
   const c = await readCloud(state.clientId).catch(()=>null);
   if(c && c.clientId===state.clientId && (c.savedAt||0) > (state.savedAt||0)){ state = Object.assign(BLANK(), c); saveLocal(); renderAll(); }
+  await syncQueue().catch(()=>{});
 }
 async function openClient(id){
   if(dirty) await saveCloud();
@@ -333,7 +334,7 @@ async function openClient(id){
     if(old && old.date===state.date) old.people.forEach(o=>{ const p=state.people.find(x=>x.id===o.id); if(p && !p.phone && o.phone) p.phone=o.phone; });
   }catch(e){}
   filter = 'all'; saveLocal(); renderAll();
-  freshPDFs().then(()=>{ if(state.clientId===id){ renderCues(); renderPreview(); } }).catch(e=>{ $('#pdfLine').textContent=e.message; });
+  syncQueue().catch(()=>{}).then(freshPDFs).then(()=>{ if(state.clientId===id){ renderCues(); renderPreview(); } }).catch(e=>{ $('#pdfLine').textContent=e.message; });
 }
 async function start(){
   renderAll();
@@ -407,6 +408,7 @@ function renderCues(){
       <div>
         <textarea data-f="text" placeholder="Message that gets sent, e.g. “Hair and makeup in 15 minutes — please head to the suite.”" style="min-height:54px">${esc(c.text||'')}</textarea>
         <label class="att">PDF: <select data-f="att">${[['','None'],['own','Their own schedule'],['vendor','Their own vendor schedule']].map(([v,l])=>`<option value="${v}" ${(c.att||'')===v?'selected':''}>${l}</option>`).join('')}</select></label>
+        <div class="hint" data-link="${c.id}" style="margin-top:5px">${esc(linkNote(c))}</div>
       </div>
       <div class="togs">${tog(c,true) || '<span class="hint">Nobody picked yet</span>'}<details><summary>Change who gets it</summary>${tog(c,false)}</details></div>
       <div class="sendcol"><button class="sendbtn ${isDone(c.id)?'sent':''}" data-send-cue="${c.id}">${isDone(c.id)?'Sent ✓':(sentOf(c.id)?'Retry':'Send now')}</button><span class="sendstatus ${sentOf(c.id)&&sentOf(c.id).err?'err':''}">${sentStatus(c.id)}</span></div>
@@ -510,10 +512,17 @@ async function pdfLink(path){ // private link that lasts past the send time
   const nm = (Object.values(state.pdf||{}).find(x=>x.path===path)||{}).name || 'Schedule.pdf';
   const { data, error } = await sb.storage.from(FILES).createSignedUrl(path, 45*86400, {download:nm}); if(error) throw new Error(error.message); return data.signedUrl;
 }
-const byMedia = list => Object.values(list.reduce((m,x)=>((m[x.media||'']=m[x.media||'']||[]).push(x),m),{}));
+const byMedia = list => Object.values(list.reduce((m,x)=>{ const k=(x.media||'')+'|'+x.body; (m[k]=m[k]||[]).push(x); return m; },{})); // same PDF and same words go together
+// Everyone's first text carries the link to sign the text agreement (Mak, Dec 28, 2026). It's added on the way out, so it never has to be typed.
+const OPTIN = 'First text from me? Please tap here to sign and opt in to my texts: https://makeithappenmoments.com/texts';
+function firstCue(p){ if(/coordinator|planner/i.test(p.role||'')) return null; return state.cues.filter(c=>c.time && c.to.includes(p.id) && (c.text||'').trim()).sort((a,b)=>(cueDay(a)-cueDay(b)) || a.time.localeCompare(b.time))[0] || null; }
+const getsLink = (c, p) => firstCue(p)===c && !/makeithappenmoments\.com\/texts/.test(c.text||'');
+const bodyFor = (c, p) => (c.text||'').trim() + (getsLink(c,p) ? '\n\n'+OPTIN : '');
+function linkNote(c){ const n = state.people.filter(p=>c.to.includes(p.id) && getsLink(c,p)).map(p=>p.name); return n.length ? `＋ opt-in link added for: ${n.join(', ')} (first text)` : ''; }
 
 /* ---------- preset texts (held by Twilio) ---------- */
 const AHEAD_MIN = 17*60e3, AHEAD_MAX = 35*864e5 - 10*60e3;
+const isQ = x => String(x.sid||'').startsWith('q:');
 const itemsOf = c => ((state.sched||{})[c.id]||[]);
 const live = c => itemsOf(c).filter(x=>x.status!=='canceled');
 const wantKey = (phone, at, body, media) => phone+'|'+at+'|'+body+'|'+(media||'');
@@ -523,16 +532,17 @@ function plan(c){ // what should be waiting at Twilio for this text, or why noth
   if(!w) return {why:'Needs a date and time'};
   if(!body) return {why:'Empty text'};
   if(blank) return {why:`Fill in ${blank[0]}`};
-  if(body.length>1600) return {why:'Over 1,600 characters'};
+  if(body.length>1600-OPTIN.length-2) return {why:'Too long. Keep it under 1,490 characters'};
   const people = recipientsFor(c);
   if(!people.length) return {why:'No phone number yet'};
   const ahead = w.getTime()-Date.now();
   if(ahead < AHEAD_MIN) return {why:'Too close to preset; use Send now', past:true};
-  if(ahead > AHEAD_MAX) return {why:'Opens '+new Date(w.getTime()-34*864e5).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric'})};
+  const later = ahead > AHEAD_MAX; // past Twilio's 35 days: held in the portal database, then handed to Twilio on its own
+  if(later && c.att) return {why:'Opens '+new Date(w.getTime()-34*864e5).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric'})};
   const at = w.toISOString(), pdf = p => { const k = whoFor(c,p); return k ? ((state.pdf||{})[k]||{}).path || '?' : ''; };
   if(c.att==='vendor'){ const b = people.map(p=>docBlank(kindOf(p))).find(Boolean); if(b) return {why:`Fill in ${b} in their vendor schedule`}; }
   if(people.some(p=>pdf(p)==='?')) return {why:'Its schedule PDF is not ready. Check the Schedule PDFs section'};
-  return {want: people.map(p=>({name:p.name, phone:e164(p.phone), at, body, media:pdf(p)})), missing: state.people.filter(p=>c.to.includes(p.id)&&!goodPhone(p.phone)).length};
+  return {later, want: people.map(p=>({name:p.name, phone:e164(p.phone), at, body:bodyFor(c,p), media:pdf(p)})), missing: state.people.filter(p=>c.to.includes(p.id)&&!goodPhone(p.phone)).length};
 }
 function preState(c){
   const have = live(c), pl = plan(c);
@@ -543,7 +553,7 @@ function preState(c){
     }
     const keys = new Set((pl.want||[]).map(x=>wantKey(x.phone,x.at,x.body,x.media)));
     if(!pl.past && (!pl.want || have.length!==keys.size || have.some(x=>!keys.has(wantKey(x.phone,x.at,x.body,x.media))))) return {text:'Changed. The OLD version is still set to go. Tap Preset approved texts.', warn:true};
-    return {text:`✓ Preset for ${have.length}` + (pl.missing ? ` (${pl.missing} missing a number)` : ''), warn:false};
+    return {text:`✓ ${have.some(isQ)?'Set to send on its own':'Preset'} for ${have.length}` + (pl.missing ? ` (${pl.missing} missing a number)` : ''), warn:false};
   }
   if(isDone(c.id)) return {text:''};
   return pl.want ? {text:'Ready to preset'+(pl.missing?` (${pl.missing} missing a number)`:'')} : {text:pl.why, warn: !!c.ok && !pl.past};
@@ -569,19 +579,30 @@ async function api(payload){
   const res = await postSMS(payload); const d = await res.json().catch(()=>({ok:false,error:'Server error '+res.status}));
   if(!d.results && !d.waiting && !d.ok) throw new Error(d.error||'Texting service error'); return d;
 }
+async function syncQueue(){ // texts held in the portal database get their Twilio number once they're handed over
+  const held = state.cues.flatMap(c=>itemsOf(c)).filter(isQ); if(!cloudOK || !held.length) return;
+  const { data, error } = await sb.from('text_queue').select('id,status,sid').in('id', held.map(x=>x.sid.slice(2))); if(error) throw new Error(error.message);
+  let moved = false; (data||[]).forEach(r=>{ const it = held.find(x=>x.sid==='q:'+r.id); if(r.status==='set' && r.sid){ it.sid=r.sid; it.status='scheduled'; moved=true; } else if(/failed|canceled/.test(r.status) && it.status!==r.status){ it.status=r.status; moved=true; } });
+  if(moved) save();
+}
 async function cancelItems(c, items){ // true when none of them can still go out
   if(!items.length) return true;
   let clean = true;
+  if(items.some(isQ)){ await syncQueue(); const q = items.filter(isQ);
+    if(q.length){ const { data, error } = await sb.from('text_queue').update({status:'canceled'}).in('id', q.map(x=>x.sid.slice(2))).eq('status','waiting').select('id'); if(error) throw new Error(error.message);
+      const ok = new Set((data||[]).map(x=>'q:'+x.id)); q.forEach(x=>{ if(ok.has(x.sid)) x.status='canceled'; else clean=false; }); } }
+  const all = items; items = items.filter(x=>!isQ(x));
   for(let n=0;n<items.length;n+=40){
     const d = await api({action:'cancel', sids:items.slice(n,n+40).map(x=>x.sid)});
     d.results.forEach(r=>{ const it=items.find(x=>x.sid===r.sid); if(!it) return; if(r.ok) it.status='canceled'; else clean=false; });
   }
-  const gone = items.filter(x=>x.status==='canceled').map(x=>x.sid);
+  items = all;
+  const gone = items.filter(x=>x.status==='canceled' && !isQ(x)).map(x=>x.sid);
   if(cloudOK && gone.length) await sb.from('text_log').update({status:'canceled'}).in('sid', gone);
   state.sched[c.id] = itemsOf(c).filter(x=>x.status!=='canceled'); save(); return clean;
 }
 async function presetAll(){
-  if(dirty) await saveCloud(); await pullLatest();
+  if(dirty) await saveCloud(); await pullLatest(); await syncQueue();
   presetMsg('Getting the schedule PDFs ready…'); await freshPDFs();
   const cues = sortedCues(), ready = cues.filter(c=>plan(c).want && !isDone(c.id));
   const n = ready.reduce((t,c)=>t+plan(c).want.length,0);
@@ -604,6 +625,11 @@ async function presetAll(){
       if(twin){ pool.delete(twin.sid); (state.sched[c.id]=itemsOf(c)).push({...x, sid:twin.sid, status:'scheduled'}); kept++; } else need.push(x); });
     for(const grp of byMedia(need)){
       presetMsg(`Setting ${whenLabel(c)}…`);
+      if(pl.later){
+        const { data, error } = await sb.from('text_queue').insert(grp.map(x=>({client_id:state.clientId||null, name:x.name, phone:x.phone, body:x.body, send_at:x.at}))).select('id,phone');
+        if(error) bad.push(`${whenLabel(c)}: ${error.message}`); else data.forEach(r=>{ (state.sched[c.id]=itemsOf(c)).push({...grp.find(x=>x.phone===r.phone), sid:'q:'+r.id, status:'waiting'}); made++; });
+        save(); continue;
+      }
       const d = await api({to:grp.map(x=>({name:x.name,phone:x.phone})), body:grp[0].body, sendAt:grp[0].at, ...(grp[0].media?{mediaUrl:await pdfLink(grp[0].media)}:{})});
       if(!d.results) throw new Error(d.error);
       d.results.forEach((r,k)=>{ if(r.ok){ (state.sched[c.id]=itemsOf(c)).push({...grp[k], sid:r.sid, status:r.status}); made++; } else bad.push(`${whenLabel(c)}, ${grp[k].name}: ${r.error}`); });
@@ -611,7 +637,7 @@ async function presetAll(){
     }
   }
   await saveCloud();
-  if(!await logTexts(cues.flatMap(c=>live(c).filter(x=>Date.parse(x.at)>Date.now())))) bad.push('The texts are set, but the email copies could not be. Tap Preset approved texts again to retry.');
+  if(!await logTexts(cues.flatMap(c=>live(c).filter(x=>!isQ(x) && Date.parse(x.at)>Date.now())))) bad.push('The texts are set, but the email copies could not be. Tap Preset approved texts again to retry.');
   const wait = cues.filter(c=>!plan(c).want && !plan(c).past && !isDone(c.id));
   presetMsg([`Done: ${made} new, ${kept} already set, ${gone} old version${gone===1?'':'s'} canceled.`, bad.length?'Needs a look:\n• '+bad.join('\n• '):'', wait.length?'Not preset yet:\n• '+wait.map(c=>whenLabel(c)+': '+plan(c).why).join('\n• '):''].filter(Boolean).join('\n'));
 }
@@ -623,12 +649,12 @@ async function cancelEverything(){
   await saveCloud(); presetMsg(ok ? 'All presets are canceled. Nothing will go out on its own.' : 'Some could not be canceled. They may be about to send. Tap Check delivery.');
 }
 async function refreshStatus(){
-  const all = state.cues.flatMap(c=>itemsOf(c)); if(!all.length) return presetMsg('Nothing is preset yet.');
+  await syncQueue(); const every = state.cues.flatMap(c=>itemsOf(c)), held = every.filter(isQ).length, all = every.filter(x=>!isQ(x)); if(!every.length) return presetMsg('Nothing is preset yet.');
   presetMsg('Checking with Twilio…'); const errs=[];
   for(let n=0;n<all.length;n+=40){ const d = await api({action:'status', sids:all.slice(n,n+40).map(x=>x.sid)});
     d.results.forEach(r=>{ const it=all.find(x=>x.sid===r.sid); if(!it) return; if(r.status) it.status=r.status; if(/failed|undelivered/.test(r.status||'')) errs.push(it.name+(r.error?': '+r.error:'')); }); }
   save(); const k=x=>all.filter(i=>x.test(i.status||'')).length;
-  presetMsg(`${k(/^scheduled$/)} waiting · ${k(/delivered$/)-k(/undelivered/)} delivered · ${k(/^sent$|queued|sending|accepted/)} on the way · ${k(/failed|undelivered/)} failed`+(errs.length?'\n• '+errs.join('\n• '):''));
+  presetMsg(`${k(/^scheduled$/)+held} waiting · ${k(/delivered$/)-k(/undelivered/)} delivered · ${k(/^sent$|queued|sending|accepted/)} on the way · ${k(/failed|undelivered/)} failed`+(errs.length?'\n• '+errs.join('\n• '):''));
 }
 async function checkSetup(){
   presetMsg('Checking Twilio…');
@@ -647,7 +673,7 @@ function renderPreview(){
   if(!list.length){ tl.innerHTML = '<div class="empty">Nothing scheduled yet.</div>'; }
   else tl.innerHTML = list.map(c => {
     const who = state.people.filter(p=>c.to.includes(p.id)).map(p=>p.name).join(', ');
-    return `<div class="item"><div class="tl-time">${cueDay(c)?`<div class="tl-day">${c.date ? fmtDate(c.date) : dayName(c)}</div>`:''}${fmtTime(c.time)}</div><div><div class="tl-msg">${esc(c.text||'')}</div><div class="who"><b>→</b> ${esc(who||'—')}</div></div></div>`;
+    return `<div class="item"><div class="tl-time">${cueDay(c)?`<div class="tl-day">${c.date ? fmtDate(c.date) : dayName(c)}</div>`:''}${fmtTime(c.time)}</div><div><div class="tl-msg">${esc(c.text||'')}</div><div class="who"><b>→</b> ${esc(who||'—')}</div>${linkNote(c)?`<div class="who">${esc(linkNote(c))}</div>`:''}</div></div>`;
   }).join('');
   const n = state.cues.filter(c=>c.time).length;
   $('#previewTitle').textContent = state.name ? `${state.name} — timeline` : 'Timeline preview';
@@ -715,12 +741,12 @@ async function sendCue(cue, {silent=false}={}){
     if(cue.att==='vendor'){ const b = recips.map(p=>docBlank(kindOf(p))).find(Boolean); if(b) throw new Error(`fill in ${b} in their vendor schedule first`); }
     if(cue.att) await freshPDFs();
     const data = {}, results = [];
-    for(const grp of byMedia(recips.map(p=>{ const k = whoFor(cue,p); return {name:p.name, phone:p.phone, media: k ? ((state.pdf||{})[k]||{}).path || '?' : ''}; }))){
+    for(const grp of byMedia(recips.map(p=>{ const k = whoFor(cue,p); return {name:p.name, phone:p.phone, body: bodyFor(cue,p), media: k ? ((state.pdf||{})[k]||{}).path || '?' : ''}; }))){
       if(grp[0].media==='?') throw new Error('its schedule PDF is not ready');
-      const res = await postSMS({ to: grp.map(p=>({name:p.name, phone:p.phone})), body: cue.text || '', ...(grp[0].media?{mediaUrl:await pdfLink(grp[0].media)}:{}) });
+      const res = await postSMS({ to: grp.map(p=>({name:p.name, phone:p.phone})), body: grp[0].body, ...(grp[0].media?{mediaUrl:await pdfLink(grp[0].media)}:{}) });
       const d = await res.json().catch(()=>({ok:false, error:'Server error '+res.status}));
       if(d.error) data.error = d.error; results.push(...(d.results||[]));
-      logTexts((d.results||[]).filter(x=>x.ok&&x.sid).map(x=>({sid:x.sid, name:x.name, phone:x.phone, body:cue.text, at:new Date().toISOString(), media:grp[0].media, status:'queued'}))).catch(()=>{});
+      logTexts((d.results||[]).filter(x=>x.ok&&x.sid).map(x=>({sid:x.sid, name:x.name, phone:x.phone, body:grp[0].body, at:new Date().toISOString(), media:grp[0].media, status:'queued'}))).catch(()=>{});
     }
     const failed = results.filter(x=>!x.ok);
     const rec = { at: new Date().toTimeString().slice(0,5), results, err: failed.length && results.length===failed.length ? (failed[0].error||data.error||'Send failed') : (data.error || '') };

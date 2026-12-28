@@ -8,29 +8,33 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@700&family=Jost:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="/styles.css">
 <style>
-:root{--ink:#22262a;--body:#55595e;--teal:#138a80;--teal-2:#4fc8bf;--cream:#fbf8f4;--line:#dfe5e6;--dark:#202f2f;--bad:#9e3b26}
-*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--body);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-.top{background:var(--dark);color:#fff;padding:18px 20px}.top a{color:#fff;text-decoration:none;font-family:Georgia,serif;font-size:22px}.top small{display:block;font:700 10px/1 -apple-system,sans-serif;letter-spacing:.22em;color:var(--teal-2);margin-top:5px}
-main{max-width:560px;margin:0 auto;padding:28px 20px 60px}h1{font:400 32px/1.15 Georgia,serif;color:var(--ink);margin:0 0 10px}h1 em{color:var(--teal)}
-.terms{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:18px 0;font-size:15px}.terms p{margin:0 0 10px}.terms p:last-child{margin:0}
-label.f{display:block;font-weight:700;font-size:14px;color:var(--ink);margin:16px 0 6px}input[type=text],input[type=tel]{width:100%;min-height:50px;font-size:17px;border:1px solid #aab6b7;border-radius:10px;padding:11px 13px;background:#fff;color:var(--ink)}
-input:focus{outline:3px solid rgba(79,200,191,.45);border-color:var(--teal)}#sig{font-family:"Snell Roundhand","Brush Script MT","Segoe Script",cursive;font-size:26px}
-.chk{display:flex;gap:12px;align-items:flex-start;margin:20px 0;color:var(--ink);cursor:pointer}.chk input{flex:none;width:24px;height:24px;margin:1px 0 0;accent-color:var(--teal)}
-button{width:100%;min-height:54px;border:0;border-radius:999px;background:var(--teal);color:#fff;font:700 17px/1 inherit;font-family:inherit;cursor:pointer}button:disabled{opacity:.6}
-#msg{color:var(--bad);font-weight:600;margin:12px 0 0}a{color:var(--teal)}.small{font-size:13.5px}.hp{position:absolute;left:-9999px}
+/* Logo, fonts and colors come from the website's styles.css, so this page always matches it. */
+main{max-width:620px;margin:0 auto;padding:clamp(36px,7vw,64px) 24px 72px}main h1{font-size:clamp(40px,9vw,60px);margin:0 0 14px}
+main p{margin:0 0 16px}.terms{background:var(--ivory);border:1px solid var(--line);padding:22px 24px;margin:26px 0;font-size:16px}.terms p{margin:0 0 12px}.terms p:last-child{margin:0}.terms h2{font-size:26px;margin:0 0 12px}
+main a{color:var(--tq-deep)}label.f{display:block;font-weight:500;font-size:15px;color:var(--ink);margin:20px 0 6px}
+main input[type=text],main input[type=tel]{width:100%;min-height:52px;font:400 18px/1.4 var(--sans);border:1px solid #8f8b82;border-radius:0;padding:11px 14px;background:#fff;color:var(--ink)}
+main input:focus{outline:2px solid var(--tq);outline-offset:1px;border-color:var(--tq-deep)}main #sig{font-family:var(--serif);font-style:italic;font-size:26px}
+.chk{display:flex;gap:12px;align-items:flex-start;margin:24px 0;cursor:pointer}.chk input{flex:none;width:24px;height:24px;margin:2px 0 0;accent-color:var(--tq-deep)}
+main .btn{width:100%;min-height:56px}main .btn:disabled{opacity:.6}#msg{color:#9e3b26;font-weight:500;margin:14px 0 0}.small{font-size:15px;color:var(--muted)}.hp{position:absolute;left:-9999px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header class="top"><a href="/">MAK(e) It Happen<small>MOMENTS, LLC</small></a></header>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/" aria-label="MAK(e) It Happen Moments home"><span class="logo-m">M</span><span class="logo-txt"><b>MAK<span class="e">(e)</span> It Happen</b><small>MOMENTS, LLC</small></span></a>
+</div></header>
 <main>
   <form id="f" novalidate>
     <h1>Say yes to my <em>texts!</em></h1>
-    <p>I'll text you the big reminders for your event, so you never have to keep track. Please read this and sign below. It takes about a minute!</p>
+    <p>I'll text you the big reminders for the event, so nobody has to keep track. Please read this and sign below. It takes about a minute!</p>
     <section class="terms" aria-label="Text Message (SMS) Consent">
-      <p><b>Text Message (SMS) Consent</b></p>
-      <p>I agree to receive text messages from Make It Happen Moments LLC, doing business as MAK(e) It Happen Moments, at the number below. These are reminders for my event: planning to-dos and due dates, payment reminders, rehearsal details, and day-of timeline updates.</p>
+      <h2>Text Message (SMS) Consent</h2>
+      <p>I agree to receive text messages from Make It Happen Moments LLC, doing business as MAK(e) It Happen Moments, at the number below. These are reminders for the event I'm part of: planning to-dos and due dates, payment reminders, rehearsal details, and day-of timeline updates.</p>
       <p>Messages come from (682) 349-7441. Message frequency varies. Message and data rates may apply. Consent to receive text messages is not a condition of any purchase.</p>
       <p>Reply <b>STOP</b> at any time to stop, or <b>HELP</b> for help. Carriers are not liable for delayed or undelivered messages.</p>
       <p>We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes. See the <a href="/sms-privacy" target="_blank" rel="noopener">SMS Privacy Policy</a> and <a href="/sms-terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>.</p>
@@ -40,7 +44,7 @@ button{width:100%;min-height:54px;border:0;border-radius:999px;background:var(--
     <label class="f" for="sig">Type your full name to sign</label><input id="sig" type="text" autocomplete="off" maxlength="80">
     <input class="hp" id="web" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
     <label class="chk"><input id="ok" type="checkbox"><span>I agree to get these text messages, and typing my name above is my electronic signature.</span></label>
-    <button id="go" type="submit">Sign and opt in</button>
+    <button class="btn" id="go" type="submit">Sign and opt in</button>
     <p id="msg" role="alert"></p>
     <p class="small">Are there two of you? Each of you signs once, with your own cell number.</p>
   </form>
@@ -48,13 +52,13 @@ button{width:100%;min-height:54px;border:0;border-radius:999px;background:var(--
     <h1>You're all set, <em id="who"></em>!</h1>
     <p id="when"></p>
     <p>Mak will be told you signed. Questions? Text her at 281-772-1356.</p>
-    <p><button id="again" type="button">Sign for another person</button></p>
+    <p><button class="btn" id="again" type="button">Sign for another person</button></p>
   </section>
 </main>
 <script src="/portal/config.js"></script>
 <script>
 (function () {
-  var $ = function (i) { return document.getElementById(i); }, VERSION = 'SMS Consent, December 28, 2026';
+  var $ = function (i) { return document.getElementById(i); }, VERSION = 'SMS Consent, December 28, 2026 (v2)';
   $('f').addEventListener('submit', function (e) {
     e.preventDefault();
     var name = $('name').value.trim(), sig = $('sig').value.trim(), d = $('phone').value.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
