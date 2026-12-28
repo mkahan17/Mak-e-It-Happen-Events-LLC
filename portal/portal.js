@@ -488,10 +488,10 @@ function authScreen(root, { title, sub, admin, onIn }) {
 const isBookStep = m => /^you.re booked/i.test(String(m.title || '').trim());
 const bookPending = m => isBookStep(m) && !m.done;
 const BOOK_WAIT = 'Happens once your agreement is signed and your deposit is paid. The date fills in that day.';
-const fileKind = f => f.tag === 'agreement' ? 'Signed agreement · ' : f.tag === 'receipt' ? 'Receipt · ' : f.tag === 'invoice' ? 'Invoice · ' : f.tag === 'venue' ? 'Venue photo · ' : '';
+const fileKind = f => f.tag === 'agreement' ? 'Signed agreement · ' : f.tag === 'text-agreement' ? 'Signed text message agreement · ' : f.tag === 'receipt' ? 'Receipt · ' : f.tag === 'invoice' ? 'Invoice · ' : f.tag === 'venue' ? 'Venue photo · ' : '';
 /* Files tab folders (Dec 2026): Agreement (tag 'agreement': the signed agreement) and Invoice (tag 'invoice': the invoice
    and receipts Mak adds, plus the portal's own payment receipts, tag 'receipt'). Everything else stays under Shared files. */
-const FOLDERS = [['agreement', 'Agreement', f => f.tag === 'agreement', 'Your signed agreement goes here once it’s signed.', 'Their signed agreement goes here once it’s signed.'],
+const FOLDERS = [['agreement', 'Agreement', f => f.tag === 'agreement' || f.tag === 'text-agreement', 'Your signed agreement goes here once it’s signed.', 'Their signed agreement goes here once it’s signed.'],
   ['invoice', 'Invoice', f => f.tag === 'invoice' || f.tag === 'receipt', 'Your invoice and payment receipts go here.', 'Their invoice and payment receipts go here.']];
 const inFolder = f => FOLDERS.some(x => x[2](f));
 /* Client folders (Mak, Dec 16, 2026): clients make their own folders on the Files tab. The list lives in
