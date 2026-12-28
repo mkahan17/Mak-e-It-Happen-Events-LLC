@@ -515,8 +515,10 @@ async function pdfLink(path){ // private link that lasts past the send time
 const byMedia = list => Object.values(list.reduce((m,x)=>{ const k=(x.media||'')+'|'+x.body; (m[k]=m[k]||[]).push(x); return m; },{})); // same PDF and same words go together
 // Everyone's first text carries the link to sign the text agreement (Mak, Dec 28, 2026). It's added on the way out, so it never has to be typed.
 const OPTIN = 'First text from me? Please tap here to sign and opt in to my texts: https://makeithappenmoments.com/texts';
-function firstCue(p){ if(/coordinator|planner/i.test(p.role||'')) return null; return state.cues.filter(c=>c.time && c.to.includes(p.id) && (c.text||'').trim()).sort((a,b)=>(cueDay(a)-cueDay(b)) || a.time.localeCompare(b.time))[0] || null; }
-const getsLink = (c, p) => firstCue(p)===c && !/makeithappenmoments\.com\/texts/.test(c.text||'');
+// Only texts that are really going out count, so an unapproved or missed one can't use up the link.
+const goesOut = c => isDone(c.id) || live(c).length>0 || (!!c.ok && cueWhen(c) > new Date());
+function firstCue(p, me){ if(/coordinator|planner/i.test(p.role||'')) return null; return state.cues.filter(c=>c.time && c.to.includes(p.id) && (c.text||'').trim() && (c===me || goesOut(c))).sort((a,b)=>(cueDay(a)-cueDay(b)) || a.time.localeCompare(b.time))[0] || null; }
+const getsLink = (c, p) => firstCue(p, c)===c && !/makeithappenmoments\.com\/texts/.test(c.text||'');
 const bodyFor = (c, p) => (c.text||'').trim() + (getsLink(c,p) ? '\n\n'+OPTIN : '');
 function linkNote(c){ const n = state.people.filter(p=>c.to.includes(p.id) && getsLink(c,p)).map(p=>p.name); return n.length ? `＋ opt-in link added for: ${n.join(', ')} (first text)` : ''; }
 
