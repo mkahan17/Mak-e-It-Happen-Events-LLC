@@ -213,7 +213,7 @@ textarea{min-height:92px;resize:vertical}
 
   <!-- SCHEDULE PDFS -->
   <section class="step" id="pdfs">
-    <div class="step-head"><div class="num">✓</div><div><h2>Schedule PDFs</h2><p>These go out with any text set to PDF. The couple's come straight from the schedules on their portal. Each vendor gets their own, with only what you type for them here. The DJ's includes every cue and script.</p></div></div>
+    <div class="step-head"><div class="num">✓</div><div><h2>Schedule PDFs</h2><p>These go out with any text that has a schedule PDF attached. The couple's come straight from the schedules on their portal. Each vendor gets their own, with only what you type for them here. The DJ's includes every cue and script.</p></div></div>
     <label class="fld" for="vKind">Which vendor</label><select id="vKind"></select>
     <label class="fld" for="vRows">Their schedule (one line each: time | what | details)</label>
     <textarea id="vRows" style="min-height:220px" placeholder="12:00 PM | Setup begins | Load-in door, parking"></textarea>
@@ -407,7 +407,7 @@ function renderCues(){
         <label class="appr"><input type="checkbox" data-ok="${c.id}" ${c.ok?'checked':''}> Approved</label><div class="pre ${preState(c).warn?'warn':''}" data-pre="${c.id}">${esc(preState(c).text)}</div></div>
       <div>
         <textarea data-f="text" placeholder="Message that gets sent, e.g. “Hair and makeup in 15 minutes — please head to the suite.”" style="min-height:54px">${esc(c.text||'')}</textarea>
-        <label class="att">PDF: <select data-f="att">${[['','None'],['own','Their own schedule'],['vendor','Their own vendor schedule']].map(([v,l])=>`<option value="${v}" ${(c.att||'')===v?'selected':''}>${l}</option>`).join('')}</select></label>
+        <label class="att">Attach: <select data-f="att">${[['','Nothing'],['own','PDF: their own schedule'],['vendor','PDF: their own vendor schedule'],['card','My business card']].map(([v,l])=>`<option value="${v}" ${(c.att||'')===v?'selected':''}>${l}</option>`).join('')}</select></label>
         <div class="hint" data-link="${c.id}" style="margin-top:5px">${esc(linkNote(c))}</div>
       </div>
       <div class="togs">${tog(c,true) || '<span class="hint">Nobody picked yet</span>'}<details><summary>Change who gets it</summary>${tog(c,false)}</details></div>
@@ -512,6 +512,7 @@ async function pdfLink(path){ // private link that lasts past the send time
   const nm = (Object.values(state.pdf||{}).find(x=>x.path===path)||{}).name || 'Schedule.pdf';
   const { data, error } = await sb.storage.from(FILES).createSignedUrl(path, 45*86400, {download:nm}); if(error) throw new Error(error.message); return data.signedUrl;
 }
+const attachOf = async m => m==='card' ? {card:true} : m ? {mediaUrl:await pdfLink(m)} : {};
 const byMedia = list => Object.values(list.reduce((m,x)=>{ const k=(x.media||'')+'|'+x.body; (m[k]=m[k]||[]).push(x); return m; },{})); // same PDF and same words go together
 // Everyone's first text carries the link to sign the text agreement (Mak, Dec 28, 2026). It's added on the way out, so it never has to be typed.
 const OPTIN = 'IMPORTANT: Please tap here to sign and opt in to my texts: https://makeithappenmoments.com/texts This allows me to text you the week of and the day of the wedding to keep you in the loop!';
@@ -540,8 +541,8 @@ function plan(c){ // what should be waiting at Twilio for this text, or why noth
   const ahead = w.getTime()-Date.now();
   if(ahead < AHEAD_MIN) return {why:'Too close to preset; use Send now', past:true};
   const later = ahead > AHEAD_MAX; // past Twilio's 35 days: held in the portal database, then handed to Twilio on its own
-  if(later && c.att) return {why:'Opens '+new Date(w.getTime()-34*864e5).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric'})};
-  const at = w.toISOString(), pdf = p => { const k = whoFor(c,p); return k ? ((state.pdf||{})[k]||{}).path || '?' : ''; };
+  if(later && c.att && c.att!=='card') return {why:'Opens '+new Date(w.getTime()-34*864e5).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric'})};
+  const at = w.toISOString(), pdf = p => { if(c.att==='card') return 'card'; const k = whoFor(c,p); return k ? ((state.pdf||{})[k]||{}).path || '?' : ''; };
   if(c.att==='vendor'){ const b = people.map(p=>docBlank(kindOf(p))).find(Boolean); if(b) return {why:`Fill in ${b} in their vendor schedule`}; }
   if(people.some(p=>pdf(p)==='?')) return {why:'Its schedule PDF is not ready. Check the Schedule PDFs section'};
   return {later, want: people.map(p=>({name:p.name, phone:e164(p.phone), at, body:bodyFor(c,p), media:pdf(p)})), missing: state.people.filter(p=>c.to.includes(p.id)&&!goodPhone(p.phone)).length};
@@ -564,7 +565,7 @@ function presetMsg(m){ $('#presetLine').textContent = m; }
 // Every text that is set or sent is listed in the portal database, so Mak gets an email when each one goes out.
 async function logTexts(rows){
   if(!cloudOK || !rows.length) return true;
-  const { error } = await sb.from('text_log').upsert(rows.map(x=>({sid:x.sid, client_id:state.clientId||null, name:x.name||'', phone:x.phone, body:x.body, send_at:x.at, media:!!x.media, status:x.status||'scheduled'})), {onConflict:'sid', ignoreDuplicates:true});
+  const { error } = await sb.from('text_log').upsert(rows.map(x=>({sid:x.sid, client_id:state.clientId||null, name:x.name||'', phone:x.phone, body:x.body, send_at:x.at, media:!!x.media && x.media!=='card', status:x.status||'scheduled'})), {onConflict:'sid', ignoreDuplicates:true});
   return !error;
 }
 let consents = {};
@@ -628,11 +629,11 @@ async function presetAll(){
     for(const grp of byMedia(need)){
       presetMsg(`Setting ${whenLabel(c)}…`);
       if(pl.later){
-        const { data, error } = await sb.from('text_queue').insert(grp.map(x=>({client_id:state.clientId||null, name:x.name, phone:x.phone, body:x.body, send_at:x.at}))).select('id,phone');
+        const { data, error } = await sb.from('text_queue').insert(grp.map(x=>({client_id:state.clientId||null, name:x.name, phone:x.phone, body:x.body, send_at:x.at, card:x.media==='card'}))).select('id,phone');
         if(error) bad.push(`${whenLabel(c)}: ${error.message}`); else data.forEach(r=>{ (state.sched[c.id]=itemsOf(c)).push({...grp.find(x=>x.phone===r.phone), sid:'q:'+r.id, status:'waiting'}); made++; });
         save(); continue;
       }
-      const d = await api({to:grp.map(x=>({name:x.name,phone:x.phone})), body:grp[0].body, sendAt:grp[0].at, ...(grp[0].media?{mediaUrl:await pdfLink(grp[0].media)}:{})});
+      const d = await api({to:grp.map(x=>({name:x.name,phone:x.phone})), body:grp[0].body, sendAt:grp[0].at, ...(await attachOf(grp[0].media))});
       if(!d.results) throw new Error(d.error);
       d.results.forEach((r,k)=>{ if(r.ok){ (state.sched[c.id]=itemsOf(c)).push({...grp[k], sid:r.sid, status:r.status}); made++; } else bad.push(`${whenLabel(c)}, ${grp[k].name}: ${r.error}`); });
       save();
@@ -741,11 +742,11 @@ async function sendCue(cue, {silent=false}={}){
   toastMsg(`Sending "${(cue.text||'').slice(0,40)}…" to ${recips.length}…`);
   try{
     if(cue.att==='vendor'){ const b = recips.map(p=>docBlank(kindOf(p))).find(Boolean); if(b) throw new Error(`fill in ${b} in their vendor schedule first`); }
-    if(cue.att) await freshPDFs();
+    if(cue.att && cue.att!=='card') await freshPDFs();
     const data = {}, results = [];
-    for(const grp of byMedia(recips.map(p=>{ const k = whoFor(cue,p); return {name:p.name, phone:p.phone, body: bodyFor(cue,p), media: k ? ((state.pdf||{})[k]||{}).path || '?' : ''}; }))){
+    for(const grp of byMedia(recips.map(p=>{ const k = whoFor(cue,p); return {name:p.name, phone:p.phone, body: bodyFor(cue,p), media: cue.att==='card' ? 'card' : k ? ((state.pdf||{})[k]||{}).path || '?' : ''}; }))){
       if(grp[0].media==='?') throw new Error('its schedule PDF is not ready');
-      const res = await postSMS({ to: grp.map(p=>({name:p.name, phone:p.phone})), body: grp[0].body, ...(grp[0].media?{mediaUrl:await pdfLink(grp[0].media)}:{}) });
+      const res = await postSMS({ to: grp.map(p=>({name:p.name, phone:p.phone})), body: grp[0].body, ...(await attachOf(grp[0].media)) });
       const d = await res.json().catch(()=>({ok:false, error:'Server error '+res.status}));
       if(d.error) data.error = d.error; results.push(...(d.results||[]));
       logTexts((d.results||[]).filter(x=>x.ok&&x.sid).map(x=>({sid:x.sid, name:x.name, phone:x.phone, body:grp[0].body, at:new Date().toISOString(), media:grp[0].media, status:'queued'}))).catch(()=>{});
@@ -842,7 +843,7 @@ async function classicTimeline(){
     { day:-2, time:'10:00', to: couple, text: B+`Hi ${bn} & ${gn}! 2 days to go! Today: 1) Get your decor packed and labeled. 2) Put your marriage license, both rings and your vows together in one safe spot. 3) Look over your wedding-day schedules in your portal. 4) Make sure someone is set to bring [FLOWERS, CAKE, SEND-OFF ITEMS]. Rehearsal is TOMORROW at [REHEARSAL TIME] at [REHEARSAL PLACE]. Anything changed? Text me at ${CELL}, not this number. Reply STOP to opt out.` },
     // one per vendor company, so nobody sees another vendor's times
     ...[glam, photo, music].filter(g=>g.length).map(g=>({ day:-2, time:'11:00', to:g, att:'vendor', text: B+`Hi! It's Mak, ${bn} & ${gn}'s wedding coordinator. We're 2 days out! I have you arriving at [TIME] at [PLACE, ADDRESS]. Load-in and parking: [DETAILS]. Your schedule is attached. Please text me at ${CELL} today to confirm that works. Reply STOP to opt out.` })),
-    { day:-1, time:'08:00', to: mak, text: B+`Mak, ${bn} & ${gn}'s wedding is TOMORROW! First, ${bn}'s room gift: grab flowers, a small bottle of champagne and popcorn, and handwrite the card. Put it all by the door and drop it in ${bn}'s room tomorrow before ${bn} gets there! Pack today: drinks and snacks, your camera attachment and light, phone charger and battery pack, your name tag, and one big bag to carry it all. Also: 2 black-ink pens, the vows folder, the zip pouch for the license, rings and tips, your vendor tip list and your day-of emergency kit. Print: the run of show, the couple's schedules, the day-of contact sheet, the family photo list and the processional order. In the live app: fill in the last blanks and tap Preset approved texts.` },
+    { day:-1, time:'08:00', to: mak, text: B+`Mak, ${bn} & ${gn}'s wedding is TOMORROW! First, grab the card and client gift! Pack today: drinks and snacks, your camera attachment and light, phone charger and battery pack, your name tag, and one big bag to carry it all. Also: 2 black-ink pens, the vows folder, the zip pouch for the license, rings and tips, your vendor tip list and your day-of emergency kit. Print: the run of show, the couple's schedules, the day-of contact sheet, the family photo list and the processional order. In the live app: fill in the last blanks and tap Preset approved texts.` },
     { day:-1, time:'10:00', to:[...couple, ...party, ...officiant], text: B+`Hi! It's Mak, ${bn} & ${gn}'s wedding coordinator. The rehearsal is TODAY at [REHEARSAL TIME] at [REHEARSAL PLACE] and takes about an hour, so please be on time. Wear comfy shoes. Kids in the ceremony come too: flower girls, bring your baskets to practice with. ${bn} & ${gn}, keep your license, rings, vows and tip envelopes with you tonight. Questions? Text Mak at ${CELL}. Reply STOP to opt out.` },
     { day:-1, time:'20:00', to: couple, att:'own', text: B+`Hi ${bn} & ${gn}! Tomorrow's the big day! Tonight pack ONE wedding-day bag: the original marriage license, both rings, your vows, the labeled vendor tip envelopes and both photo IDs. ${bn}, also pack snacks, water and your phone charger for yourself. Hair, makeup and driver tips stay in your purse to hand out yourself. Your own schedule is attached, so save it on your phone. Bring the bag and hand it to me at [VENUE]. Questions? Text me at ${CELL}, not this number.` },
     ...pick(/helper|assistant|team|worker|1099|mak\s*\(?e\)?\s*it\s*happen/i).map(id=>{ const h = ppl.find(p=>p.id===id); return { day:0, time:'07:00', to:[id], text: B+`${h.hi || 'Hey '+h.name.split(' ')[0]}! Today is ${bn} & ${gn}'s wedding at [VENUE, ADDRESS]! Please bring: your name tag, drinks and snacks for yourself, your phone charger and a battery pack, comfy closed-toe shoes and a warm layer. If you're not riding with me, be there by [ARRIVAL TIME] and text me at ${CELL} when you park. Thank you so much for helping me!` }; }),
@@ -869,7 +870,7 @@ async function classicTimeline(){
     dj(250, `send-off in 5 minutes. When Mak signals, start the send-off song as ${bn} and ${gn} walk through.`),
     dj(265, `guests out in 5 minutes. On the mic: "Thank you all so much for celebrating ${bn} and ${gn} tonight! Please grab your things and have a great night." Then start breaking down.`),
     dj(295, `vendors out in 5 minutes. Last load-out, please. Thank you so much for today!`),
-    { day:1, time:'11:00', to: couple, text: B+`Good morning, newlyweds! Congratulations, ${bn} & ${gn}! Thank you so much for trusting me and letting me MAK(e) It Happen for you. It was an honor to be part of your day!\n\nA few last things:\n\n1) Don't forget your marriage license! The signed original has to be back at the county clerk by ${back}, so check whether your officiant is returning it or you are.\n\n2) Wrap up anything still open, like final vendor payments, tips, rental returns or items left at the venue.\n\n3) If you have a minute, I'd love a Google review: https://makeithappenmoments.com/review\n\nIt means the world to my small business! Text me anytime at ${CELL}.\n\nLove, Mak` }
+    { day:1, time:'11:00', to: couple, att:'card', text: B+`Good morning, newlyweds! Congratulations, ${bn} & ${gn}! Thank you so much for trusting me and letting me MAK(e) It Happen for you. It was an honor to be part of your day!\n\nA few last things:\n\n1) Don't forget your marriage license! The signed original has to be back at the county clerk by ${back}, so check whether your officiant is returning it or you are.\n\n2) Wrap up anything still open, like final vendor payments, tips, rental returns or items left at the venue.\n\n3) If you have a minute, I'd love a Google review: https://makeithappenmoments.com/review\n\nIt means the world to my small business!\n\n4) Keep me in mind for the future! I do any and all events, not just weddings: birthdays, showers, anniversaries, company parties, you name it. My business card is attached, and you can tap it here: https://makeithappenmoments.com/card\n\nText me anytime at ${CELL}.\n\nLove, Mak` }
   ];
   const keep = state.cues.filter(c=>c.date), only = o => Object.fromEntries(keep.filter(c=>(o||{})[c.id]).map(c=>[c.id,o[c.id]])); // reminders on their own dates stay
   state.cues = [...keep, ...cues.map(c=>({ id: uid(), ok:false, ...c }))];

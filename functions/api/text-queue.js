@@ -1,7 +1,7 @@
 // Twilio only holds a text up to 35 days ahead. Texts set earlier than that wait in the portal database (text_queue),
 // and Mak's email script calls this once an hour to hand the ones that are now close enough to Twilio.
 // The script's own secret is checked by the database (text_queue_due), so nobody else can use this.
-import { API, findService, twilio } from './send-sms.js';
+import { API, CARD_URL, findService, twilio } from './send-sms.js';
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 async function portalConfig(env, request) {
@@ -24,7 +24,7 @@ export async function onRequestPost({ request, env }) {
   for (const t of rows) {
     let r;
     if (Date.parse(t.send_at) < Date.now() + 16 * 60e3) r = { ok: false, data: {}, error: 'Its time had already passed' };
-    else r = await twilio(env, `${API}${env.TWILIO_ACCOUNT_SID}/Messages.json`, { To: t.phone, Body: t.body, MessagingServiceSid: sv.sid, ScheduleType: 'fixed',
+    else r = await twilio(env, `${API}${env.TWILIO_ACCOUNT_SID}/Messages.json`, { To: t.phone, Body: t.body, MessagingServiceSid: sv.sid, ScheduleType: 'fixed', ...(t.card ? { MediaUrl: CARD_URL } : {}),
       SendAt: new Date(t.send_at).toISOString().replace(/\.\d+Z$/, 'Z'), StatusCallback: 'https://makeithappenmoments.com/api/sms-status' }).catch(e => ({ ok: false, data: {}, error: e.message || 'Network error' }));
     const ok = r.ok && !!r.data.sid;
     await rpc('text_queue_done', { p_id: t.id, p_sid: ok ? r.data.sid : '', p_error: ok ? '' : r.error });

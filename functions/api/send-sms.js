@@ -30,6 +30,7 @@ function normalizePhone(raw) {
 }
 
 export const API = 'https://api.twilio.com/2010-04-01/Accounts/';
+export const CARD_URL = 'https://makeithappenmoments.com/business-card.jpg'; // Mak's business card, for the thank-you text after an event
 const MIN_AHEAD = 16 * 60e3, MAX_AHEAD = 35 * 864e5 - 60e3; // Twilio holds a text from 15 minutes up to 35 days ahead
 
 async function unlocked(request, env) {
@@ -118,7 +119,7 @@ export async function onRequestPost({ request, env }) {
   if (!to.length || to.length > 40) return json({ ok: false, error: 'Pick 1 to 40 people' }, 400);
 
   // A schedule PDF to go with the text: only a private, signed link from the portal's own storage.
-  let media = '';
+  let media = payload.card ? CARD_URL : '';
   if (payload.mediaUrl) {
     let u; try { u = new URL(payload.mediaUrl); } catch {}
     if (!u || u.protocol !== 'https:' || u.hostname !== 'eiyqqnrpntcsengursdn.supabase.co' || !u.pathname.startsWith('/storage/v1/object/sign/portal-files/mak-texts/')) return json({ ok: false, error: 'That attachment is not from the portal.' }, 400);
