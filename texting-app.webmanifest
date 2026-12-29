@@ -1,0 +1,14 @@
+{
+  "id": "/live/",
+  "name": "MAK(e) It Happen Texts",
+  "short_name": "Mak Texts",
+  "start_url": "/live/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FBF8F4",
+  "theme_color": "#202F2F",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/img/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -20,6 +20,11 @@ function cookieValue(request, name) {
 function page(wrong) {
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>MAK(e) It Happen Moments — Live run of show</title>
+<link rel="manifest" href="/texting-app.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon.png">
+<meta name="apple-mobile-web-app-title" content="Mak Texts">
+<meta name="theme-color" content="#202F2F">
 <style>
 body{margin:0;background:#FBF8F4;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#55595E}
 .top{background:#202F2F;color:#fff;padding:18px 24px}.wm{font-family:Georgia,serif;font-size:21px}.llc{font-size:9px;font-weight:700;letter-spacing:2.2px;color:#4FC8BF;margin-top:4px}
