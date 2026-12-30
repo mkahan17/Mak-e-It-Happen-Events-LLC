@@ -20,7 +20,16 @@ export async function onRequestOptions() { return json({ ok: true }); }
 
 export async function onRequestPost({ request, env }) {
   let b;
-  try { b = await request.json(); } catch { return json({ ok: false, error: 'Invalid JSON' }, 400); }
+  try {
+    const ct = request.headers.get('content-type') || '';
+    if (ct.includes('application/json')) b = await request.json();
+    else {
+      const form = await request.formData().catch(() => null);
+      if (!form) return json({ ok: false, error: 'Invalid form' }, 400);
+      const payload = form.get('payload');
+      b = payload ? JSON.parse(payload) : Object.fromEntries(form.entries());
+    }
+  } catch { return json({ ok: false, error: 'Invalid request' }, 400); }
   const key = (env && env.SUPABASE_SECRET_KEY) || atob('c2Jfc2VjcmV0XzRFTnBnX2IzczZLZVZ4MVVyU1gwX0FfQWtwWThXeVo=');
   const H = { apikey: key, Authorization: 'Bearer ' + key };
 
