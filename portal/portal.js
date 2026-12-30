@@ -394,7 +394,12 @@ const Live = (() => {
       if (table === 'designs') q = q.order('created_at', { ascending: false });
       return must(await q);
     },
-    async myClient(email) { return (must(await sb.from('clients').select('*').eq('email', String(email || '').toLowerCase()).limit(1)) || [])[0] || null; },
+    // Either person can sign in: the client's email, or their partner's own login (clients.partner_email) to the same portal.
+    async myClient(email) {
+      const e = String(email || '').toLowerCase(); if (!e) return null;
+      const own = (must(await sb.from('clients').select('*').eq('email', e).limit(1)) || [])[0]; if (own) return own;
+      const { data } = await sb.from('clients').select('*').eq('partner_email', e).limit(1); return (data || [])[0] || null;
+    },
     async insert(table, row) { return must(await sb.from(table).insert(row).select().single()); },
     async insertMany(table, rows) { return rows.length ? must(await sb.from(table).insert(rows).select()) : []; },
     async update(table, id, patch) { return must(await sb.from(table).update(patch).eq('id', id).select().single()); },
@@ -3199,7 +3204,7 @@ const BLANK = {
 const inviteStatus = c => !c.invite_requested_at ? 'Not emailed yet'
   : c.invited_at && c.invited_at >= c.invite_requested_at ? 'Welcome email sent ' + fmtDate(c.invited_at)
   : 'Welcome email is on its way (goes out within about 5 minutes)';
-const CLIENT_FIELDS = [['status', 'Status', 'select', [['booked', 'Booked'], ['lead', 'Lead (not signed yet, can’t open the portal)']]], ['name', 'Client name', 'text'], ['partner', 'Partner or company contact', 'text'], ['email', 'Email (their login)', 'email'], ['phone', 'Phone', 'text'], ['event_type', 'Event type', 'text'], ['package', 'Package', 'select', PACKAGE_NAMES.map(p => [p, p])], ['event_date', 'Event date', 'date'], ['venue', 'Venue', 'text'], ['guests', 'Guests', 'number'], ['total_fee', 'Total fee', 'number'], ['agreement_signed_on', 'Agreement signed on (DocuSign fills this in)', 'date'], ['booked_on', 'Timeline start (becomes the booking date)', 'date']];
+const CLIENT_FIELDS = [['status', 'Status', 'select', [['booked', 'Booked'], ['lead', 'Lead (not signed yet, can’t open the portal)']]], ['name', 'Client name', 'text'], ['partner', 'Partner or company contact', 'text'], ['email', 'Email (their login)', 'email'], ['partner_email', 'Partner’s email (their own login to this same portal, optional)', 'email'], ['phone', 'Phone', 'text'], ['event_type', 'Event type', 'text'], ['package', 'Package', 'select', PACKAGE_NAMES.map(p => [p, p])], ['event_date', 'Event date', 'date'], ['venue', 'Venue', 'text'], ['guests', 'Guests', 'number'], ['total_fee', 'Total fee', 'number'], ['agreement_signed_on', 'Agreement signed on (DocuSign fills this in)', 'date'], ['booked_on', 'Timeline start (becomes the booking date)', 'date']];
 // Official booking = signed agreement + paid deposit. The database sets officially_booked_on and checks "You're booked!".
 function bookingLine(c, payments) {
   if (c.officially_booked_on) return `<b style="color:var(--ink)">Officially booked ${esc(fmtDate(c.officially_booked_on, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))}.</b> "You're booked!" is checked on their timeline with that date.`;
@@ -3483,7 +3488,7 @@ async function startAdmin() {
     }
     if ($('#rehReadyGo')) $('#rehReadyGo').addEventListener('click', () => { const rr = rehReady(c, d); if (rr) editRehearsal(rr.plan); });
     if (state.tab === 'overview') {
-      $('#saveC').addEventListener('click', async () => { const patch = readInputs($('#cform')); if (!patch.name || !patch.email) return toast('Name and email are required.'); patch.email = patch.email.toLowerCase(); if (!('status' in c)) delete patch.status; try { await DB.update('clients', c.id, patch); await DB.saveNotes(c.id, $('#pnotes').value.trim()); toast('Saved'); await loadClients(c.id); } catch (e) { toast(errMsg(e)); } });
+      $('#saveC').addEventListener('click', async () => { const patch = readInputs($('#cform')); if (!patch.name || !patch.email) return toast('Name and email are required.'); patch.email = patch.email.trim().toLowerCase(); patch.partner_email = String(patch.partner_email || '').trim().toLowerCase() || null; if (patch.partner_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patch.partner_email)) return toast('Check the partner’s email.'); if (patch.partner_email === patch.email) return toast('The partner needs a different email from the client’s.'); if (!('partner_email' in c)) delete patch.partner_email; if (!('status' in c)) delete patch.status; try { await DB.update('clients', c.id, patch); await DB.saveNotes(c.id, $('#pnotes').value.trim()); toast('Saved'); await loadClients(c.id); } catch (e) { toast(errMsg(e)); } });
       $('#invite').addEventListener('click', () => copyText($('#inviteText').textContent, 'Invite copied. Paste it into a text or email.'));
       $('#sendInvite').addEventListener('click', () => welcomeEditor(c));
       const del = $('#delC');
@@ -3866,7 +3871,7 @@ async function startAdmin() {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email || '')) return toast('Add their email. It becomes their login.');
       e.target.disabled = true;
       try {
-        v.email = v.email.toLowerCase(); v.booked_on = v.booked_on || todayISO(); if (v.status === 'booked') delete v.status;
+        v.email = v.email.toLowerCase(); v.partner_email = String(v.partner_email || '').trim().toLowerCase(); if (!v.partner_email || v.partner_email === v.email) delete v.partner_email; v.booked_on = v.booked_on || todayISO(); if (v.status === 'booked') delete v.status;
         const writeWelcome = m.querySelector('#ncInvite').checked;
         const c = await DB.insert('clients', v);
         const plan = buildPlan(c.id, c.package, c.event_date, c.booked_on, c.total_fee, c.event_type);
