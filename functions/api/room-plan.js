@@ -30,7 +30,9 @@ export async function onRequestPost({ request, env }) {
       b = payload ? JSON.parse(payload) : Object.fromEntries(form.entries());
     }
   } catch { return json({ ok: false, error: 'Invalid request' }, 400); }
-  const key = (env && env.SUPABASE_SECRET_KEY) || atob('c2Jfc2VjcmV0XzRFTnBnX2IzczZLZVZ4MVVyU1gwX0FfQWtwWThXeVo=');
+  // The portal's secret key lives only in Cloudflare (Pages > Settings > Variables and secrets). Never put it in this file.
+  const key = env && env.SUPABASE_SECRET_KEY;
+  if (!key) return json({ ok: false, error: 'SUPABASE_SECRET_KEY is not set in Cloudflare' }, 503);
   const H = { apikey: key, Authorization: 'Bearer ' + key };
 
   try {
