@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Sending plan to client portal | MAK(e) It Happen</title>
+<style>
+:root{--teal:#138A80;--aqua:#4FC9C0;--ink:#202F2F;--paper:#FBF8F4;--muted:#6B6B70;--line:#DFE5E6}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.top{background:var(--ink);color:#fff;padding:18px 24px}.brand{display:flex;align-items:center;gap:12px}.m{width:34px;height:34px;border-radius:8px;background:var(--teal);color:#fff;font:800 21px/34px Georgia,serif;text-align:center}.brand b{font:600 20px Georgia,serif}.brand b span{color:var(--aqua)}.brand small{display:block;font-size:9px;font-weight:700;letter-spacing:.2em;color:#9fe3dd;margin-top:2px}
+main{max-width:720px;margin:34px auto;padding:0 20px}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px;box-shadow:0 1px 0 rgba(0,0,0,.03)}
+h1{font-family:Georgia,serif;font-weight:400;font-size:27px;margin:0 0 6px}p{margin:0 0 12px}.sub{color:var(--muted);font-size:14px}.status{padding:14px 16px;border-radius:10px;background:#e7f6f4;border:1px solid #a9dfd8;font-weight:600;margin:16px 0}.status.err{background:#fff0ed;border-color:#e7b8ae;color:#9E3B26}.btn{display:inline-block;background:var(--teal);color:#fff;border-radius:999px;padding:10px 18px;font-weight:700;text-decoration:none;margin-top:6px}.meta{font-size:14px;color:var(--muted);margin-top:8px}.preview{max-width:100%;border:1px solid var(--line);border-radius:10px;margin-top:14px;display:none}
+</style></head><body>
+<header class="top"><div class="brand"><span class="m">M</span><div><b>MAK<span>(e)</span> It Happen</b><small>MOMENTS, LLC · DALLAS–FORT WORTH</small></div></div></header>
+<main><div class="card">
+<h1>Sending your room plan to the client portal…</h1>
+<p class="sub" id="sub">Reading the approved plan…</p>
+<div class="status" id="status">Sending…</div>
+<img class="preview" id="preview" alt="Room & seating plan">
+<div id="after" hidden><p id="msg"></p><a class="btn" id="openPortal" href="https://makeithappenmoments.com/portal/admin.html">Open the client portal</a></div>
+</div></main>
+<script>
+(async function(){
+  const $=id=>document.getElementById(id);
+  try{
+    let raw=location.hash.slice(1); if(!raw && location.search.length>1) raw=location.search.slice(1);
+    raw=decodeURIComponent(raw); const b=JSON.parse(raw);
+    if(!b || !b.image) throw new Error('No room plan picture was included.');
+    if(b.eventName) $('sub').textContent='Event: '+b.eventName;
+    const pv=$('preview'); pv.style.display='block'; pv.src=b.image;
+    const payload={clientId:b.clientId||undefined,clientName:b.clientName||'',eventName:b.eventName||'',date:b.date||'',venue:b.venue||'',title:b.title||'',summary:b.summary||'',image:b.image};
+    const r=await fetch('/api/room-plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await r.json().catch(()=>({ok:false,error:'Server error '+r.status}));
+    if(!d.ok) throw new Error(d.error||'Could not send the plan.');
+    history.replaceState(null,'',location.pathname);
+    $('status').textContent='✓ Sent to '+(d.clientName||b.clientName||'the client')+'\u2019s portal for review'+(d.version? ' (Version '+d.version+')':'')+'.';
+    $('sub').textContent='They will see it under Review in their portal and can approve it or send notes.';
+    $('after').hidden=false; $('msg').textContent='You can close this tab. Mak: open the client portal to see the review item.';
+    $('openPortal').href='https://makeithappenmoments.com/portal/admin.html';
+  }catch(e){
+    $('status').className='status err'; $('status').textContent='Could not send the plan: '+(e.message||e);
+    $('sub').textContent='The approved plan is still in your Room & Seating Planner. Try the Approve button again.';
+  }
+})();
+</script></body></html>
