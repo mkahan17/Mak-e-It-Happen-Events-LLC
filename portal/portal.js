@@ -559,7 +559,7 @@ function openPayNow(p, c) {
     <p class="hub-note">Once your payment comes in, Mak marks it paid here.</p>`);
   m.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copy, b.dataset.ok)));
 }
-const reviewKindLabel = r => r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'schedule' ? ((r.body || {}).name ? (r.body.name + '’s schedule') : 'Personal schedule') : r.kind === 'rehearsal' ? 'Rehearsal plan' : r.kind === 'design' ? 'Design' : 'Document';
+const reviewKindLabel = r => r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'schedule' ? ((r.body || {}).name ? (r.body.name + '’s schedule') : 'Personal schedule') : r.kind === 'rehearsal' ? 'Rehearsal plan' : r.kind === 'design' ? 'Design' : r.kind === 'seating-plan' ? 'Room & seating plan' : 'Document';
 // Timelines with rows: the main run of show and each person's own schedule (bride, groom), Dec 17, 2026.
 const hasRows = r => r.kind === 'run-of-show' || r.kind === 'schedule';
 // Drafts (status 'draft') are Mak's only: clients never see them and no email goes out until she shares them.
@@ -3011,7 +3011,7 @@ function reviewSections(r, people) {
   if (r.kind === 'rehearsal') return rehearsalSections(r, people);
   const b = r.body || {}, out = [];
   if (hasRows(r) && Array.isArray(b.rows)) b.rows.forEach((x, i) => out.push({ key: 'row' + i, label: [x.time, x.title].filter(Boolean).join(' · ') || 'Line ' + (i + 1), html: `<span style="flex:none;width:86px;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums">${esc(x.time)}</span><span class="grow"><b>${esc(x.title)}</b>${x.notes ? `<span class="sub">${esc(x.notes)}</span>` : ''}</span>` }));
-  if (b.image_path) out.push({ key: 'design', label: 'The design', html: `<img class="st-result" data-path="${esc(b.image_path)}" alt="Design for your review">` });
+  if (b.image_path) out.push({ key: 'design', label: r.kind === 'seating-plan' ? 'The room plan' : 'The design', html: `<img class="st-result" data-path="${esc(b.image_path)}" alt="${r.kind === 'seating-plan' ? 'Room and seating plan for your review' : 'Design for your review'}">` });
   if (b.text) String(b.text).split(/\n{2,}/).filter(p => p.trim()).forEach((p, i) => { const w = p.trim().split(/\s+/); out.push({ key: 'p' + i, label: '“' + w.slice(0, 7).join(' ') + (w.length > 7 ? '…' : '') + '”', html: `<span class="grow doc-p">${esc(p)}</span>` }); });
   return out;
 }
