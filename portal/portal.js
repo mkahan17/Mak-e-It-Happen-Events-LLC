@@ -330,10 +330,7 @@ const Demo = (() => {
     async fileUrl(f) { return f.data_url; },
     async removeFile(f) { return this.remove('files', f.id); },
     resetSample() { localStorage.removeItem(KEY); db = null; },
-    async putImage() { throw new Error('The design studio only works in the live portal.'); },
-    async design() { throw new Error('The design studio only works in the live portal.'); },
     async pathUrl() { return ''; },
-    async copyPath() { throw new Error('Sample mode.'); },
   };
 })();
 
@@ -366,7 +363,7 @@ const exampleDB = base => Object.assign({}, base, {
   async getUser() { return { email: 'example' }; },
   async signOut() {},
   async isAdmin() { return false; },
-  ...Object.fromEntries(['insert', 'insertMany', 'update', 'remove', 'respond', 'upload', 'saveAbout', 'saveNotes', 'removeFile', 'putImage', 'design', 'copyPath']
+  ...Object.fromEntries(['insert', 'insertMany', 'update', 'remove', 'respond', 'upload', 'saveAbout', 'saveNotes', 'removeFile']
     .map(k => [k, async () => { throw new Error(EXAMPLE_MSG); }])),
 });
 
@@ -422,15 +419,6 @@ const Live = (() => {
     async saveNotes(clientId, notes) { must(await sb.from('admin_notes').upsert({ client_id: clientId, notes, updated_at: new Date().toISOString() })); },
     async fileUrl(f) { return must(await sb.storage.from(BUCKET).createSignedUrl(f.path, 3600)).signedUrl; },
     async pathUrl(path) { return must(await sb.storage.from(BUCKET).createSignedUrl(path, 3600)).signedUrl; },
-    async copyPath(from, to) { must(await sb.storage.from(BUCKET).copy(from, to)); },
-    async putImage(folder, blob) { const path = folder + '/room-' + uid() + '.jpg'; must(await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg' })); return path; },
-    // The Gemini call happens in the design-room Edge Function, so the key never reaches a phone.
-    async design(body) {
-      const { data, error } = await sb.functions.invoke('design-room', { body });
-      if (error) { let msg = error.message; try { const j = await error.context.json(); msg = j.error || msg; } catch (e) {} throw new Error(msg); }
-      if (data && data.error) throw new Error(data.error);
-      return data.design;
-    },
     async removeFile(f) { if (f.path) await sb.storage.from(BUCKET).remove([f.path]); return this.remove('files', f.id); },
   };
 })();
@@ -2786,183 +2774,6 @@ function wireExtras(root, c, d, { show, softReload, stepGo, preview, names }) {
   }
 }
 
-/* ---------- AI Design Studio (shared by Mak's admin and the client Resources tab) ---------- */
-// Any space: events, homes, offices and outdoor. Each kind has its own room picks, styles and ideas to include.
-const SPACES = {
-  event: { label: 'Event or venue', whatLabel: "What's the event", what: 'wedding reception', people: 'About how many guests',
-    picks: ['Wedding reception', 'Wedding ceremony', 'Rehearsal dinner', 'Birthday party', 'Baby shower', 'Bridal shower', 'Graduation party', 'Corporate event', 'Holiday party', 'Gala', 'Quinceañera', 'Anniversary party'],
-    styles: ['Classic elegant', 'Garden romantic', 'Modern black-tie', 'Rustic chic', 'Boho', 'Glam', 'Minimal modern', 'Whimsical', 'Vintage', 'Moody', 'Fairytale', 'Tropical', 'Coastal', 'Western ranch', 'Art deco', 'Mediterranean', 'Corporate clean'],
-    ideas: ['Round guest tables', 'Long banquet tables', 'Sweetheart or head table', 'Ceremony arch', 'Ceremony chairs', 'Aisle florals', 'Dance floor', 'Stage', 'Bar', 'Lounge seating', 'Ceiling draping', 'Chandeliers', 'Uplighting', 'String lights', 'Lanterns', 'Candles', 'Tall centerpieces', 'Low centerpieces', 'Greenery garland', 'Pampas grass', 'Flower wall', 'Balloon garland', 'Photo backdrop', 'Neon sign', 'Welcome sign', 'Escort card display', 'Cake table', 'Dessert table', 'Gift table', 'Linens and chargers', 'Rugs and pillows'] },
-  home: { label: 'Home', whatLabel: 'Which room', what: 'living room', people: '',
-    picks: ['Living room', 'Bedroom', 'Primary bedroom', 'Kitchen', 'Dining room', 'Bathroom', 'Home office', 'Nursery', 'Kids room', 'Entryway', 'Basement', 'Game room', 'Closet', 'Laundry room'],
-    styles: ['Modern', 'Contemporary', 'Transitional', 'Minimalist', 'Scandinavian', 'Japandi', 'Mid-century modern', 'Modern farmhouse', 'Coastal', 'Boho', 'Traditional', 'Industrial', 'French country', 'Mediterranean', 'Art deco', 'Luxury glam', 'Maximalist', 'Rustic', 'Biophilic', 'Cottagecore'],
-    ideas: ['New sofa', 'Sectional', 'Accent chairs', 'Coffee table', 'Area rug', 'Dining table and chairs', 'Bed and bedding', 'Upholstered headboard', 'Nightstands', 'Dresser', 'Desk and chair', 'Bookshelves', 'Built-ins', 'Kitchen island', 'Bar stools', 'Pendant lights', 'Chandelier', 'Floor lamps', 'Wall art', 'Gallery wall', 'Large mirror', 'Curtains', 'Plants', 'Throw pillows and blankets', 'Accent wall', 'New paint color', 'Wallpaper', 'Wood floors', 'Fireplace makeover', 'Open shelving', 'Backsplash', 'New cabinet color'] },
-  office: { label: 'Office or business', whatLabel: 'What kind of space', what: 'office', people: 'How many people use it',
-    picks: ['Private office', 'Open office', 'Conference room', 'Lobby or reception', 'Break room', 'Retail store', 'Restaurant or café', 'Salon or spa', 'Studio', 'Waiting room', 'Showroom'],
-    styles: ['Modern', 'Corporate clean', 'Minimalist', 'Scandinavian', 'Industrial', 'Mid-century modern', 'Warm contemporary', 'Luxury', 'Biophilic', 'Creative and colorful', 'Boutique', 'Japandi'],
-    ideas: ['Desks', 'Ergonomic chairs', 'Conference table', 'Reception desk', 'Lounge seating', 'Bookshelves', 'Storage cabinets', 'Pendant lights', 'Plants and living wall', 'Wall art', 'Logo wall', 'Glass partitions', 'Acoustic panels', 'Area rugs', 'Coffee station', 'Display shelving', 'Accent wall', 'Window shades', 'Phone booth or nook', 'Retail fixtures'] },
-  outdoor: { label: 'Outdoor', whatLabel: 'What is it', what: 'backyard', people: 'About how many people',
-    picks: ['Backyard', 'Patio', 'Deck', 'Front porch', 'Pool area', 'Garden', 'Rooftop', 'Courtyard', 'Lawn for an event'],
-    styles: ['Modern', 'Resort', 'Coastal', 'Mediterranean', 'Boho', 'Modern farmhouse', 'Tropical', 'Desert modern', 'English garden', 'Rustic', 'Garden romantic', 'Western ranch'],
-    ideas: ['Patio furniture', 'Outdoor sectional', 'Dining set', 'Fire pit', 'Pergola', 'Shade sail', 'Umbrella', 'String lights', 'Lanterns', 'Path lighting', 'Planters', 'Garden beds', 'Outdoor rug', 'Pool loungers', 'Outdoor kitchen', 'Bar area', 'Hedges and greenery', 'Tent', 'Lawn games', 'Outdoor ceremony setup'] },
-};
-const CHANGES = [['empty', 'Empty the room', 'Removes all the furniture and decor so you see the bare space as it really is'], ['keep', 'Just decorate', 'Keep the furniture that is there'], ['restyle', 'Restyle', 'New furniture and decor'], ['full', 'Full makeover', 'Walls, floors and lighting too']];
-const BRIEF_KEY = 'mak-studio-brief-v1';
-// Phone photos are huge; shrink to 1600px so uploads and designs are fast and cheap.
-function shrinkPhoto(file) {
-  return new Promise((ok, bad) => {
-    const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => {
-      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
-      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
-      cv.toBlob(b => b ? ok(b) : bad(new Error('Could not read that photo.')), 'image/jpeg', 0.85);
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); bad(new Error('That file is not a photo this phone can open. Try a JPG or a screenshot.')); };
-    img.src = url;
-  });
-}
-function openStudio({ clientId, client, inspiration = [], byAdmin, onSaved, title = '', startPath = '' }) {
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem(BRIEF_KEY) || '{}'); } catch (e) {}
-  const kind0 = client ? 'event' : (SPACES[saved.space] ? saved.space : 'event');
-  const b = { space: kind0, what: (client && (client.event_type || client.package)) || (saved.space === kind0 && saved.what) || SPACES[kind0].what,
-    styles: Array.isArray(saved.styles) ? saved.styles : (saved.vibe ? [saved.vibe] : []), colors: saved.colors || '', elements: Array.isArray(saved.elements) ? saved.elements : [],
-    guests: (client && client.guests) || '', change: saved.change || 'restyle', custom: Array.isArray(saved.custom) ? saved.custom : [] };
-  let photo = null, refs = [];
-  const m = modal(`<header><div><div class="eyebrow">Design studio</div><h2>${client ? esc(firstName(client.name)) + '’s design' : 'New design'}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
-    <div class="studio-step"><b>1. The photo</b><span class="dim">Any room or space: a venue, a living room, an office, a backyard. Stand in a corner and capture as much of it as you can.</span>
-      <img id="stPrev" class="st-prev" alt="" hidden>
-      <label class="btn primary block" style="cursor:pointer">${ICONS.upload.replace('<svg', '<svg width="22" height="22"')} <span id="stPick">Take or choose a photo</span><input type="file" id="stFile" accept="image/*" hidden></label></div>
-    <div class="studio-step"><b>2. The space</b>
-      <div class="chips" id="stKind">${Object.entries(SPACES).map(([k, s]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === b.space}">${esc(s.label)}</button>`).join('')}</div>
-      <div class="form-grid"><label class="f"><span id="stWhatL"></span><input type="text" id="stWhat" list="stWhatList" autocomplete="off"><datalist id="stWhatList"></datalist></label><label class="f" id="stPplL"><span id="stPplT"></span><input type="number" id="stGuests" min="0" value="${esc(b.guests)}"></label></div>
-      <span class="f-label">How much to change</span><div class="chips" id="stChange">${CHANGES.map(([k, l]) => `<button type="button" class="chip" data-c="${k}" aria-pressed="${k === b.change}">${esc(l)}</button>`).join('')}</div><span class="dim" id="stChangeD" style="font-size:14px"></span>
-      <label class="f"><span>Remove from the photo <span class="dim">(optional)</span></span><input type="text" id="stRemove" placeholder="the old couch, the boxes, the TV"></label></div>
-    <div class="studio-step" id="stLook"><b>3. The look</b>
-      <span class="f-label">Styles <span class="dim">· pick as many as you like</span></span><div class="chips" id="stVibe"></div>
-      <label class="f">Colors<input type="text" id="stColors" value="${esc(b.colors)}" placeholder="sage green, ivory and warm wood"></label>
-      <span class="f-label">Include <span class="dim">· tap ideas or add exactly what you want</span></span><div class="chips" id="stEls"></div>
-      <div class="actions" style="margin:0;flex-wrap:nowrap"><input type="text" id="stAddT" placeholder="e.g. green velvet sofa, gold chargers" style="flex:1;min-width:0"><button type="button" class="btn sm" id="stAdd">Add</button></div>
-      <label class="f">Anything else<textarea id="stNotes" placeholder="Keep the fireplace, lots of natural light, no pink"></textarea></label>
-      ${inspiration.length ? `<span class="f-label">Use inspiration photos (up to 2)</span><div class="idea-grid" id="stRefs">${inspiration.slice(0, 12).map(f => `<button type="button" class="idea" data-ref="${esc(f.path)}" aria-pressed="false"><img alt="" data-path="${esc(f.path)}"></button>`).join('')}</div>` : ''}
-    </div>
-    <div class="actions"><button class="btn primary" id="stGo">${ICONS.spark} Design it</button></div>
-    <p class="msg" id="stMsg" role="status"></p>`);
-  const q = s => m.querySelector(s), uniq = a => [...new Set(a)];
-  const chips = (list, on) => list.map(v => `<button type="button" class="chip" aria-pressed="${on.includes(v)}">${esc(v)}</button>`).join('');
-  const drawEls = () => { const s = SPACES[b.space]; q('#stEls').innerHTML = chips(uniq([...b.custom, ...b.elements, ...s.ideas]), b.elements); };
-  const drawKind = () => {
-    const s = SPACES[b.space];
-    m.querySelectorAll('#stKind .chip').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.k === b.space)));
-    q('#stWhatL').textContent = s.whatLabel; q('#stWhat').value = b.what; q('#stWhat').placeholder = s.what;
-    q('#stWhatList').innerHTML = s.picks.map(p => `<option value="${esc(p)}"></option>`).join('');
-    q('#stPplL').hidden = !s.people; q('#stPplT').textContent = s.people;
-    q('#stVibe').innerHTML = chips(uniq([...s.styles, ...b.styles]), b.styles);
-    q('#stChangeD').textContent = (CHANGES.find(c => c[0] === b.change) || CHANGES[2])[2] + '.';
-    q('#stLook').hidden = b.change === 'empty';
-    drawEls();
-  };
-  drawKind();
-  if (startPath) DB.pathUrl(startPath).then(u => { const pv = q('#stPrev'); pv.src = u; pv.hidden = false; q('#stPick').textContent = 'Use a different photo'; }).catch(() => {});
-  m.querySelectorAll('img[data-path]').forEach(async img => { try { img.src = await DB.pathUrl(img.dataset.path); } catch (e) {} });
-  q('#stKind').addEventListener('click', e => {
-    const c = e.target.closest('[data-k]'); if (!c || c.dataset.k === b.space) return;
-    const old = SPACES[b.space]; if (!b.what || b.what === old.what) b.what = SPACES[c.dataset.k].what;
-    b.space = c.dataset.k; const s = SPACES[b.space];
-    b.styles = b.styles.filter(x => s.styles.includes(x)); b.elements = b.elements.filter(x => b.custom.includes(x));
-    drawKind();
-  });
-  q('#stWhat').addEventListener('input', e => { b.what = e.target.value; });
-  q('#stGuests').addEventListener('input', e => { b.guests = e.target.value; });
-  q('#stChange').addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (!c) return; b.change = c.dataset.c; m.querySelectorAll('#stChange .chip').forEach(x => x.setAttribute('aria-pressed', String(x === c))); drawKind(); });
-  const toggle = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
-  q('#stVibe').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; b.styles = toggle(b.styles, c.textContent); c.setAttribute('aria-pressed', String(b.styles.includes(c.textContent))); });
-  q('#stEls').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; b.elements = toggle(b.elements, c.textContent); c.setAttribute('aria-pressed', String(b.elements.includes(c.textContent))); });
-  const add = () => {
-    const v = q('#stAddT').value.trim().replace(/\s+/g, ' ').slice(0, 80); if (!v) return toast('Type what you want to include.');
-    b.custom = uniq([v, ...b.custom]).slice(0, 30); b.elements = uniq([...b.elements, v]); q('#stAddT').value = ''; drawEls();
-  };
-  q('#stAdd').addEventListener('click', add);
-  q('#stAddT').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-  const rf = q('#stRefs');
-  if (rf) rf.addEventListener('click', e => { const c = e.target.closest('[data-ref]'); if (!c) return; const on = c.getAttribute('aria-pressed') !== 'true'; if (on && refs.length >= 2) return toast('Pick up to 2 inspiration photos.'); c.setAttribute('aria-pressed', String(on)); refs = [...rf.querySelectorAll('[aria-pressed="true"]')].map(x => x.dataset.ref); });
-  q('#stFile').addEventListener('change', async e => {
-    const f = e.target.files[0]; if (!f) return;
-    try { photo = await shrinkPhoto(f); const pv = q('#stPrev'); pv.src = URL.createObjectURL(photo); pv.hidden = false; q('#stPick').textContent = 'Use a different photo'; }
-    catch (err) { toast(errMsg(err)); }
-  });
-  q('#stGo').addEventListener('click', async e => {
-    if (!photo && !startPath) return toast('Add a photo of the space first.');
-    const what = b.what.trim() || SPACES[b.space].what;
-    const brief = { space: b.space, what, event: what, guests: SPACES[b.space].people ? String(b.guests || '').trim() : '', styles: b.styles, vibe: b.styles.join(', '), colors: q('#stColors').value.trim(), elements: b.elements, change: b.change, remove: q('#stRemove').value.trim(), notes: q('#stNotes').value.trim() };
-    try { localStorage.setItem(BRIEF_KEY, JSON.stringify(Object.assign({}, brief, { notes: '', guests: '', remove: '', change: b.change === 'empty' ? 'restyle' : b.change, custom: b.custom }))); } catch (err) {}
-    const btn = e.target.closest('button'), msg = m.querySelector('#stMsg'); btn.disabled = true;
-    const t0 = Date.now(), tick = setInterval(() => { msg.textContent = `Designing your space… ${Math.round((Date.now() - t0) / 1000)}s (usually 10–40 seconds)`; }, 1000);
-    try {
-      const room_path = photo ? await DB.putImage(clientId || 'studio', photo) : startPath;
-      const design = await DB.design({ client_id: clientId, room_path, ref_paths: refs, brief, title: title || (b.change === 'empty' ? 'Empty ' : '') + (b.change === 'empty' ? what : what.charAt(0).toUpperCase() + what.slice(1)) });
-      clearInterval(tick); closeModal(); if (onSaved) onSaved(); showDesign(design, { byAdmin, onChange: onSaved });
-    } catch (err) { clearInterval(tick); btn.disabled = false; msg.textContent = errMsg(err); msg.className = 'msg bad'; }
-  });
-}
-// One design: before/after, tweak it, and (for Mak) share it with the client.
-async function showDesign(dz, { byAdmin, onChange }) {
-  if (!dz) return;
-  const br = dz.brief || {};
-  const m = modal(`<header><div><div class="eyebrow">${esc(fmtDate(dz.created_at, { month: 'short', day: 'numeric' }))}${br.vibe ? ' · ' + esc(br.vibe) : ''}</div><h2>${esc(dz.title || 'Design')}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
-    <div class="chips" role="tablist"><button class="chip" data-v="after" aria-pressed="true">Design</button><button class="chip" data-v="before" aria-pressed="false">Original photo</button></div>
-    <img class="st-result" id="dzImg" alt="AI design of the room">
-    <p class="dim" style="margin:0;font-size:14px">${esc([br.colors, (br.elements || []).join(', '), br.tweak && 'Change: ' + br.tweak].filter(Boolean).join(' · '))}</p>
-    <label class="f">Change something<input type="text" id="dzTweak" placeholder="Remove the rug, make the sofa green, add more candles"></label>
-    <div class="chips" id="dzQuick"><button type="button" class="chip" data-t="Remove all the furniture, decor and clutter so the space is completely empty, like a real estate photo before move-in">Empty the room</button><button type="button" class="chip" data-t="Remove all clutter and personal items and tidy the space">Remove clutter</button><button type="button" class="chip" data-t="Make it brighter with more natural light">Brighter</button><button type="button" class="chip" data-t="Make it evening with warm, glowing lighting">Evening lighting</button></div>
-    <div class="actions"><button class="btn primary" id="dzGo">${ICONS.spark} Make this change</button><a class="btn" id="dzOpen" target="_blank" rel="noopener">Open full size</a>${byAdmin ? '<button class="btn" id="dzFresh">Redesign from this picture</button>' : ''}
-<button class="btn danger" id="dzDel">Delete</button></div>
-    ${byAdmin ? `<div class="studio-step"><b>Send to a client for approval</b><span class="dim">It shows up under Review in their portal, and they get an email to approve it or ask for changes.</span>
-      ${dz.client_id ? '' : `<label class="f">Client<select id="dzClient"><option value="">Choose a client</option></select></label>`}
-      <label class="f">Title<input type="text" id="dzTitle" value="${esc(dz.title && dz.title !== 'Design' ? dz.title + ' design' : 'Reception design')}"></label>
-      <label class="f">Note to them<textarea id="dzNote" placeholder="Here's the look we talked about! Tell me what you love or want changed."></textarea></label>
-      <div class="actions"><button class="btn primary" id="dzSend">Send for approval</button></div></div>` : ''}
-    <p class="msg" id="dzMsg" role="status"></p>`);
-  const urls = {};
-  const show = async v => { m.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === v))); const p = v === 'after' ? dz.result_path : dz.room_path; try { urls[p] = urls[p] || await DB.pathUrl(p); m.querySelector('#dzImg').src = urls[p]; m.querySelector('#dzOpen').href = urls[p]; } catch (e) {} };
-  show('after');
-  const fresh = m.querySelector('#dzFresh');
-  if (fresh) fresh.addEventListener('click', () => { closeModal(); openStudio({ clientId: dz.client_id, client: null, byAdmin, onSaved: onChange, startPath: dz.result_path }); });
-  m.querySelector('#dzQuick').addEventListener('click', e => { const c = e.target.closest('[data-t]'); if (!c) return; m.querySelector('#dzTweak').value = c.dataset.t; m.querySelector('#dzGo').click(); });
-  m.querySelectorAll('[data-v]').forEach(x => x.addEventListener('click', () => show(x.dataset.v)));
-  m.querySelector('#dzGo').addEventListener('click', async e => {
-    const tweak = m.querySelector('#dzTweak').value.trim(); if (!tweak) return toast('Type what you want changed.');
-    const btn = e.target.closest('button'), msg = m.querySelector('#dzMsg'); btn.disabled = true;
-    const t0 = Date.now(), tick = setInterval(() => { msg.textContent = `Making the change… ${Math.round((Date.now() - t0) / 1000)}s`; }, 1000);
-    try {
-      const next = await DB.design({ client_id: dz.client_id, room_path: dz.result_path, parent_id: dz.id, brief: Object.assign({}, br, { tweak }), title: dz.title });
-      clearInterval(tick); if (onChange) onChange(); showDesign(next, { byAdmin, onChange });
-    } catch (err) { clearInterval(tick); btn.disabled = false; msg.textContent = errMsg(err); msg.className = 'msg bad'; }
-  });
-  const pickC = m.querySelector('#dzClient');
-  if (pickC) DB.list('clients').then(cs => { pickC.innerHTML += cs.sort((a, b) => String(a.name).localeCompare(String(b.name))).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(''); }).catch(() => {});
-  const send = m.querySelector('#dzSend');
-  if (send) send.addEventListener('click', async () => {
-    const cid = dz.client_id || (pickC && pickC.value);
-    if (!cid) return toast('Choose which client to send it to.');
-    send.disabled = true;
-    try {
-      // Venue designs live in Mak's private folder; copy into the client's folder so they can see it.
-      let img = dz.result_path;
-      if (!img.startsWith(cid + '/')) { const to = cid + '/design-' + uid() + img.slice(img.lastIndexOf('.')); await DB.copyPath(img, to); img = to; }
-      const note = m.querySelector('#dzNote').value.trim();
-      const rv = await DB.insert('reviews', { client_id: cid, title: m.querySelector('#dzTitle').value.trim() || 'Design', kind: 'design', status: 'pending', version: 1, link: '', body: { image_path: img, text: note }, updated_at: new Date().toISOString() });
-      if (note) await DB.insert('comments', { review_id: rv.id, author: 'mak', body: note });
-      await DB.update('designs', dz.id, { shared: true }); dz.shared = true;
-      closeModal(); toast('Sent! It shows under Review in their portal, and they get an email.'); if (onChange) onChange();
-    } catch (e) { send.disabled = false; toast(errMsg(e)); }
-  });
-  const del = m.querySelector('#dzDel');
-  del.addEventListener('click', async () => {
-    if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Tap again to delete'; return; }
-    try { await DB.remove('designs', dz.id); closeModal(); toast('Design deleted'); if (onChange) onChange(); } catch (e) { toast(errMsg(e)); }
-  });
-}
 const audienceOf = c => /wedding/i.test((c.package || '') + ' ' + (c.event_type || '')) ? 'wedding' : 'event';
 // Tips are tied to "months out". The current tip is the one whose window has opened most recently.
 function tipsFor(tips, days) {
@@ -3231,15 +3042,13 @@ function readInputs(el, attr = 'data-k') {
 
 async function startAdmin() {
   const root = $('#app'), head = $('#top');
-  const state = { clients: [], cur: null, tab: 'overview', data: null, q: '', view: 'clients', hub: [], studioFor: '' };
+  const state = { clients: [], cur: null, tab: 'overview', data: null, q: '', view: 'clients', hub: [] };
   const drawHead = user => {
-    head.innerHTML = `<div class="wrap wide">${brandHTML('Client portal · Admin')}<div class="who">${CFG.TOOLKIT_URL ? `<a class="btn ghost sm" href="${esc(CFG.TOOLKIT_URL)}">Toolkit</a>` : ''}<button class="btn ghost sm" id="studioBtn">Design studio</button><button class="btn ghost sm" id="hubBtn">Client resources</button><a class="btn ghost sm" href="./">Client view</a>${user ? '<button class="btn ghost sm" id="out">Sign out</button>' : ''}</div></div>`;
+    head.innerHTML = `<div class="wrap wide">${brandHTML('Client portal · Admin')}<div class="who">${CFG.TOOLKIT_URL ? `<a class="btn ghost sm" href="${esc(CFG.TOOLKIT_URL)}">Toolkit</a>` : ''}<button class="btn ghost sm" id="hubBtn">Client resources</button><a class="btn ghost sm" href="./">Client view</a>${user ? '<button class="btn ghost sm" id="out">Sign out</button>' : ''}</div></div>`;
     const o = $('#out'); if (o) o.addEventListener('click', async () => { await DB.signOut(); go(); });
-    const hb = $('#hubBtn'), sb2 = $('#studioBtn');
-    const label = () => { hb.textContent = state.view === 'hub' ? 'Clients' : 'Client resources'; sb2.textContent = state.view === 'studio' ? 'Clients' : 'Design studio'; };
+    const hb = $('#hubBtn');
+    const label = () => { hb.textContent = state.view === 'hub' ? 'Clients' : 'Client resources'; };
     if (hb) { hb.hidden = !user; hb.addEventListener('click', () => { state.view = state.view === 'hub' ? 'clients' : 'hub'; label(); draw(); }); }
-    if (sb2) { sb2.hidden = !user; sb2.addEventListener('click', () => { state.view = state.view === 'studio' ? 'clients' : 'studio'; label(); draw(); }); }
-    if (user && location.hash === '#studio') { state.view = 'studio'; label(); }
   };
   async function go() {
     const user = await DB.getUser();
@@ -3283,7 +3092,6 @@ async function startAdmin() {
   }
   function draw() {
     if (state.view === 'hub') return drawHub();
-    if (state.view === 'studio') return drawStudio();
     const ql = state.q.toLowerCase();
     const list = state.clients.filter(c => !ql || [c.name, c.partner, c.email, c.venue].some(v => String(v || '').toLowerCase().includes(ql)));
     root.innerHTML = `<div class="wrap wide">
@@ -3301,39 +3109,6 @@ async function startAdmin() {
     root.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', async () => { state.cur = state.clients.find(c => c.id === b.dataset.c); state.tab = 'overview'; await loadData(); draw(); }));
     const rd = $('#resetDemo'); if (rd) rd.addEventListener('click', () => { Demo.resetSample(); state.cur = null; loadClients(); });
     if (state.cur) wireDetail();
-  }
-  // Design studio: Mak's AI designs for venues (no client) and for any client.
-  async function drawStudio() {
-    let all = [];
-    try { all = await DB.list('designs'); }
-    catch (e) { root.innerHTML = `<div class="wrap wide"><section class="panel" style="margin-top:16px"><p class="empty">The design studio isn't set up yet (${esc(errMsg(e))}).</p></section></div>`; return; }
-    const pick = state.studioFor ?? '';
-    const forClient = pick ? state.clients.find(c => c.id === pick) : null;
-    const list = all.filter(x => (x.client_id || '') === pick);
-    root.innerHTML = `<div class="wrap wide"><section class="panel glow" style="margin-top:16px"><header><div><div class="eyebrow">AI, powered by Google Gemini</div><h2 style="font-size:clamp(24px,4vw,34px)">Design studio</h2><div class="dim" style="margin-top:4px">Only you can use this. Snap any space (a venue, a home, an office, a backyard), pick the styles and see a photo-realistic redesign. Send the ones you love to a client's portal for approval.</div></div></header>
-      <div class="actions" style="margin:12px 0"><label class="f" style="min-width:240px">Designing for<select id="stFor"><option value="">My own projects (not a client)</option>${state.clients.map(c => `<option value="${esc(c.id)}" ${c.id === pick ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label><button class="btn primary" id="stNew">${ICONS.spark} New design</button><label class="btn" for="stUp" style="cursor:pointer">Upload a mockup</label><input type="file" id="stUp" accept="image/*" hidden></div>
-      <p class="dim" style="margin:0 0 12px;font-size:14px">Made a mockup on your free Design Board? Upload the saved picture here, open it and send it for approval.</p>
-      ${list.length ? `<div class="idea-grid" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr))">${list.map(x => `<button class="idea" data-dz="${esc(x.id)}" aria-label="Open design"><img alt="" data-path="${esc(x.result_path)}">${x.shared ? '<span class="idea-tag">Sent for approval</span>' : ''}</button>`).join('')}</div>` : '<p class="empty">No designs here yet. Tap New design and snap a photo of any space.</p>'}
-      </section></div>`;
-    root.querySelectorAll('img[data-path]').forEach(async img => { try { img.src = await DB.pathUrl(img.dataset.path); } catch (e) {} });
-    $('#stFor').addEventListener('change', e => { state.studioFor = e.target.value; drawStudio(); });
-    $('#stNew').addEventListener('click', async () => {
-      let insp = [];
-      if (forClient) { try { insp = (await DB.list('files', forClient.id)).filter(f => f.tag === 'inspiration'); } catch (e) {} }
-      openStudio({ clientId: forClient ? forClient.id : null, client: forClient, inspiration: insp, byAdmin: true, onSaved: drawStudio });
-    });
-    // Mockups from the toolkit Design Board come in as finished pictures (no AI call).
-    $('#stUp').addEventListener('change', async e => {
-      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-      toast('Uploading your mockup…');
-      try {
-        const path = await DB.putImage(forClient ? forClient.id : 'studio', await shrinkPhoto(f));
-        const title = f.name.replace(/\.[a-z0-9]+$/i, '').replace(/\s*mockup$/i, '').trim() || 'Mockup';
-        const dz = await DB.insert('designs', { client_id: forClient ? forClient.id : null, title, room_path: path, result_path: path, brief: { source: 'design-board' }, created_by: 'mak', shared: false });
-        await drawStudio(); showDesign(dz, { byAdmin: true, onChange: drawStudio });
-      } catch (err) { toast(errMsg(err)); }
-    });
-    root.querySelectorAll('[data-dz]').forEach(b => b.addEventListener('click', () => showDesign(list.find(x => x.id === b.dataset.dz), { byAdmin: true, onChange: drawStudio })));
   }
   // Planning Hub: one list Mak keeps for every client. Clients see the items for their event type.
   const HUB_SECTIONS = [['vendor', 'Your preferred vendors', 'Shows first. Add the vendors you refer (and earn your 10% on).'], ['tool', 'Helpful websites', 'Websites and tools grouped by category.'], ['tip', 'Tips by months out', 'Each client sees the tip for where they are in planning. "Months out" = when it starts showing.']];
