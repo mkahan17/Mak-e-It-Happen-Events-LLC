@@ -69,9 +69,12 @@ export async function onRequestPost({ request, env }) {
     if (!up.ok) { const t = await up.text().catch(() => ''); return json({ ok: false, error: 'Image upload failed: ' + t.slice(0, 200) }, 502); }
 
     // 3) Create a review item in the client's portal
-    const prev = await fetch(`${SB_URL}/rest/v1/reviews?select=version&client_id=eq.${encodeURIComponent(c.id)}&kind=eq.seating-plan&order=version.desc&limit=1`, { headers: H });
-    const pr = prev.ok ? await prev.json() : [];
-    const version = (pr[0] && Number(pr[0].version)) + 1 || 1;
+    // One seating chart per room: sending the same room again updates it as a new version, and updates don't email the client.
+    const room = String(b.room || '').slice(0, 120);
+    const prev = await fetch(`${SB_URL}/rest/v1/reviews?select=id,version,body&client_id=eq.${encodeURIComponent(c.id)}&kind=eq.seating-plan&status=neq.draft&order=updated_at.desc&limit=20`, { headers: H });
+    if (!prev.ok) return json({ ok: false, error: 'Could not check the portal for an earlier version' }, 502);
+    const old = (await prev.json()).find(x => String((x.body && x.body.room) || '') === room);
+    const version = old ? (Number(old.version) || 1) + 1 : 1;
     const event = String(b.eventName || [c.name, c.partner].filter(Boolean).join(' & ')).trim();
     const title = b.title || `Room & seating plan — ${event}`;
     const text = String(b.summary || '').trim() || 'Here is your room and seating plan. Look it over and tap Approve, or send me any changes.';
@@ -84,7 +87,7 @@ export async function onRequestPost({ request, env }) {
       client_id: c.id,
       title,
       kind: 'seating-plan',
-      body: Object.assign({ image_path: imagePath, text, event, date: b.date || c.event_date || '', venue: b.venue || c.venue || '', version }, tables.length ? { tables, unseated } : {}),
+      body: Object.assign({ image_path: imagePath, text, event, date: b.date || c.event_date || '', venue: b.venue || c.venue || '', version }, room ? { room } : {}, tables.length ? { tables, unseated } : {}),
       link: '',
       status: 'pending',
       version,
@@ -92,13 +95,14 @@ export async function onRequestPost({ request, env }) {
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     };
-    const ins = await fetch(`${SB_URL}/rest/v1/reviews`, {
-      method: 'POST',
+    if (old) { delete row.id; delete row.notified_at; delete row.created_at; delete row.client_id; }
+    const ins = await fetch(`${SB_URL}/rest/v1/reviews${old ? '?id=eq.' + encodeURIComponent(old.id) : ''}`, {
+      method: old ? 'PATCH' : 'POST',
       headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=representation' }, H),
       body: JSON.stringify(row)
     });
     if (!ins.ok) { const t = await ins.text().catch(() => ''); return json({ ok: false, error: 'Portal review save failed: ' + t.slice(0, 200) }, 502); }
-    return json({ ok: true, reviewId: row.id, clientId: c.id, clientName: [c.name, c.partner].filter(Boolean).join(' & '), imagePath, version });
+    return json({ ok: true, reviewId: old ? old.id : row.id, updated: !!old, clientId: c.id, clientName: [c.name, c.partner].filter(Boolean).join(' & '), imagePath, version });
   } catch (e) {
     return json({ ok: false, error: e.message || 'Server error' }, 500);
   }
