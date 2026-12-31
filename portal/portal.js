@@ -258,6 +258,9 @@ const Demo = (() => {
         { id: uid(), client_id: id, title: 'James’s wedding day schedule', kind: 'schedule', status: 'pending', version: 1, link: '', body: { who: 'p2', name: 'James', rows: [
           { time: '1:30 PM', title: 'Dressed and at the venue', notes: 'Groom’s room' }, { time: '2:30 PM', title: 'First look with Sarah', notes: 'Garden terrace' },
           { time: '4:45 PM', title: 'Take your place at the altar', notes: '' }, { time: '5:00 PM', title: 'Ceremony', notes: '' }] }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+        { id: uid(), client_id: id, title: 'Reception layout & seating chart', kind: 'seating-plan', status: 'pending', version: 1, link: '', body: { text: 'Here’s my first pass at your tables. Move anyone you like!', tables: [
+          { n: 'Head table', seats: 4, g: ['Sarah Thompson', 'James Carter', 'Emily Thompson', 'Ryan Carter'] }, { n: 'Table 1', sub: 'Sarah’s family', seats: 8, g: ['Linda Thompson', 'Mark Thompson', 'Grandma Rose', 'Aunt Diane', 'Uncle Pete'] },
+          { n: 'Table 2', sub: 'James’s family', seats: 8, g: ['Susan Carter', 'David Carter', 'Olivia Carter', 'Ben Carter'] }, { n: 'Table 3', sub: 'College friends', seats: 8, g: ['Megan Lee', 'Chris Lee', 'Ashley Brooks', { n: 'Guest of Ashley Brooks', h: 1 }] }] }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
         { id: uid(), client_id: id, title: 'Vendor contact sheet', kind: 'document', status: 'approved', version: 1, link: '', body: { text: 'Florist: Petal & Party Co.\nCatering: Devivo Bros\nPhoto: Lauren Rose Photography\nDJ: Spin City Events' }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
       ],
       comments: [{ id: uid(), review_id: ros, author: 'mak', body: "Here's the first draft! Let me know if the timing for the first look works for you two.", created_at: new Date().toISOString() }],
@@ -559,7 +562,7 @@ function openPayNow(p, c) {
     <p class="hub-note">Once your payment comes in, Mak marks it paid here.</p>`);
   m.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copy, b.dataset.ok)));
 }
-const reviewKindLabel = r => r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'schedule' ? ((r.body || {}).name ? (r.body.name + '’s schedule') : 'Personal schedule') : r.kind === 'rehearsal' ? 'Rehearsal plan' : r.kind === 'design' ? 'Design' : r.kind === 'seating-plan' ? 'Room & seating plan' : 'Document';
+const reviewKindLabel = r => (r.body || {}).tables && r.kind === 'document' ? 'Seating chart' : r.kind === 'run-of-show' ? 'Run of show' : r.kind === 'schedule' ? ((r.body || {}).name ? (r.body.name + '’s schedule') : 'Personal schedule') : r.kind === 'rehearsal' ? 'Rehearsal plan' : r.kind === 'design' ? 'Design' : r.kind === 'seating-plan' ? 'Room & seating plan' : 'Document';
 // Timelines with rows: the main run of show and each person's own schedule (bride, groom), Dec 17, 2026.
 const hasRows = r => r.kind === 'run-of-show' || r.kind === 'schedule';
 // Drafts (status 'draft') are Mak's only: clients never see them and no email goes out until she shares them.
@@ -968,6 +971,7 @@ function sectionsHTML(secs, rowFn, cls = 'list') {
 function reviewBodyHTML(r, people, comments) {
   const b = r.body || {};
   if (b.picks) return picksHTML(r, sentPicks(r, comments), true);
+  if (hasTables(r)) return tbExtras(r) + tablesHTML(sentTables(r, comments), true);
   let html = '';
   if (r.kind === 'rehearsal') html += sectionsHTML(rehearsalSections(r, people), x => `<div class="row" style="align-items:flex-start">${x.html}</div>`);
   if (hasRows(r) && Array.isArray(b.rows) && b.rows.length) {
@@ -2031,6 +2035,8 @@ async function startClient() {
       if (!client && DB.mode === 'live' && await DB.isAdmin()) {
         const all = (await DB.list('clients')).sort((a, b) => String(a.name).localeCompare(String(b.name)));
         if (all.length) {
+          const as = new URLSearchParams(location.search).get('as'); // a preview link opens that client first; the picker still works after
+          if (as && !go.asUsed) { go.asUsed = true; sessionStorage.setItem('mak-preview-client', as); }
           const pick = sessionStorage.getItem('mak-preview-client');
           client = all.find(x => x.id === pick) || all[0];
           preview = { all, email: user.email };
@@ -2188,7 +2194,8 @@ let openFolder = '';
 if (['family', 'party', 'vip'].includes(clientTab)) { teamSeg = clientTab; clientTab = 'vendors'; }
 
 function renderClient(root, c, d, reload, preview) {
-  d = Object.assign({}, d, { reviews: (d.reviews || []).filter(clientVisible) });
+  const showDrafts = preview && !preview.example && /[?&]drafts\b/.test(location.search); // Mak only: ?as=<client id>&drafts
+  d = Object.assign({}, d, { reviews: (d.reviews || []).filter(x => clientVisible(x) || showDrafts).map(x => showDrafts && x.status === 'draft' ? Object.assign({}, x, { status: 'pending', title: x.title + ' (draft, only you see it)' }) : x) });
   d.comments = (d.comments || []).filter(cm => d.reviews.some(r => r.id === cm.review_id));
   const tabs = clientTabsFor(c);
   if (!tabs.some(t => t[0] === clientTab) && clientTab !== 'about') clientTab = 'home';
@@ -3139,11 +3146,142 @@ function picksEditor(box, start) {
   draw();
   return () => { const o = JSON.parse(JSON.stringify(p)); o.groups = o.groups.map(g => Object.assign(g, { items: (g.items || []).filter(x => String(x.name || '').trim()).map(x => Object.assign(x, { name: x.name.trim() })) })).filter(g => g.items.length); return o; };
 }
+/* TABLE LAYOUTS (Mak, Dec 30, 2026): any seating chart shared for review lists every table with its people and a small note box.
+   Clients fix names, move people to another table, add someone or take someone off, and send it all to Mak as one message.
+   It lives in body.tables on a 'seating-plan' or 'document' review: [{ n: 'Table 1', sub: 'Erin’s family', seats: 8, g: ['Name', { n: 'Name', h: 1 }] }]
+   (h = no reply yet), plus body.unseated: names without a table. Nothing new is needed in the database. */
+const hasTables = r => !!(r && r.body && Array.isArray(r.body.tables) && r.body.tables.length);
+const tbClean = s => String(s || '').replace(/[;\n\r]+/g, ' ').replace(/\s+/g, ' ').trim();
+function tbStart(b) {
+  const st = { t: [], g: [], general: '' }; let id = 0;
+  const add = (x, at) => { const n = tbClean(typeof x === 'string' ? x : x && x.n); if (n) st.g.push({ id: ++id, n, o: n, from: at, at, h: x && x.h ? 1 : 0 }); };
+  (b.tables || []).forEach((t, i) => { st.t.push({ n: tbClean(t.n).replace(/:/g, '') || 'Table ' + (i + 1), sub: String(t.sub || ''), seats: Number(t.seats) || 0, note: '' }); (t.g || []).forEach(x => add(x, i)); });
+  (b.unseated || []).forEach(x => add(x, -1));
+  st.next = id; return st;
+}
+const tbAt = (st, i) => st.g.filter(x => x.at === i);
+const tbNamed = st => st.g.filter(x => tbClean(x.n));
+function tbDiff(st) {
+  const g = st.g, name = i => i < 0 ? 'no table' : st.t[i].n;
+  const d = { moved: g.filter(x => x.o && x.from !== x.at && x.at >= 0), renamed: g.filter(x => x.o && x.at >= 0 && tbClean(x.n) && tbClean(x.n) !== x.o), added: g.filter(x => !x.o && tbClean(x.n) && x.at >= 0), off: g.filter(x => x.o && (x.at < 0 && x.from >= 0 || !tbClean(x.n))), notes: st.t.filter(t => tbClean(t.note)) };
+  const hit = new Set(); d.moved.forEach(x => { if (x.from >= 0) hit.add(x.from); hit.add(x.at); }); d.renamed.forEach(x => hit.add(x.at)); d.added.forEach(x => hit.add(x.at)); d.off.forEach(x => { if (x.from >= 0) hit.add(x.from); if (x.at >= 0) hit.add(x.at); });
+  d.tables = [...hit].sort((a, b) => a - b); d.name = name; d.seating = d.tables.length > 0; d.any = d.seating || d.notes.length > 0;
+  return d;
+}
+// One message: notes and changes first, then the full list for each table that changed (which is also how the portal reads it back).
+function tablesMessage(st) {
+  const d = tbDiff(st), sec = (h, l) => l.length ? [h, ...l.map(x => '• ' + x), ''] : [];
+  const notes = sec('Notes by table:', d.notes.map(t => t.n + ': ' + tbClean(t.note)));
+  const steps = [...sec('Moved:', d.moved.map(x => `${tbClean(x.n) || x.o}: ${d.name(x.from)} to ${d.name(x.at)}`)), ...sec('Names:', d.renamed.map(x => `${x.o} is ${tbClean(x.n)}`)), ...sec('Added:', d.added.map(x => `${tbClean(x.n)} at ${d.name(x.at)}`)), ...sec('Taken off:', d.off.map(x => `${x.o} (was at ${d.name(x.from)})`))];
+  const now = d.tables.length ? ['Tables now:', ...d.tables.map(i => st.t[i].n + ': ' + (tbNamed(st).filter(x => x.at === i).map(x => tbClean(x.n)).join('; ') || '(empty)')), ''] : [];
+  const gen = tbClean(st.general) ? ['Anything else: ' + tbClean(st.general)] : [];
+  const full = [...notes, ...gen, ...(gen.length ? [''] : []), ...steps, ...now].join('\n').trim();
+  return full.length <= 3900 ? full : [...notes, ...gen, ...(gen.length ? [''] : []), ...now].join('\n').trim();
+}
+// The answer that belongs to this version: it's saved at the same moment the status changes.
+const tbAnswer = (r, comments) => r.status === 'pending' || r.status === 'draft' ? null : [...(comments || [])].filter(c => c.author === 'client' && Math.abs(new Date(c.created_at) - new Date(r.updated_at)) < 60000).sort(byDate('created_at')).pop() || null;
+function sentTables(r, comments) {
+  const st = tbStart(r.body), a = tbAnswer(r, comments); if (!a) return st;
+  let mode = ''; const lists = {}, find = l => { let k = -1; st.t.forEach((t, i) => { if (l.startsWith(t.n + ': ') && (k < 0 || t.n.length > st.t[k].n.length)) k = i; }); return k; };
+  String(a.body || '').split('\n').forEach(l => {
+    if (/^(Notes by table|Moved|Names|Added|Taken off|Tables now):$/.test(l)) { mode = l.slice(0, -1); return; }
+    const e = l.match(/^Anything else: (.*)$/); if (e) { st.general = e[1]; return; }
+    if (mode === 'Notes by table' && l.startsWith('• ')) { const i = find(l.slice(2)); if (i >= 0) st.t[i].note = l.slice(st.t[i].n.length + 4); }
+    if (mode === 'Tables now') { const i = find(l); if (i >= 0) { const v = l.slice(st.t[i].n.length + 2); lists[i] = v === '(empty)' ? [] : v.split('; '); } }
+    if (mode === 'Names' && l.startsWith('• ')) { const g = st.g.find(x => !x.used && l.startsWith('• ' + x.o + ' is ')); if (g) { g.n = l.slice(g.o.length + 6); g.used = 1; } }
+  });
+  if (Object.keys(lists).length) {
+    const pool = st.g.filter(x => x.from < 0 || lists[x.from]), out = st.g.filter(x => !pool.includes(x));
+    Object.keys(lists).forEach(k => lists[k].forEach(n => { const i = +k; let j = pool.findIndex(x => x.n === n && x.from === i); if (j < 0) j = pool.findIndex(x => x.n === n && !(lists[x.from] || []).includes(n)); const x = j < 0 ? { id: ++st.next, n, o: '', from: -1, h: 0 } : pool.splice(j, 1)[0]; x.at = i; out.push(x); }));
+    pool.forEach(x => { x.at = -1; out.push(x); }); st.g = out;
+  }
+  return st;
+}
+function tablesHTML(st, locked, admin) {
+  const opts = cur => `<option value="">Move…</option>${st.t.map((t, i) => i === cur ? '' : `<option value="${i}">${esc(t.n)}${t.seats ? ` (${Math.max(0, t.seats - tbAt(st, i).length)} open)` : ''}</option>`).join('')}${cur >= 0 ? '<option value="-1">Take off the tables</option>' : ''}`;
+  const tag = x => (x.h ? '<span class="tb-tag">No reply yet</span>' : '') + (admin === 'edit' ? '' : !x.o ? '<span class="tb-tag new">Added</span>' : x.from !== x.at && x.at >= 0 ? `<span class="tb-tag new">${x.from >= 0 ? 'Was at ' + esc(st.t[x.from].n) : 'New seat'}</span>` : '');
+  const row = x => locked ? `<li><span class="tb-n">${esc(x.n)}${x.o && x.n !== x.o ? ` <small>(was ${esc(x.o)})</small>` : ''}</span>${tag(x)}</li>`
+    : `<li data-g="${x.id}"><span class="tb-grip" draggable="true" aria-hidden="true">⠿</span><span class="tb-in"><input type="text" data-gn="${x.id}" value="${esc(x.n)}" placeholder="Name" aria-label="Guest name" autocomplete="off">${tag(x)}</span><select data-gm="${x.id}" aria-label="Move ${esc(x.n || 'this person')} to another table">${opts(x.at)}</select></li>`;
+  const off = tbAt(st, -1);
+  return `<div class="tb">${st.t.map((t, i) => { const g = tbAt(st, i), over = t.seats && g.length > t.seats; return `<section class="tb-card" data-t="${i}"><div class="tb-h">${admin === 'edit' ? `<input type="text" data-tn="${i}" value="${esc(t.n)}" aria-label="Table name"><label>Seats <input type="number" min="0" max="60" data-ts="${i}" value="${t.seats || ''}"></label>` : `<h3>${esc(t.n)}</h3><span class="${over ? 'tb-over' : ''}">${g.length}${t.seats ? ' of ' + t.seats : ''}${over ? ' · ' + (g.length - t.seats) + ' too many' : ''}</span>`}</div>
+    ${admin === 'edit' ? `<input type="text" data-tsub="${i}" value="${esc(t.sub)}" placeholder="Small line under the name (optional)" aria-label="Line under ${esc(t.n)}">` : t.sub ? `<p class="tb-sub">${esc(t.sub)}</p>` : ''}
+    <ul>${g.map(row).join('') || '<li class="tb-empty">No one here yet</li>'}</ul>
+    ${locked ? (t.note ? `<p class="tb-note"><b>Note:</b> ${esc(t.note)}</p>` : '') : `<div class="tb-foot"><button type="button" class="link" data-tadd="${i}">+ Add a person</button>${admin === 'edit' ? `<button type="button" class="link tb-del" data-tdel="${i}">Remove table</button>` : ''}</div>
+    ${admin === 'edit' ? '' : `<textarea data-tnote="${i}" rows="1" placeholder="Notes for ${esc(t.n)} (optional)" aria-label="Notes for ${esc(t.n)}">${esc(t.note)}</textarea>`}`}</section>`; }).join('')}
+    ${off.length ? `<section class="tb-card tb-off" data-t="-1"><div class="tb-h"><h3>Not at a table</h3><span>${off.length}</span></div><ul>${off.map(row).join('')}</ul></section>` : ''}</div>`;
+}
+// Typing, moving (the Move menu on a phone, or dragging on a computer), adding. onChange runs after every change.
+function wireTables(box, st, edit, onChange) {
+  const draw = () => { const y = box.closest('.modal'), top = y ? y.scrollTop : 0; box.innerHTML = tablesHTML(st, false, edit ? 'edit' : ''); if (y) y.scrollTop = top; onChange(); };
+  const move = (id, to) => { const k = st.g.findIndex(x => x.id === id); if (k < 0 || st.g[k].at === to) return; const x = st.g.splice(k, 1)[0]; if (to < 0 && (!x.o || edit)) { draw(); return; } x.at = to; st.g.push(x); draw(); toast(to < 0 ? (x.n || 'They') + ' came off the tables' : (x.n || 'They') + ' moved to ' + st.t[to].n); };
+  box.addEventListener('input', e => { const x = e.target.dataset, v = e.target.value;
+    if (x.gn) st.g.find(g => g.id === +x.gn).n = v; else if (x.tnote) st.t[+x.tnote].note = v; else if (x.tn) st.t[+x.tn].n = v; else if (x.ts) st.t[+x.ts].seats = Number(v) || 0; else if (x.tsub) st.t[+x.tsub].sub = v; else return; onChange(); });
+  box.addEventListener('change', e => { const x = e.target.dataset; if (x.gm && e.target.value !== '') move(+x.gm, +e.target.value); });
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const x = b.dataset;
+    if (x.tadd) { const id = ++st.next; st.g.push({ id, n: '', o: '', from: -1, at: +x.tadd, h: 0 }); draw(); box.querySelector(`[data-gn="${id}"]`).focus(); }
+    if (x.tdel) { if (!x.sure) { x.sure = '1'; b.textContent = 'Tap again to remove'; return; } const i = +x.tdel; st.t.splice(i, 1); st.g.forEach(g => { if (g.at === i) g.at = -1; else if (g.at > i) g.at--; }); draw(); } });
+  let drag = 0;
+  box.addEventListener('dragstart', e => { const l = e.target.closest && e.target.closest('[data-g]'); if (!l) return; drag = +l.dataset.g; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); e.dataTransfer.setDragImage(l, 10, 10); });
+  box.addEventListener('dragover', e => { const t = e.target.closest('[data-t]'); box.querySelectorAll('.drop').forEach(x => { if (x !== t) x.classList.remove('drop'); }); if (drag && t) { e.preventDefault(); t.classList.add('drop'); } });
+  box.addEventListener('drop', e => { const t = e.target.closest('[data-t]'); if (!drag || !t) return; e.preventDefault(); const id = drag; drag = 0; move(id, +t.dataset.t); });
+  box.addEventListener('dragend', () => { drag = 0; box.querySelectorAll('.drop').forEach(x => x.classList.remove('drop')); });
+  draw(); return draw;
+}
+const tbExtras = r => { const b = r.body; return `${b.text ? `<div class="doc">${String(b.text).split(/\n{2,}/).map(p => `<p style="white-space:pre-line">${esc(p)}</p>`).join('')}</div>` : ''}${b.image_path ? `<img class="st-result" data-path="${esc(b.image_path)}" alt="The room plan">` : ''}${r.link ? `<div><a class="btn sm" href="${esc(r.link)}" target="_blank" rel="noopener">Open the full document</a></div>` : ''}`; };
+function openTablesReview(r, c, d, reload, preview) {
+  const comments = d.comments.filter(x => x.review_id === r.id), open = r.status === 'pending', key = reviewDraftKey(r) + '-tables', who = esc(firstName(c.name) || 'your client');
+  let st = open ? tbStart(r.body) : sentTables(r, comments);
+  if (open && !preview) try { const s = JSON.parse(localStorage.getItem(key) || 'null'); if (s && s.t && s.g && s.t.length === st.t.length) st = s; } catch (e) {}
+  const ans = tbAnswer(r, comments);
+  const m = modal(`<header><div><div class="eyebrow">For your review${r.version > 1 ? ' · version ' + esc(r.version) : ''}</div><h2>${esc(r.title)}</h2><div style="margin-top:8px">${statusPill(r.status)}</div></div><button class="btn sm" data-close>Done</button></header>
+    ${preview ? `<div class="tip-card" style="margin:0"><b>Preview: this is exactly what ${who} sees.</b><span class="dim">Try moving people and adding notes. Nothing is saved or sent from here.</span></div>` : ''}
+    ${tbExtras(r)}
+    <div class="pk-h"><b>Who’s at each table</b></div>
+    ${open ? `<p class="dim rn-help">Tap a name to change it. Use <b>Move</b> to send someone to another table, and add a note to any table. Mak gets it all when you tap send.</p><div id="tbBox"></div>` : tablesHTML(st, true)}
+    ${threadHTML(comments.filter(x => x !== ans), c.name)}
+    ${open ? `<div style="display:flex;flex-direction:column;gap:12px"><label class="f">Anything else for Mak?<textarea id="tbGen" placeholder="Example: Can my grandparents be closer to the front?">${esc(st.general)}</textarea></label>
+      <p class="dim" id="tbCount" role="status" style="margin:0"></p>
+      <button class="btn primary block" data-act="approved">Looks perfect, approve</button><button class="btn block" data-act="changes">Send my changes to Mak</button></div>`
+      : `${st.general ? `<p class="tb-note"><b>Anything else:</b> ${esc(st.general)}</p>` : ''}<p class="muted" style="margin:0">${r.status === 'changes' ? 'Thanks! Mak has your changes and is updating this. She’ll share the new version right here.' : 'You approved this.'} Need something else? Text Mak at ${esc(CFG.PHONE)}.</p>`}`);
+  if (!open) return;
+  const ok = m.querySelector('[data-act="approved"]'), ch = m.querySelector('[data-act="changes"]');
+  const sync = () => {
+    const x = tbDiff(st), n = x.moved.length + x.renamed.length + x.added.length + x.off.length + x.notes.length;
+    m.querySelector('#tbCount').textContent = n ? `${n} ${n === 1 ? 'change or note' : 'changes and notes'} ready to send` : 'No changes yet';
+    ok.hidden = x.seating; ok.textContent = x.any || tbClean(st.general) ? 'Approve with my notes' : 'Looks perfect, approve'; ch.classList.toggle('primary', x.seating);
+    if (!preview) try { if (x.any || st.general) localStorage.setItem(key, JSON.stringify(st)); else localStorage.removeItem(key); } catch (e) {}
+  };
+  m.querySelector('#tbGen').addEventListener('input', e => { st.general = e.target.value; sync(); });
+  wireTables(m.querySelector('#tbBox'), st, false, sync);
+  [ok, ch].forEach(b => b.addEventListener('click', async () => {
+    const act = b.dataset.act, msg = tablesMessage(st);
+    if (act === 'changes' && !msg) return toast('Move someone or add a note first.');
+    if (msg.length > 3950) return toast('That’s a lot of notes! Please shorten a few so they all send.');
+    if (preview) return toast(preview.example ? EXAMPLE_MSG : `Preview only: when ${firstName(c.name) || 'your client'} taps this, it goes to you and you get an email.`);
+    ok.disabled = ch.disabled = true;
+    try { await DB.respond(r.id, act, msg); pingNotify(); try { localStorage.removeItem(key); } catch (e) {} closeModal(); toast(act === 'approved' ? 'Approved! Mak just got an email.' : 'Sent! Mak just got your table changes by email.'); reload(); }
+    catch (e) { ok.disabled = ch.disabled = false; toast(errMsg(e)); }
+  }));
+}
+// Mak's editor: the same tables, plus table names, seats, adding or removing tables, and a paste box.
+function tablesEditor(box, body) {
+  const st = tbStart(body.tables && body.tables.length ? body : { tables: [{ n: 'Table 1', seats: 8, g: [] }] });
+  box.innerHTML = `<p class="dim" style="margin:0 0 10px">Your client can fix names, move people between these tables and leave a note on each one.</p><div data-tb></div><div class="actions" style="margin-top:12px"><button type="button" class="btn sm" data-taddt>Add a table</button></div>
+    <details class="pk-edi" style="margin-top:10px"><summary>Paste a list instead</summary><label class="f">One table per line. This replaces the tables above.<textarea rows="5" data-tpaste placeholder="Table 1: Karen McCall, Randy McCall&#10;Table 2: Michael McCall, Maddi McCall"></textarea></label><button type="button" class="btn sm" data-tpgo>Use this list</button></details>`;
+  const draw = wireTables(box.querySelector('[data-tb]'), st, true, () => {});
+  box.querySelector('[data-taddt]').addEventListener('click', () => { const last = st.t[st.t.length - 1]; let k = st.t.length + 1; while (st.t.some(t => t.n === 'Table ' + k)) k++; st.t.push({ n: 'Table ' + k, sub: '', seats: last ? last.seats : 8, note: '' }); draw(); });
+  box.querySelector('[data-tpgo]').addEventListener('click', () => { const l = box.querySelector('[data-tpaste]').value.split('\n').map(x => x.match(/^\s*([^:]+):\s*(.*)$/)).filter(Boolean); if (!l.length) return toast('Start each line with the table name and a colon.');
+    const n = tbStart({ tables: l.map(x => ({ n: x[1], seats: (st.t.find(t => t.n === x[1].trim()) || {}).seats || 8, g: x[2].split(/[,;]/) })) }); st.t = n.t; st.g = n.g; st.next = n.next; draw(); });
+  return () => ({ tables: st.t.map((t, i) => ({ n: tbClean(t.n).replace(/:/g, '') || 'Table ' + (i + 1), sub: tbClean(t.sub), seats: t.seats || 0, g: tbAt(st, i).filter(x => tbClean(x.n)).map(x => x.h ? { n: tbClean(x.n), h: 1 } : tbClean(x.n)) })), unseated: tbAt(st, -1).filter(x => tbClean(x.n)).map(x => tbClean(x.n)) });
+}
+// What Mak starts from when she edits: the client's own version once they've answered.
+const tablesNow = (r, comments) => { if (!hasTables(r)) return (r && r.body) || {}; const st = sentTables(r, comments); return { tables: st.t.map((t, i) => ({ n: t.n, sub: t.sub, seats: t.seats, g: tbAt(st, i).map(x => ({ n: x.n, h: x.h })) })), unseated: tbAt(st, -1).filter(x => x.from < 0).map(x => x.n) }; };
 const reviewDraftKey = r => 'mak-review-notes-' + r.id + '-v' + (r.version || 1);
 // In Mak's client preview it opens exactly what the client sees: she can tap Add a note and the buttons, but nothing is saved or sent.
 function openClientReview(r, c, d, reload, preview) {
   if (!r) return;
   if ((r.body || {}).picks) return openPicksReview(r, c, d, reload, preview);
+  if (hasTables(r)) return openTablesReview(r, c, d, reload, preview);
   const comments = d.comments.filter(x => x.review_id === r.id), open = r.status === 'pending', secs = reviewSections(r, d.people);
   let draft = {}; if (!preview) try { draft = JSON.parse(localStorage.getItem(reviewDraftKey(r)) || '{}') || {}; } catch (e) {}
   const pvNote = preview ? `<div class="tip-card" style="margin:0"><b>Preview: this is exactly what ${esc(firstName(c.name) || 'your client')} sees.</b><span class="dim">Try Add a note and the buttons. Nothing is saved or sent from here; notes and approvals only count from ${esc(firstName(c.name) || 'their')}’s own login.</span></div>` : '';
@@ -3161,7 +3299,7 @@ function openClientReview(r, c, d, reload, preview) {
       <label class="f">${secs.length ? 'Anything else for Mak?' : 'Want something changed? Tell Mak here:'}<textarea data-note="general" data-label="" placeholder="Example: Can we move the first look to 2:00?">${esc(draft.general || '')}</textarea></label>
       <button class="btn primary block" data-act="approved">👍  <span id="apLbl">Looks perfect, approve</span></button>
       <button class="btn block" data-act="changes">Send my changes to Mak</button></div>`
-    : r.status === 'changes' ? `<p class="muted" style="margin:0">Thanks! Mak got your notes and is updating this. She’ll share a new version here, and you’ll get an email when she does.</p>` : `<p class="muted" style="margin:0">You approved this. Need a change anyway? Text Mak at ${esc(CFG.PHONE)}.</p>`}`);
+    : r.status === 'changes' ? `<p class="muted" style="margin:0">Thanks! Mak got your notes and is updating this. She’ll share the new version right here.</p>` : `<p class="muted" style="margin:0">You approved this. Need a change anyway? Text Mak at ${esc(CFG.PHONE)}.</p>`}`);
   if (!open) return;
   const notes = () => [...m.querySelectorAll('[data-note]')].map(t => ({ key: t.dataset.note, label: t.dataset.label, text: t.value.trim() })).filter(x => x.text);
   const sync = () => {
@@ -3629,7 +3767,7 @@ async function startAdmin() {
       try { await DB.update('reviews', r.id, { status: 'pending', updated_at: new Date().toISOString() }); pingNotify(); closeModal(); toast('Shared! It’s on their Timeline and Review tabs, and they’ll get an email.'); await loadData(); draw(); }
       catch (e) { sh.disabled = false; toast(errMsg(e)); }
     });
-    if (m.querySelector('#send')) m.querySelector('#send').addEventListener('click', async () => { const body = m.querySelector('#reply').value.trim(); if (!body) return toast('Write a message first.'); try { await DB.insert('comments', { review_id: r.id, author: 'mak', body }); pingNotify(); toast('Sent. They’ll get an email.'); await loadData(); adminReview(r); draw(); } catch (e) { toast(errMsg(e)); } });
+    if (m.querySelector('#send')) m.querySelector('#send').addEventListener('click', async () => { const body = m.querySelector('#reply').value.trim(); if (!body) return toast('Write a message first.'); try { await DB.insert('comments', { review_id: r.id, author: 'mak', body }); pingNotify(); toast('Added to their Review tab. No email goes out for messages.'); await loadData(); adminReview(r); draw(); } catch (e) { toast(errMsg(e)); } });
     m.querySelector('#edit').addEventListener('click', () => r.kind === 'rehearsal' ? editRehearsal(r) : editReview(r));
     const del = m.querySelector('#del');
     del.addEventListener('click', async () => { if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Tap again'; return; } try { await DB.remove('reviews', r.id); closeModal(); await loadData(); draw(); } catch (e) { toast(errMsg(e)); } });
@@ -3715,7 +3853,7 @@ async function startAdmin() {
           const msg = m.querySelector('#rhM').value.trim();
           await DB.insert('comments', { review_id: r.id, author: 'mak', body: msg || `Shared version ${(r.version || 1) + 1}.` });
         }
-        pingNotify(); closeModal(); toast(isNew ? 'Shared! It shows as "Needs your review" in their portal, and they’ll get an email.' : 'New version shared for approval. They’ll get an email.'); await loadData(); draw();
+        pingNotify(); closeModal(); toast(isNew ? 'Shared! It shows as "Needs your review" in their portal, and they’ll get an email.' : 'New version shared on their Review tab. No email goes out for updates.'); await loadData(); draw();
       } catch (e) { toast(errMsg(e)); }
     });
   }
@@ -3725,17 +3863,18 @@ async function startAdmin() {
     let rows = Array.isArray(b.rows) ? b.rows.map(x => Object.assign({}, x)) : [{ time: '', title: '', notes: '' }];
     const m = modal(`<header><div><div class="eyebrow">${isNew ? 'Share for review' : 'New version'}</div><h2>${isNew ? 'Share something with ' + esc(firstName(state.cur.name)) : esc(r.title)}</h2></div><button class="btn ghost sm" data-close>Close</button></header>
       <div class="form-grid"><label class="f">Title<input type="text" id="rt" value="${esc(r ? r.title : (preset && preset.title) || 'Run of show')}"></label>
-      <label class="f">Type<select id="rk"><option value="run-of-show" ${(r ? r.kind : (preset && preset.kind) || 'run-of-show') === 'run-of-show' ? 'selected' : ''}>Run of show (time-by-time)</option><option value="schedule" ${(r ? r.kind : preset && preset.kind) === 'schedule' ? 'selected' : ''}>One person’s schedule (bride or groom)</option><option value="document" ${r && r.kind === 'document' && !b.picks ? 'selected' : ''}>Document or note</option><option value="picks" ${b.picks ? 'selected' : ''}>Options to pick from (Yes / No boxes and links)</option></select></label>
+      <label class="f">Type<select id="rk"><option value="run-of-show" ${(r ? r.kind : (preset && preset.kind) || 'run-of-show') === 'run-of-show' ? 'selected' : ''}>Run of show (time-by-time)</option><option value="schedule" ${(r ? r.kind : preset && preset.kind) === 'schedule' ? 'selected' : ''}>One person’s schedule (bride or groom)</option><option value="document" ${r && r.kind === 'document' && !b.picks && !b.tables ? 'selected' : ''}>Document or note</option><option value="tables" ${b.tables || (r && r.kind === 'seating-plan') ? 'selected' : ''}>Table layout (seating chart clients can move around)</option><option value="picks" ${b.picks ? 'selected' : ''}>Options to pick from (Yes / No boxes and links)</option></select></label>
       <label class="f" id="whoBox">Whose schedule<select id="rw"><option value="p1" ${b.who !== 'p2' ? 'selected' : ''}>${esc(whoName('p1'))}</option><option value="p2" ${b.who === 'p2' ? 'selected' : ''}>${esc(whoName('p2'))}</option></select></label></div>
-      <div id="rosBox"></div><div id="pkBox"></div>
+      <div id="rosBox"></div><div id="pkBox"></div><div id="tbEd"></div>
       <label class="f" id="rxBox">Note or details<textarea id="rx" placeholder="Anything you want them to read">${esc(b.text || '')}</textarea></label>
       <label class="f">Link (Canva, Google Doc, PDF) <input type="url" id="rl" value="${esc(r ? r.link || '' : '')}" placeholder="https://"></label>
       ${isNew ? '' : `<label class="f">Message about this version<input type="text" id="rm" placeholder="What changed?"></label>`}
       <div class="actions"><button class="btn primary" id="rs">${isNew || wasDraft ? 'Share for review' : 'Share new version'}</button><button class="btn" id="rdft">${wasDraft ? 'Save the draft' : 'Save as a draft (only you see it)'}</button></div>`);
     const box = m.querySelector('#rosBox'), kind = m.querySelector('#rk'), whoBox = m.querySelector('#whoBox');
     const pkBox = m.querySelector('#pkBox'), readPicks = picksEditor(pkBox, b.picks);
+    const tbEd = m.querySelector('#tbEd'), readTables = tablesEditor(tbEd, r ? tablesNow(r, state.data.comments.filter(x => x.review_id === r.id)) : {});
     const drawRows = () => {
-      pkBox.hidden = kind.value !== 'picks'; m.querySelector('#rxBox').hidden = kind.value === 'picks';
+      pkBox.hidden = kind.value !== 'picks'; tbEd.hidden = kind.value !== 'tables'; m.querySelector('#rxBox').hidden = kind.value === 'picks';
       box.hidden = kind.value !== 'run-of-show' && kind.value !== 'schedule'; whoBox.hidden = kind.value !== 'schedule';
       box.innerHTML = `<div class="ros-edit"><div class="dim" style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Time · What's happening · Notes</div>${rows.map((x, i) => `<div class="r" data-i="${i}"><input type="text" data-rf="time" value="${esc(x.time)}" placeholder="4:30 PM"><input type="text" data-rf="title" value="${esc(x.title)}" placeholder="Guests arrive"><input type="text" data-rf="notes" value="${esc(x.notes)}" placeholder="Notes"><button class="btn sm danger" data-rx="${i}" aria-label="Remove row">✕</button></div>`).join('')}<div><button class="btn sm" id="addRow">Add a row</button></div></div>`;
       box.querySelectorAll('[data-rf]').forEach(inp => inp.addEventListener('input', () => { rows[+inp.closest('[data-i]').dataset.i][inp.dataset.rf] = inp.value; }));
@@ -3749,7 +3888,8 @@ async function startAdmin() {
       if (kind.value === 'run-of-show' || kind.value === 'schedule') body.rows = rows.filter(x => x.time || x.title || x.notes);
       if (kind.value === 'schedule') { body.who = m.querySelector('#rw').value; body.name = whoName(body.who); }
       if (kind.value === 'picks') { body.picks = readPicks(); if (!body.picks.groups.length) return toast('Add at least one option.'); }
-      const patch = { title, kind: kind.value === 'picks' ? 'document' : kind.value, body, link: m.querySelector('#rl').value.trim(), status: draft ? 'draft' : 'pending', updated_at: new Date().toISOString() };
+      if (kind.value === 'tables') { Object.assign(body, readTables()); if (!body.tables.length) return toast('Add at least one table.'); if (r) ['image_path', 'event', 'date', 'venue'].forEach(k => { if (b[k]) body[k] = b[k]; }); }
+      const patch = { title, kind: kind.value === 'picks' ? 'document' : kind.value === 'tables' ? (r && hasTables(r) ? r.kind : 'seating-plan') : kind.value, body, link: m.querySelector('#rl').value.trim(), status: draft ? 'draft' : 'pending', updated_at: new Date().toISOString() };
       if (r && r.kind === 'design') { patch.kind = 'design'; body.image_path = b.image_path; }
       try {
         if (draft || wasDraft) {
@@ -3764,7 +3904,7 @@ async function startAdmin() {
           const msg = m.querySelector('#rm').value.trim();
           await DB.insert('comments', { review_id: r.id, author: 'mak', body: msg || `Shared version ${(r.version || 1) + 1}.` });
         }
-        pingNotify(); closeModal(); toast(isNew ? 'Shared. It shows as "Needs your review" in their portal, and they’ll get an email.' : 'New version shared for review. They’ll get an email.'); await loadData(); draw();
+        pingNotify(); closeModal(); toast(isNew ? 'Shared. It shows as "Needs your review" in their portal, and they’ll get an email.' : 'New version shared on their Review tab. No email goes out for updates.'); await loadData(); draw();
       } catch (e) { toast(errMsg(e)); }
     };
     m.querySelector('#rs').addEventListener('click', () => save(false));

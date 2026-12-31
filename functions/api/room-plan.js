@@ -75,12 +75,16 @@ export async function onRequestPost({ request, env }) {
     const event = String(b.eventName || [c.name, c.partner].filter(Boolean).join(' & ')).trim();
     const title = b.title || `Room & seating plan — ${event}`;
     const text = String(b.summary || '').trim() || 'Here is your room and seating plan. Look it over and tap Approve, or send me any changes.';
+    // Every table and who's at it, so the client can move people around and leave notes (see TABLE LAYOUTS in portal.js)
+    const nm = x => String((x && x.n !== undefined ? x.n : x) || '').slice(0, 120);
+    const tables = (Array.isArray(b.tables) ? b.tables : []).slice(0, 100).map(t => ({ n: nm(t), sub: String(t.sub || '').slice(0, 120), seats: Number(t.seats) || 0, g: (Array.isArray(t.g) ? t.g : []).slice(0, 60).map(nm).filter(Boolean) }));
+    const unseated = (Array.isArray(b.unseated) ? b.unseated : []).slice(0, 500).map(nm).filter(Boolean);
     const row = {
       id: crypto.randomUUID(),
       client_id: c.id,
       title,
       kind: 'seating-plan',
-      body: { image_path: imagePath, text, event, date: b.date || c.event_date || '', venue: b.venue || c.venue || '', version },
+      body: Object.assign({ image_path: imagePath, text, event, date: b.date || c.event_date || '', venue: b.venue || c.venue || '', version }, tables.length ? { tables, unseated } : {}),
       link: '',
       status: 'pending',
       version,

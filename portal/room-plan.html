@@ -25,7 +25,7 @@ h1{font-family:Georgia,serif;font-weight:400;font-size:27px;margin:0 0 6px}p{mar
     if(!b || !b.image) throw new Error('No room plan picture was included.');
     if(b.eventName) $('sub').textContent='Event: '+b.eventName;
     const pv=$('preview'); pv.style.display='block'; pv.src=b.image;
-    const payload={clientId:b.clientId||undefined,clientName:b.clientName||'',eventName:b.eventName||'',date:b.date||'',venue:b.venue||'',title:b.title||'',summary:b.summary||'',image:b.image};
+    const payload={clientId:b.clientId||undefined,clientName:b.clientName||'',eventName:b.eventName||'',date:b.date||'',venue:b.venue||'',title:b.title||'',summary:b.summary||'',tables:b.tables||[],unseated:b.unseated||[],image:b.image};
     const r=await fetch('/api/room-plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const d=await r.json().catch(()=>({ok:false,error:'Server error '+r.status}));
     if(!d.ok) throw new Error(d.error||'Could not send the plan.');
